@@ -29,6 +29,27 @@ remain blocked; no public release or tag is claimed.
   including real Bubblewrap tests and the live native launch on ubuntu-24.04;
   recorded in `evidence/hosted-ci.json` (`hosted_ci` gate passed).
 
+### Preflight and operating guidance (this revision)
+
+- `refine --dry-run` and `harness doctor --config` preview the approved checks
+  against the sandbox contract (`check_readiness`: the limits they run under and
+  every command that could not start there); `evaluate` and `refine` refuse such
+  a configuration before any check, state write or model call.
+- `forecast.sizing` and `native_readiness.advice` do the limit arithmetic
+  (sessions versus the forecast maximum, wall time versus session timeouts and
+  concurrency, requests versus `native.max_turns`) without raising any limit.
+- A task file containing a credential-shaped value is refused before it can be
+  stored in a run manifest.
+- The native host CLI must resolve inside a directory the sandbox mounts
+  (`/usr/bin`, `/bin`, `/usr/lib`, `/lib`, `/usr/lib64`, `/lib64`, or its own
+  directory below `/opt`); a CLI elsewhere, such as `/usr/local`, is refused as
+  `unsupported_environment` instead of failing the sandboxed version probe.
+- INSTALL.md gains an "Operate a run" section (one variable per experiment,
+  committed and idle project, known roots, bounded credentials, reading
+  evidence, adoption order, exit codes) and names the sandbox-mounted install
+  locations. Its `npm install -g` into `/usr/local` example was wrong because
+  `/usr/local` is never mounted.
+
 ### Dependencies
 
 - workbuddy-bench pin moved to `625b2233093ae4f23e76be28c1f341d41cc70373` after

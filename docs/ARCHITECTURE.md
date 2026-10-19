@@ -5,7 +5,7 @@
 | Component | Responsibility | Authority limit |
 | --- | --- | --- |
 | Host and shared Skills | Collect missing user intent, present commands and evidence. | Cannot grant adoption or replace runtime checks. |
-| `project/cli.py` | Parse commands, normalize errors, coordinate operations, collect direct terminal consent. | Does not generate/select candidates or infer test success. |
+| `project/cli.py` | Parse commands, normalize errors, coordinate operations, static preflight of checks, task and sizing, collect direct terminal consent. | Does not generate/select candidates or infer test success. |
 | `project/run_config.py` | Parse the explicit scope, host surface, check argv and bounded budgets. | Rejects unknown fields and unsupported modes; no migration/default widening. |
 | `project/project_adapter.py` | Capture approved bytes, implement `BenchmarkAdapter`, materialize snapshots, run native rollouts through an attached runtime, collect deterministic checks. | Does not redesign the recursive method; refuses `execute` without a verified native runtime. |
 | `core/` | Existing proposal, probe, composition, selection, and experimental experience semantics. | Experimental selection never writes the user's project and is never eligibility. |
@@ -40,7 +40,9 @@ private temporary work root outside the project:
    least the forecast minimum); credential destination is the provider's own host
    unless `--allow-upstream` names it; the credential variable is set; the host CLI
    is a root-owned system install (its directory chain has no group or world
-   write) and reports a version inside the sandbox. Its
+   write) inside a directory the sandbox mounts, and reports a version inside the
+   sandbox; every approved check resolves in the sandbox toolchain or the staged
+   inputs; the task contains no credential-shaped value. Its
    path, version and SHA-256 enter the run identity (`native_host`).
 2. **Run identity.** The sealed manifest binds project, snapshot, task, config
    (including `native` and `protected_paths`), runtime source digest and host.

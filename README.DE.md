@@ -121,7 +121,7 @@ harness refine --project /absolute/project \
   --mode parallel --k 1 --dry-run --json
 ```
 
-Der Dry Run validiert den Scope, zeigt die Sitzungsprognose und jedes durchgesetzte Limit und listet Probleme der nativen Bereitschaft. Er macht **keine Modellaufrufe, führt keinen Projektbefehl aus und schreibt keinen Zustand**.
+Der Dry Run validiert den Scope, zeigt die Sitzungsprognose, jedes durchgesetzte Limit und eine Dimensionierungsübersicht, prüft die freigegebenen Checks vorab gegen den Sandbox-Vertrag und listet Probleme und Hinweise der nativen Bereitschaft. Er macht **keine Modellaufrufe, führt keinen Projektbefehl aus und schreibt keinen Zustand**.
 
 ### 3. Native Optimierung ausführen (explizit autorisiert)
 
@@ -196,7 +196,7 @@ make release-status
 
 `setup` erzeugt `.venv` mit Python 3.12 und den gepinnten Werkzeugen; `check` führt Syntax-, Schema-, Routen-, Link-, Szenario-, Ruff- und Pyright-Prüfungen aus; `test` startet die Kerngruppe in einer isolierten sauberen Quellkopie; `test-host` führt die kostenfreien Treueprüfungen mit den echten CLIs aus; `dist` und `verify-dist` bauen und prüfen Wheel und Sdist.
 
-**Erfasst auf dem Entwicklungshost dieser Lieferung (macOS, Python 3.12.15):** Kerngruppe 180 ausgeführt, 177 bestanden, 3 umgebungsbedingt übersprungen; Host-Treue 4/4 mit Claude Code 2.1.282 und Codex 0.163.0-alpha.10.2; Rendering 2/2; `make test-all` 186 ausgeführt, 183 bestanden, 3 nur unter Linux ausführbare übersprungen; `make check` 15/15; 85 % Abdeckung der Produktschicht. Exakte Befehle und Grenzen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
+**Erfasst auf dem Entwicklungshost dieser Lieferung (macOS, Python 3.12.15):** Kerngruppe 188 ausgeführt, 185 bestanden, 3 umgebungsbedingt übersprungen; Host-Treue 4/4 mit Claude Code 2.1.282 und Codex 0.163.0-alpha.10.2; Rendering 2/2; `make test-all` 194 ausgeführt, 191 bestanden, 3 nur unter Linux ausführbare übersprungen; `make check` 15/15; 85 % Abdeckung der Produktschicht. Exakte Befehle und Grenzen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
 
 **Nicht verifiziert:** Live-Abnahme auf einem unterstützten Nicht-Root-Linux-Host außerhalb der CI, authentifizierter Provider-Verkehr, öffentliche Marketplace-Installation und vollständige Herkunft der Upstream-Quellen. Dies sind Release-Blocker, keine Erfolge.
 

@@ -432,6 +432,20 @@ class RunConfig:
             "Requests are capped by the gateway; the dollar figure is an estimate from configured "
             "token prices and is not an authoritative provider billing cap."
         )
+        minimum = result["minimum_native_sessions"]
+        wall_needed = (
+            math.ceil(minimum / self.budget.max_concurrency) * native.session_timeout_seconds
+        )
+        result["sizing"] = {
+            "sessions_cover_retries": native.max_sessions >= result["maximum_native_sessions"],
+            "requests_per_session_at_cap": self.budget.max_model_calls // minimum,
+            "wall_seconds_if_minimum_sessions_run_to_timeout": wall_needed,
+            "wall_budget_covers_minimum_sessions": self.budget.max_wall_seconds >= wall_needed,
+            "max_turns_per_session": native.max_turns,
+            "meaning": "Arithmetic on the configured limits; nothing here raises a limit. A "
+            "session that reaches its timeout or turn cap is incomplete and its checks "
+            "count as failed.",
+        }
         return result
 
     def identity(

@@ -22,6 +22,7 @@ from .. import __version__
 from . import promotion, runner
 from .errors import HarnessError
 from .project_adapter import ProjectTaskAdapter, _output_excerpt, redact
+from .redaction import credential_shapes
 from .run_config import (
     MAX_TASK_BYTES,
     RunConfig,
@@ -191,6 +192,119 @@ def _confirm(action: str, digest: str, detail: str) -> str:
     return answer
 
 
+_TEST_DIRECTORIES = frozenset({"test", "tests", "spec", "specs", "__tests__"})
+
+
+def _looks_like_test(path: str) -> bool:
+    parts = path.split("/")
+    if any(part.lower() in _TEST_DIRECTORIES for part in parts[:-1]):
+        return True
+    name = parts[-1].lower()
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    return stem.startswith(("test_", "spec_")) or stem.endswith(
+        ("_test", "_spec", ".test", ".spec")
+    )
+
+
+def _check_readiness(config: RunConfig, snapshot: dict | None) -> dict:
+    """Static, read-only preflight of the approved checks against the sandbox contract.
+
+    Nothing runs. The sandbox mounts this host's system directories, so a command
+    that cannot resolve here cannot start there either. ``snapshot`` (the exact-file
+    snapshot of the approved inputs) lets workspace-relative commands be checked as
+    well; ``None`` leaves those to a command that has a snapshot.
+    """
+    staged = None
+    if snapshot is not None:
+        staged = {
+            name: entry["mode"]
+            for name, entry in snapshot.items()
+            if entry["exists"] and name not in config.editable_paths
+        }
+    problems = []
+    for argv in config.validation_commands:
+        problem = runner.check_command_preflight(argv, staged)
+        if problem:
+            problems.append(f"{' '.join(argv)[:160]}: {problem}")
+    advice = []
+    if config.native is not None:
+        unprotected = sorted(
+            {name for name in config.input_paths if _looks_like_test(name)}
+            - set(config.protected_paths)
+        )
+        if not config.protected_paths:
+            advice.append(
+                "No protected_paths: a rollout could edit the acceptance tests before the "
+                "checks run. List every acceptance-test file in protected_paths."
+            )
+        elif unprotected:
+            advice.append(
+                "Test-like inputs are not in protected_paths, so a rollout may edit them "
+                "before the checks run: " + ", ".join(unprotected[:20])
+            )
+    limits = runner.check_limits(
+        runner.RunnerPolicy(max_output_bytes=config.budget.max_output_bytes)
+    )
+    return {
+        "commands": len(config.validation_commands),
+        "runnable": not problems,
+        "problems": problems,
+        "advice": advice,
+        "limits": limits,
+        "meaning": "Static preflight only: the sandbox mounts this host's system directories, "
+        "so a check that cannot resolve here cannot start there. Nothing was executed.",
+    }
+
+
+def _require_runnable_checks(config: RunConfig, snapshot: dict) -> dict:
+    """Refuse before any state write, check or model call when a check cannot start."""
+    readiness = _check_readiness(config, snapshot)
+    if readiness["problems"]:
+        raise HarnessError(
+            "An approved check cannot start in the sandbox; fix validation_commands or "
+            "input_paths before any check or model call runs.",
+            "invalid_request",
+            details={"check_readiness": readiness, "model_calls": 0, "project_writes": 0},
+        )
+    return readiness
+
+
+def _sizing_advice(config: RunConfig) -> list[str]:
+    """Non-blocking arithmetic on the configured limits; refusals stay in _budget_problems."""
+    native = config.native
+    if native is None:
+        return []
+    forecast = config.forecast()
+    sizing = forecast["sizing"]
+    advice = []
+    if not sizing["sessions_cover_retries"]:
+        advice.append(
+            f"native.max_sessions ({native.max_sessions}) is below the forecast maximum "
+            f"({forecast['maximum_native_sessions']}): a retried proposal can exhaust the "
+            "session limit and end the run budget_exhausted."
+        )
+    if not sizing["wall_budget_covers_minimum_sessions"]:
+        advice.append(
+            f"budget.max_wall_seconds ({config.budget.max_wall_seconds}) is below "
+            f"{sizing['wall_seconds_if_minimum_sessions_run_to_timeout']} s, the time "
+            f"{forecast['minimum_native_sessions']} sessions need at "
+            f"native.session_timeout_seconds ({native.session_timeout_seconds}) with "
+            f"budget.max_concurrency {config.budget.max_concurrency}; the run may stop "
+            "budget_exhausted."
+        )
+    if (
+        config.target_host == "claude"
+        and sizing["requests_per_session_at_cap"] < native.max_turns
+    ):
+        advice.append(
+            f"budget.max_model_calls ({config.budget.max_model_calls}) allows about "
+            f"{sizing['requests_per_session_at_cap']} requests per minimum session, below "
+            f"native.max_turns ({native.max_turns}); a long session can be cut short by the "
+            "request cap."
+        )
+    return advice
+
+
 def _native_readiness(config: RunConfig) -> dict:
     """Static, read-only native checks: no subprocess, model call or credential read."""
     native = config.native
@@ -226,6 +340,7 @@ def _native_readiness(config: RunConfig) -> dict:
         "provider_destination": destination,
         "protected_paths": list(config.protected_paths),
         "problems": problems,
+        "advice": _sizing_advice(config),
         "ready_except_sandbox_and_authorization": not problems,
     }
 
@@ -299,8 +414,10 @@ def _doctor(expected_version: str, config_path: Path | None = None) -> tuple[dic
     }
     if selected is not None:
         readiness = _native_readiness(selected)
+        checks = _check_readiness(selected, None)
         result["native_readiness"] = readiness
-        native_ready = native_ready and not readiness["problems"]
+        result["check_readiness"] = checks
+        native_ready = native_ready and not readiness["problems"] and not checks["problems"]
         result["native_execution_enabled"] = native_ready
     if expected_version != __version__ or not runtime_ok:
         return result, 3
@@ -362,6 +479,14 @@ def _read_task(args: argparse.Namespace) -> str:
         raise HarnessError("Task must be valid UTF-8") from exc
     if not task or "\0" in task:
         raise HarnessError("Task must be nonempty text without NUL")
+    shapes = credential_shapes(task)
+    if shapes:
+        raise HarnessError(
+            "The task text contains a credential-shaped value (" + ", ".join(shapes) + "). "
+            "Remove it: the task is stored verbatim in run evidence and quoted in trajectories.",
+            "invalid_request",
+            details={"credential_shapes": shapes},
+        )
     return task
 
 
@@ -454,6 +579,7 @@ def _preview_refinement(args: argparse.Namespace) -> dict:
         "forecast": adapter.config.forecast(),
         "native": None if native is None else asdict(native),
         "native_readiness": _native_readiness(adapter.config),
+        "check_readiness": _check_readiness(adapter.config, adapter.snapshot),
         "model_calls": 0,
         "project_writes": 0,
         "native_execution_enabled": False,
@@ -471,6 +597,7 @@ def _evaluate(args: argparse.Namespace, store: StateStore) -> tuple[dict, int]:
         )
     with _private_temporary("harness-task-") as temporary:
         adapter = _adapter(args, Path(temporary))
+        _require_runnable_checks(adapter.config, adapter.snapshot)
         candidate = adapter.read_candidate(args.candidate_dir)
         adapter.assert_fresh()
         run_id = store.create_run(adapter.identity, adapter.baseline, adapter.snapshot)
@@ -654,6 +781,7 @@ def _refine_native(args: argparse.Namespace, store: StateStore) -> tuple[dict, i
         os.chmod(socket_dir, 0o700)
         work = Path(temporary)
         adapter = ProjectTaskAdapter(args.project, config, task, work / "task")
+        _require_runnable_checks(config, adapter.snapshot)
         identity = adapter.bind_native_host(host)
         adapter.assert_fresh()
         run_id = store.create_run(identity, adapter.baseline, adapter.snapshot)

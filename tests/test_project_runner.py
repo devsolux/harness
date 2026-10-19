@@ -186,6 +186,45 @@ class PolicyAndLaunchTests(unittest.TestCase):
             ["/workspace/arbitrary-acceptance-tool", "literal; value"],
         )
 
+    def test_check_preflight_mirrors_sandbox_resolution_without_executing(self):
+        preflight = runner.check_command_preflight
+        self.assertIsNone(preflight([Path(TRUE).name, "--version"], {}))
+        self.assertIsNone(preflight([TRUE], None))
+        self.assertIn("/usr/bin:/bin", preflight(["no-such-acceptance-tool-xyz"], {}) or "")
+        self.assertIn("not an approved input", preflight(["./scripts/check.sh"], {}) or "")
+        self.assertIn(
+            "executable bit", preflight(["./scripts/check.sh"], {"scripts/check.sh": 0o644}) or ""
+        )
+        self.assertIsNone(preflight(["/workspace/scripts/check.sh"], {"scripts/check.sh": 0o755}))
+        self.assertIsNone(preflight(["scripts/check.sh"], None))
+        self.assertIn("traverses", preflight(["./../outside.sh"], {}) or "")
+        self.assertIn("traverses", preflight(["/usr/bin/../../tmp/tool"], {}) or "")
+        self.assertIn("does not exist", preflight(["/usr/local/bin/no-such-tool-xyz"], {}) or "")
+        with patch.object(runner, "_RUNTIME_PATHS", ("/usr/lib",)):
+            self.assertIn(
+                "outside the directories the sandbox mounts", preflight([TRUE], {}) or ""
+            )
+        self.assertIsNotNone(preflight([], {}))
+        limits = runner.check_limits(RunnerPolicy(max_output_bytes=4096))
+        self.assertEqual(limits["max_output_bytes"], 4096)
+        self.assertEqual(limits["processes_per_real_user"], 128)
+        self.assertEqual(limits["address_space_bytes_per_process"], 512 * 1024 * 1024)
+        self.assertEqual(limits["tmpfs_bytes_each"], 16 * 1024 * 1024)
+        self.assertEqual(limits["network"], "none")
+        self.assertIn("/usr/bin", limits["mounted_system_directories"])
+
+    @unittest.skipUnless(Path("/usr/bin/python3").is_file(), "system python3 under /usr/bin")
+    def test_trusted_executable_must_be_visible_inside_the_sandbox(self):
+        trusted = runner.trusted_native_executable("/usr/bin/python3")
+        self.assertTrue(runner.sandbox_visible(trusted))
+        with patch.object(runner, "_RUNTIME_PATHS", ("/usr/lib",)):
+            with self.assertRaises(HarnessError) as refused:
+                runner.trusted_native_executable("/usr/bin/python3")
+        self.assertEqual(refused.exception.code, "unsupported_environment")
+        self.assertIn("does not mount", str(refused.exception))
+        self.assertFalse(runner.sandbox_visible(Path("/usr/local/bin/codex")))
+        self.assertTrue(runner.sandbox_visible(Path("/opt/codex/bin/codex")))
+
     def test_native_launches_keep_restricted_host_configuration(self):
         codex = build_codex_argv("explicit-model")
         claude = build_claude_argv("explicit-model", max_turns=4)

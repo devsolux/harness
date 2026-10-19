@@ -20,11 +20,11 @@ Hosted CI ran on GitHub's ubuntu-24.04 x86_64 image (see Hosted CI below).
 | Command | Result |
 | --- | --- |
 | `make check` | 15/15 checks passed: syntax, JSON, plugin schema/payload, Skills, 27 documented command routes, links, release identity, 47 asset hashes, pin references, scenarios, shell, workflow (`workflow_dispatch` only), ruff, pyright (0 errors). |
-| `make test` (core group, isolated clean copy) | 180 run, **177 passed**, 0 failures, 0 errors, 3 skipped. |
+| `make test` (core group, isolated clean copy) | 188 run, **185 passed**, 0 failures, 0 errors, 3 skipped. |
 | `make test-host` | 4 run, **4 passed** (real Claude Code and Codex). |
 | `make test-rendering` | 2 run, **2 passed** (openpyxl 3.1.5, python-pptx 1.0.2). |
-| `make test-all` (after `make setup-render`) | 186 run, **183 passed**, 0 failures, 0 errors, 3 skipped (the same Linux-only skips). Repeated twice with identical results. |
-| Coverage of `harness/project` | **85%** overall (coverage 7.10.7 in a scratch environment); lowest `runner.py` 75%, whose gaps are the live Linux Bubblewrap launch/probe paths. Measured before the one-line `refine --dry-run` temporary-path fix; not re-measured. |
+| `make test-all` (after `make setup-render`) | 194 run, **191 passed**, 0 failures, 0 errors, 3 skipped (the same Linux-only skips). |
+| Coverage of `harness/project` | **85%** overall (coverage 7.10.7 in a scratch environment); lowest `runner.py` 75%, whose gaps are the live Linux Bubblewrap launch/probe paths. Measured on an earlier revision, before the `refine --dry-run` temporary-path fix and the static preflight revision; not re-measured. |
 | `make probe-hosts` | All fidelity checks passed for both hosts ([host-fidelity.json](../evidence/host-fidelity.json)). |
 | `make dist verify-dist` | See [distribution.json](../evidence/distribution.json). |
 
@@ -51,6 +51,10 @@ sandbox on macOS). Exact names are in [test-results.json](../evidence/test-resul
   the native PATH; unsafe env, non-socket gateway paths, untrusted executables and
   an unavailable sandbox refuse before launch. The loopback forwarder relays to a
   Unix socket and propagates the exit status. Cancellation kills process groups.
+- **Static preflight.** A check that cannot start in the sandbox, task text
+  with a credential-shaped value and a host CLI outside the mounted directories
+  are refused before any state write, check or model call; the dry run reports
+  the check limits and the sizing advice.
 - **Validation integrity.** Protected inputs are restored and added files in
   their directories removed; a control test shows the same tampering would
   otherwise fake an improvement. Claude sessions that exceed the tool profile are

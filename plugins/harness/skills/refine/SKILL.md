@@ -30,8 +30,12 @@ not create a second planner, selector, sandbox, budget, or approval mechanism.
    ```
 
    Substitute the agreed mode and `k`. Present the exact scope, the session
-   forecast, every entry of `forecast.enforced_limits`, and any
-   `native_readiness.problems`. The dry run executes neither models nor checks.
+   forecast, every entry of `forecast.enforced_limits` and `forecast.sizing`,
+   every `check_readiness.problems` entry, and any `native_readiness.problems`
+   or `native_readiness.advice`. The dry run executes neither models nor checks.
+   A check the sandbox cannot start or a task containing a credential-shaped
+   value is refused by the CLI; report the exact blocker instead of weakening
+   the check or moving the value elsewhere.
 
 ## Run native refinement only with explicit authorization
 

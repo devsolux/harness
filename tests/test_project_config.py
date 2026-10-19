@@ -7,7 +7,13 @@ import unittest
 from pathlib import Path
 
 from harness.project.errors import HarnessError
-from harness.project.run_config import RunConfig, canonical_project, read_regular, template
+from harness.project.run_config import (
+    RunConfig,
+    canonical_project,
+    native_template,
+    read_regular,
+    template,
+)
 
 
 class ProjectConfigTests(unittest.TestCase):
@@ -28,6 +34,17 @@ class ProjectConfigTests(unittest.TestCase):
         forecast = RunConfig.parse(changed).forecast()
         self.assertEqual(forecast["minimum_model_sessions"], 15)
         self.assertEqual(forecast["maximum_model_sessions_with_retries"], 34)
+
+    def test_native_forecast_sizing_is_arithmetic_on_the_limits(self):
+        forecast = RunConfig.parse(native_template("codex", "model", "/usr/bin/codex")).forecast()
+        sizing = forecast["sizing"]
+        self.assertEqual(forecast["minimum_native_sessions"], 11)
+        self.assertEqual(forecast["maximum_native_sessions"], 20)
+        self.assertFalse(sizing["sessions_cover_retries"])
+        self.assertEqual(sizing["requests_per_session_at_cap"], 400 // 11)
+        self.assertEqual(sizing["wall_seconds_if_minimum_sessions_run_to_timeout"], 11 * 900)
+        self.assertFalse(sizing["wall_budget_covers_minimum_sessions"])
+        self.assertNotIn("sizing", RunConfig.parse(self.data).forecast())
 
     def test_unknown_and_missing_fields_fail_closed(self):
         for field, value in (

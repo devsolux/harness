@@ -1,13 +1,13 @@
 {
-  "build": "1.0.0 native-execution revision",
-  "runtime_source_sha256": "98cfcc6a11df18c6951bbab763370635a5efdbdcd50e75138f4d3bd2f1fd1365",
+  "build": "1.0.0 native-execution revision with static preflight",
+  "runtime_source_sha256": "aaa83d3a01a3c63a33e7db129abb698feaacdf69246bfa98ea956ddad0e3c403",
   "command": "python scripts/run_tests.py --group {core,host,rendering}",
   "groups": {
     "core": {
       "group": "core",
       "status": "passed",
-      "tests_run": 180,
-      "passed": 177,
+      "tests_run": 188,
+      "passed": 185,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -24,12 +24,12 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 31.326,
-      "exported_source_files": 187,
+      "seconds": 34.789,
+      "exported_source_files": 188,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T12:52:28.020084+00:00"
+      "recorded_at": "2026-10-19T14:55:15.214041+00:00"
     },
     "host": {
       "group": "host",
@@ -39,12 +39,12 @@
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 9.887,
-      "exported_source_files": 187,
+      "seconds": 10.168,
+      "exported_source_files": 188,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T12:52:38.009636+00:00"
+      "recorded_at": "2026-10-19T14:55:25.537796+00:00"
     },
     "rendering": {
       "group": "rendering",
@@ -54,18 +54,18 @@
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 0.253,
-      "exported_source_files": 187,
+      "seconds": 0.534,
+      "exported_source_files": 188,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T12:52:38.443444+00:00"
+      "recorded_at": "2026-10-19T14:55:26.642413+00:00"
     },
     "all": {
       "group": "all",
       "status": "passed",
-      "tests_run": 186,
-      "passed": 183,
+      "tests_run": 194,
+      "passed": 191,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -82,24 +82,24 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 42.231,
-      "exported_source_files": 187,
+      "seconds": 40.771,
+      "exported_source_files": 188,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T12:53:20.807552+00:00"
+      "recorded_at": "2026-10-19T14:56:07.586544+00:00"
     }
   },
   "note": "Skipped tests are not passes. Host group used real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 against a loopback provider.",
   "make_test_all": {
-    "command": "make test-all",
+    "command": "python scripts/run_tests.py --group all (the make test-all recipe)",
     "python": ".venv (make setup-render)",
-    "tests_run": 186,
-    "passed": 183,
+    "tests_run": 194,
+    "passed": 191,
     "skipped": 3,
     "failures": 0,
     "errors": 0,
-    "note": "All four groups re-run after the refine --dry-run temporary-path fix and the NOTICE update."
+    "note": "All four groups re-run after the static preflight revision (check readiness and limits, sizing advice, task credential-shape refusal, sandbox-visible host CLI)."
   },
   "coverage": {
     "tool": "coverage 7.10.7 (scratch environment, not a pinned project tool)",
@@ -108,6 +108,6 @@
     "lowest": {
       "harness/project/runner.py": 75
     },
-    "note": "Measured on the previous revision (before the one-line refine --dry-run temporary-path fix). runner.py gaps are the live Linux Bubblewrap launch/probe paths, which cannot execute on macOS."
+    "note": "Measured on an earlier revision, before the refine --dry-run temporary-path fix and the static preflight revision; not re-measured. runner.py gaps are the live Linux Bubblewrap launch/probe paths, which cannot execute on macOS."
   }
 }

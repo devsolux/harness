@@ -10,6 +10,37 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
+# Unambiguous credential shapes. Prose such as "rotate the secret" never matches;
+# an assigned value needs a key-like token of 16+ characters.
+_SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("provider API key", re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
+    ("Harness gateway token", re.compile(r"\bhgw-[A-Za-z0-9_-]{43}\b")),
+    ("AWS access key ID", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    (
+        "GitHub token",
+        re.compile(r"\b(?:gh[opsur]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b"),
+    ),
+    ("Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b")),
+    ("private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("bearer token", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]{20,}=*")),
+    (
+        "assigned secret",
+        re.compile(
+            r"(?i)\b(?:api[_-]?key|access[_-]?token|secret[_-]?key|password)\s*[=:]\s*"
+            r"['\"]?[A-Za-z0-9._~+/-]{16,}"
+        ),
+    ),
+)
+
+
+def credential_shapes(text: str) -> list[str]:
+    """The kinds of credential-shaped values found in ``text``, in a stable order.
+
+    Used to refuse task text before it is stored: redaction of retained output is
+    defense in depth, while a task is kept verbatim in the run manifest.
+    """
+    return [kind for kind, pattern in _SHAPES if pattern.search(text)]
+
 
 def redact(text: str, secrets: Iterable[str] = (), *, patterns: bool = True) -> str:
     """Scrub ``secrets`` exactly; with ``patterns`` also common credential shapes.

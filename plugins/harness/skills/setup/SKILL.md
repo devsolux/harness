@@ -42,7 +42,9 @@ instructions take precedence over workflow preferences.
    root-owned system install of the host CLI below `/usr` or `/opt`, and an
    API-key credential exported by the user. Subscription logins are unsupported.
    `harness doctor --config CONFIG_PATH --json` reports the remaining problems
-   without reading the credential's value.
+   without reading the credential's value, including `check_readiness` for the
+   approved checks; the CLI must resolve inside a directory the sandbox mounts
+   (`/usr/bin`, `/usr/lib`, `/usr/lib64` or its own directory below `/opt`).
 7. Report the runtime version, doctor findings, offline demo result, selected
    project, native readiness, and next supported action. The dry run is always
    available; deterministic `evaluate` requires an enforced sandbox and an

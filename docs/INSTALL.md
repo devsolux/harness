@@ -174,6 +174,27 @@ Read the runtime's call forecast, budget limits, and blockers. A dry run makes
 no model calls and does not run acceptance commands. At `k=1`, a single final
 can be selected trivially; this alone is not evidence of improvement.
 
+The dry run also previews the approved checks (`check_readiness`). It reports
+the contract they run under (`limits`: no network, a read-only `/workspace`,
+`PATH=/usr/bin:/bin`, the mounted system directories, per-process address
+space, the per-user process count, file and tmpfs sizes, CPU time of wall time
+plus one second, and `budget.max_output_bytes`) and names every command that
+could not start there: a bare name that does not resolve under `/usr/bin:/bin`
+on this host, a workspace-relative script that is not an executable approved
+input, or an absolute path outside the mounted directories. `evaluate` and
+`refine` refuse such a configuration before any check, state write or model
+call. Design checks for that contract: deterministic and offline, a
+single-process test runner in quiet mode, standard-library or system-installed
+tooling (a project virtualenv is not staged and `/usr/local` is not visible),
+and build output under `/tmp` or `$HOME`. At least one check must fail on the
+baseline, or `unchanged` is the best possible comparison. Keep the acceptance
+tests in their own directory and list every file there in both `input_paths`
+and `protected_paths`; the dry run advises when a native configuration leaves
+test-like inputs unprotected. The task text is stored verbatim in the run
+manifest, so a task containing a credential-shaped value (a provider key, a
+bearer token, a private key block or an assigned `api_key`/`password` value) is
+refused.
+
 ## Set up native refinement
 
 Native refinement needs, on a **non-root Linux** account:
@@ -194,13 +215,19 @@ Native refinement needs, on a **non-root Linux** account:
    ```
 
    The CI workflow applies the same profile on its Ubuntu 24.04 runner.
-2. A **root-owned system install** of the host CLI below `/usr` or `/opt`, for
-   example an administrator's `npm install -g` into `/usr/local`. Harness refuses
-   user-writable installs such as `~/.local/bin`, because the CLI's own bytes run
-   with the sandbox's rights. The CLI's directory and every parent directory must
-   also be root-owned without group or world write; otherwise native `refine`
-   refuses it ("Toolchain mounts and their ancestors must be root-owned directories
-   without public writes"). Check with `stat -c '%U:%G %a %n'` on each directory.
+2. A **root-owned system install** of the host CLI below `/usr` or `/opt`, in a
+   location the sandbox mounts: `/usr/bin`, `/usr/lib`, `/usr/lib64` (and
+   `/bin`, `/lib`, `/lib64`), or, for an executable below `/opt`, its own
+   directory. `/usr/local` is not mounted, so a CLI installed there is refused
+   as `unsupported_environment` by `harness doctor --config`, the dry run and
+   `refine`; the hosted CI job installs its stand-in CLI in a root-owned
+   `/usr/lib/harness-ci`. Harness
+   refuses user-writable installs such as `~/.local/bin`, because the CLI's own
+   bytes run with the sandbox's rights. The CLI's directory and every parent
+   directory must also be root-owned without group or world write; otherwise
+   native `refine` refuses it ("Toolchain mounts and their ancestors must be
+   root-owned directories without public writes"). Check with
+   `stat -c '%U:%G %a %n'` on each directory.
 3. A provider **API key** (Codex: `OPENAI_API_KEY` or `CODEX_API_KEY`; Claude:
    `ANTHROPIC_API_KEY`; or `HARNESS_<NAME>_API_KEY`) exported in your terminal for
    the command. ChatGPT/Claude.ai subscription logins, Bedrock and Vertex are not
@@ -215,7 +242,20 @@ harness doctor --config /absolute/path/to/harness-config.json --json
 Fill in the provider's current per-million-token prices, a nonzero
 `budget.max_estimated_cost_usd`, and limits that cover the forecast
 (`minimum_native_sessions`). List your acceptance-test files in `protected_paths`.
-Then preview and, once you authorize the spend, run:
+
+Size the limits from the forecast. `forecast.sizing` and
+`native_readiness.advice` in the dry run do the arithmetic: whether
+`native.max_sessions` covers `maximum_native_sessions` (so retried proposals can
+finish), whether `budget.max_wall_seconds` covers the minimum sessions at
+`native.session_timeout_seconds` with `budget.max_concurrency`, and, for Claude,
+whether `budget.max_model_calls` allows `native.max_turns` requests per session.
+Advice never raises a limit; a session that reaches its timeout or turn cap is
+incomplete and its checks count as failed. Cache reads are charged at the input
+price and cache writes at twice it, so the estimate errs high. Set
+`budget.max_estimated_cost_usd` to the amount you accept losing on a run that
+ends `budget_exhausted`, and keep `budget.max_concurrency` at 1 until the host's
+memory and per-user process limit have been checked. Then preview and, once you
+authorize the spend, run:
 
 ```bash
 harness refine --project /absolute/path/to/project --task-file /absolute/path/to/task.md --config /absolute/path/to/harness-config.json --mode parallel --k 1 --dry-run --json
@@ -281,6 +321,77 @@ user edits. Recovery handles an interrupted transaction through the runtime's
 own checks. Both require the same direct user confirmation. Keep transaction
 evidence and backups until the operation is resolved; do not edit state files
 or use Git resets as a substitute.
+
+## Operate a run
+
+Harness optimizes the system, not the model: the model is a fixed input and the
+object under refinement is the instructions, Skills, configuration and checks
+around it. Keep results attributable to that system.
+
+- **One variable per experiment.** The run identity binds the model, the host
+  CLI (path, version and SHA-256), the Harness runtime source, the task text,
+  the configuration and the snapshot of the approved files. Compare only runs
+  whose identities differ in the instructions alone; a different model, CLI
+  version, task wording, check, `k` or `mode` is a different experiment. Even a
+  whitespace edit to the task file starts a new one, so keep the task and the
+  configuration in version control and re-run `make test-host` after a CLI
+  upgrade.
+- **A committed, idle project.** Freshness is checked when a run starts and when
+  it ends, so an approved file edited meanwhile turns the run into `stale_state`
+  after the spend, and adoption refuses a run whose inputs changed. Keep editors
+  and formatters away from the approved files until you adopt or discard the
+  result, note the commit hash next to the run ID, and run one refinement at a
+  time per account: the per-user process limit counts every process of the real
+  user.
+- **Known roots only.** Pass the canonical absolute project path and do not move
+  the project between a run and its adoption or rollback; the path is part of
+  every identity. Give each account an explicit state root (`--state-dir` or
+  `HARNESS_STATE_DIR`) on a local disk outside every project and outside synced
+  folders, keep `TMPDIR` local and private, and back up `.integrity-key` with the
+  complete adoption folders. Run Harness under a dedicated non-root account.
+- **Bounded credentials.** Use a dedicated provider API key per project with a
+  spending limit at the provider; the Harness dollar figure is an estimate, not a
+  billing cap. Export the key for the run only, then unset it. Use
+  `--allow-upstream` only for a gateway your organization operates, because that
+  host receives the key. Every forwarded request is counted, including a CLI's
+  retry after a provider refusal.
+- **Read the evidence in order.** The result's `usage`, `comparison` and
+  `reason`; then `harness inspect RUN_ID --json`; then the run directory under
+  the state root (`projects/<project>/runs/<run>/native/`) with
+  `provider-usage.json`, `sessions.json` and each rollout's `result.json`,
+  `trajectory.md` and `changes.diff`. A run that ends with an error records the
+  same files and carries the partial result in the error's `details`. Read the
+  baseline rollout before the candidate: a baseline that fails for a reason
+  unrelated to the instructions must be fixed first. `indeterminate` means a
+  rollout did not complete, a check hit a limit or repetitions disagreed;
+  `unchanged` means the instructions did not move the checks. Neither justifies
+  adoption, and trajectories contain project content that redaction does not
+  license you to share.
+- **Adopt in order.** Adopt before upgrading Harness: adoption requires the
+  runtime whose source digest the run recorded. Finish edits to the approved
+  files before adopting, recover an interrupted transaction before starting
+  another, commit the adopted files yourself citing the run and adoption IDs,
+  and keep every adoption folder with the state root's `.integrity-key` for as
+  long as you might roll back.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | An eligible improvement (`refine`, `evaluate`) or a completed command |
+| 2 | Invalid request: a missing `--allow-model-calls`, a check the sandbox cannot start, a credential-shaped task |
+| 3 | Unsupported environment: no native section, credential not set, untrusted or unmounted CLI |
+| 4 | A limit was reached; usage and evidence are recorded |
+| 5 | The sandbox is unavailable; nothing ran |
+| 6 | No demonstrated improvement, or the candidate was rejected |
+| 7 | Approved files changed; start a new run |
+| 8 | The digest was not typed in the controlling terminal |
+| 9 | The provider or a session failed, including a rejected credential |
+| 10 | A state record or artifact failed its integrity check |
+| 11 | A conflict: another transaction, an edited adopted file, an existing output |
+| 12 | Internal failure; inspect the recorded state before retrying |
+| 130 | Interrupted; running sessions were terminated |
+
+Script on `--json` and the exit status, never on prose, and follow `next_argv`
+from the result.
 
 ## Upgrade or remove
 

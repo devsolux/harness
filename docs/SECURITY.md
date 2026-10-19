@@ -59,6 +59,14 @@ leaves `bwrap` otherwise unconfined, as it was, and only lets it create its
 namespaces; the sandbox still drops capabilities and disables nested user
 namespaces. The hosted CI job applies the same profile.
 
+A static preflight in `refine --dry-run`, `harness doctor --config`, `evaluate`
+and `refine` mirrors the launcher's executable resolution: a bare name must
+resolve under `/usr/bin:/bin` on this host, a workspace-relative path must be an
+executable approved input, and an absolute path must lie in a mounted system
+directory. A configuration whose check could not start is refused before any
+check, state write or model call. The preflight executes nothing and is not a
+sandbox; the launcher repeats the resolution at run time.
+
 Wall time includes materialization and sandbox startup, stdout/stderr are bounded,
 and cancellation/timeouts terminate the supervised process group. PID namespace
 teardown handles children that detach from that group. Invalid UTF-8 cannot expand
@@ -106,7 +114,11 @@ A native session uses the offline profile with exactly these differences:
   `/usr` or `/opt`, and its directory and every ancestor must be root-owned
   without group or world write; anything else is refused rather than mounted.
   A world-writable directory such as `/usr/local/bin` on GitHub's ubuntu-24.04
-  image (`root:root 777`) is refused for that reason.
+  image (`root:root 777`) is refused for that reason. It must also resolve
+  inside a directory the session mounts (`/usr/bin`, `/bin`, `/usr/lib`, `/lib`,
+  `/usr/lib64`, `/lib64`, or its own directory below `/opt`); a CLI elsewhere,
+  `/usr/local` included, is refused as `unsupported_environment` by the static
+  preflight instead of failing inside the sandbox.
 
 Codex runs with its own `workspace-write` sandbox and `network_access=false` as
 defense in depth. Whether Codex's inner sandbox can initialize inside the outer
@@ -148,7 +160,11 @@ stop after one. An upstream 401/403 stops the gateway and the run
 | Session transcript | Hard byte bound; an output flood ends the session as incomplete. |
 
 Retained output passes exact-value redaction (credential and all session tokens)
-on raw event streams, and pattern redaction on rendered text. The live project
+on raw event streams, and pattern redaction on rendered text. Task text is kept
+verbatim in the run manifest, so a task containing a credential-shaped value (a
+provider key, a gateway token, an AWS, GitHub or Slack token shape, a private
+key block, a bearer token, or an assigned `api_key`/`password` value) is refused
+before the project is read; redaction stays defense in depth. The live project
 is never written before an explicit adoption.
 
 The separate research suite retains benchmark-specific integration assets. Its

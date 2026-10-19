@@ -14,7 +14,7 @@
       "id": "offline_contracts",
       "status": "passed",
       "evidence": "evidence/test-results.json",
-      "reason": "Isolated clean source copy on the development host (macOS, Python 3.12.15): core group 180 run, 177 passed, 0 failures/errors, 3 environment skips; host 4/4; rendering 2/2; make check 15/15 including ruff and pyright. The same core group passed on Linux in hosted CI run 39262223263 (see hosted_ci)."
+      "reason": "Isolated clean source copy on the development host (macOS, Python 3.12.15): core group 188 run, 185 passed, 0 failures/errors, 3 environment skips; host 4/4; rendering 2/2; make check 15/15 including ruff and pyright. The same core group passed on Linux in hosted CI run 39262223263 (see hosted_ci)."
     },
     {
       "id": "wheel_and_sdist",

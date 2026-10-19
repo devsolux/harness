@@ -422,6 +422,18 @@ def _trusted_runtime_directory(path: Path) -> None:
         raise HarnessError("Cannot verify the trusted runtime directory.") from exc
 
 
+def sandbox_visible(path: Path) -> bool:
+    """Whether a resolved host path lies where native sessions can see it.
+
+    Sessions mount the runtime directories and, for an executable below ``/opt``,
+    its own directory. Anything else on the host (``/usr/local`` included) is absent
+    inside the sandbox, so a CLI there passes the ownership check and then fails to
+    start.
+    """
+    roots = [Path(raw).resolve() for raw in _RUNTIME_PATHS] + [Path("/opt")]
+    return any(path.is_relative_to(root) for root in roots)
+
+
 def _validated_workspace(workspace: Path, policy: RunnerPolicy) -> Path:
     lexical = Path(workspace).absolute()
     try:
@@ -509,6 +521,87 @@ def _mounted_command(argv: Sequence[str], root: Path, policy: RunnerPolicy) -> l
     else:
         raise HarnessError("The executable is outside the staged workspace and approved toolchain.")
     return command
+
+
+def check_limits(policy: RunnerPolicy) -> dict:
+    """The contract an approved check runs under, for previews; nothing is executed."""
+    return {
+        "network": "none",
+        "workspace": "/workspace, a read-only staged copy of the approved inputs; write "
+        "under /tmp or $HOME",
+        "path": _SYSTEM_PATH,
+        "mounted_system_directories": list(_RUNTIME_PATHS),
+        "address_space_bytes_per_process": policy.max_memory_mb * 1024 * 1024,
+        "processes_per_real_user": policy.max_processes,
+        "max_file_bytes": policy.max_file_bytes,
+        "tmpfs_bytes_each": policy.tmpfs_bytes or policy.max_file_bytes,
+        "open_files_per_process": policy.max_open_files,
+        "cpu_seconds": "wall seconds plus one",
+        "wall_seconds": "the remaining run budget, at most 3600 per check",
+        "max_output_bytes": policy.max_output_bytes,
+        "environment": {"TZ": "UTC", "LANG": "C.UTF-8", "HOME": "/home/harness"},
+        "failure_semantics": "a timeout, a signal or an output flood is a failed sample, "
+        "never a pass",
+    }
+
+
+def check_command_preflight(
+    argv: Sequence[str], staged: Mapping[str, int] | None
+) -> str | None:
+    """Why an approved check could not start in the sandbox, or ``None``.
+
+    A static mirror of :func:`_mounted_command` for previews. A bare name must
+    resolve under the sandbox PATH on this host, because the sandbox mounts this
+    host's system directories; a workspace-relative path must be an executable
+    approved input (``staged`` maps approved relative paths to their modes, and
+    ``None`` leaves that check to a run that has a snapshot); an absolute path must
+    exist in a mounted system directory. Nothing is executed.
+    """
+    try:
+        command = _validate_argv(argv)
+    except HarnessError as exc:
+        return str(exc)
+    name = command[0]
+    if name.startswith("/") and not name.startswith("/workspace/"):
+        path = Path(name)
+        if ".." in path.parts:
+            return "the executable path traverses with '..'"
+        try:
+            resolved = path.resolve(strict=True)
+        except OSError:
+            return (
+                f"{name} does not exist on this host, and the sandbox mounts this host's "
+                "system directories"
+            )
+        mounted = [Path(raw).resolve() for raw in _RUNTIME_PATHS]
+        if not any(resolved.is_relative_to(root) for root in mounted):
+            return (
+                f"{name} resolves to {resolved}, outside the directories the sandbox "
+                f"mounts ({', '.join(_RUNTIME_PATHS)})"
+            )
+        if not resolved.is_file() or not os.access(resolved, os.X_OK):
+            return f"{name} is not an executable regular file"
+        return None
+    if "/" in name:
+        relative = name[len("/workspace/") :] if name.startswith("/workspace/") else name
+        if relative.startswith("./"):
+            relative = relative[2:]
+        if not relative or ".." in PurePosixPath(relative).parts:
+            return "the executable path traverses outside the workspace"
+        if staged is None:
+            return None
+        mode = staged.get(relative)
+        if mode is None:
+            return f"{relative} is not an approved input, so it is not staged in the workspace"
+        if not mode & 0o111:
+            return f"{relative} is staged without an executable bit"
+        return None
+    if shutil.which(name, path=_SYSTEM_PATH) is None:
+        return (
+            f"{name} is not found under {_SYSTEM_PATH} on this host, and the sandbox "
+            "mounts only this host's system directories"
+        )
+    return None
 
 
 def _sandbox_argv(
@@ -733,6 +826,13 @@ def trusted_native_executable(raw: str) -> Path:
             "unsupported_environment",
         )
     _trusted_runtime_directory(path.parent)
+    if not sandbox_visible(path):
+        raise HarnessError(
+            f"The native executable resolves to {path}, which the sandbox does not mount. "
+            "Install it below /usr/bin, /usr/lib or /usr/lib64 (or /bin, /lib, /lib64), or "
+            "below /opt, where its own directory is mounted.",
+            "unsupported_environment",
+        )
     return path
 
 
