@@ -14,7 +14,7 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
 | --- | --- | --- |
 | M0: baseline | Original tests; all 47 asset hashes audited; third-party attribution in NOTICE (the input archive digest was not retained). | Original upstream commit and first-party copyright provenance. |
 | M1: plugins | One shared Skill payload, both catalogs/manifests, schema tests, real Skill loading observed on Claude Code 2.1.282 (installed and `--plugin-dir`) and Codex 0.163.0-alpha.10.2 (installed, and after source removal); staged local marketplace. | Public Git-marketplace acceptance; Claude local installs need the staged marketplace to remain. |
-| M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Publication (hosted CI passed in runs 39262223263 and 39274083864). |
+| M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Publication (hosted CI passed in runs 39262223263, 39274083864, 39287361487 and 39315929825). |
 | M3: Codex | Native rollouts and proposals through the core, gateway transport, normalized events, independent validation; real-CLI fidelity verified with a loopback provider. | Live non-root Linux run inside Bubblewrap with an authenticated provider; Codex inner-sandbox nesting. |
 | M4: Claude | Separate rollout and proposer profiles (default setting sources; no Skill tool for the proposer); tool/MCP profile assertion; real-CLI fidelity verified with a loopback provider. | Live non-root Linux run inside Bubblewrap with an authenticated provider. |
 | M5: state/adoption | Native identity (`native-gateway-v1`, host digest), native evidence through the unchanged eligibility rules, protected inputs, digest-bound adoption and restoration. | Execution resume stays unsupported by design. |
@@ -25,9 +25,9 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
 1. **Live Linux acceptance.** On a non-root Linux host whose sandbox probe passes,
    run the CI `linux-confinement` job (real Bubblewrap negative tests plus
    `tests/test_native_sandbox_live.py`) and record the result. A skip is a blocker.
-   The hosted ubuntu-24.04 runner passed it in runs 39262223263 and 39274083864
-   (`evidence/hosted-ci.json`); a supported non-root host outside CI is still
-   required.
+   The hosted ubuntu-24.04 runner passed it in runs 39262223263, 39274083864,
+   39287361487 and 39315929825 (`evidence/hosted-ci.json`); a supported non-root host
+   outside CI is still required.
 2. **Authenticated native acceptance, per host.** With an explicitly authorized,
    small budget and the provider's real prices, run one controlled `refine` per
    host on a fixture whose baseline fails a check. Record: the native CLI version
@@ -51,7 +51,7 @@ controls only the separately isolated research commands.
 | --- | --- |
 | Linux, Python 3.12, non-root, working Bubblewrap/prlimit namespaces | Required target for `evaluate` and native `refine`. Hosted CI (ubuntu-24.04, x86_64) passed the Bubblewrap tests and the live native launch with a stand-in CLI; Ubuntu 23.10+ needs the `bwrap` AppArmor profile from INSTALL.md. Acceptance on a supported host outside CI is pending. |
 | macOS (development) | Offline runtime, tests, and real-CLI fidelity probes outside Bubblewrap; `evaluate`/`refine` refuse natively (no sandbox). Through the Linux workspace image (`make docker-build`, `harness-docker`) the unchanged runtime runs with Bubblewrap on Ubuntu 24.04 inside Docker Desktop; verified on the arm64 development host (VERIFICATION.md). A container is not a supported release host and closes no gate. |
-| CPU architecture | Pure-Python `py3-none-any` wheel without architecture checks. Verified on Linux x86_64 (hosted CI) and macOS arm64 (offline). Linux arm64 and other architectures are unverified on bare hosts and also depend on Bubblewrap and host-CLI builds. The Linux workspace image builds for linux/arm64 and linux/amd64; the arm64 image was verified through Docker Desktop on the development host; the amd64 image is built and tested by the manual CI job `linux-workspace-image`, whose first run is not yet recorded. |
+| CPU architecture | Pure-Python `py3-none-any` wheel without architecture checks. Verified on Linux x86_64 (hosted CI) and macOS arm64 (offline). Linux arm64 and other architectures are unverified on bare hosts and also depend on Bubblewrap and host-CLI builds. The Linux workspace image builds for linux/arm64 and linux/amd64; the arm64 image was verified through Docker Desktop on the development host, and the amd64 image was built and passed its complete in-image suite (220/220, no skips) in hosted run 39315929825 on ubuntu-24.04. Neither is a supported bare host. |
 | Claude Code 2.1.282, Codex CLI 0.163.0-alpha.10.2 | Argv, instruction/Skill loading and gateway transport verified with a loopback provider. Other versions need re-verification (`make test-host`). |
 | Python 3.13+, Windows, desktop/cloud/mobile surfaces | No support claim. |
 

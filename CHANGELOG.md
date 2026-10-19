@@ -61,7 +61,12 @@ remain blocked; no public release or tag is claimed.
   linux/amd64, applies an AppArmor profile granting the container user namespaces,
   checks `make docker-doctor` and runs `make docker-test` (any skip fails), retaining
   `evidence/docker-workspace.json` as an artifact. `DOCKER_RUN_EXTRA` carries such
-  host-specific `docker run` additions for the `make docker-*` targets. Not yet run.
+  host-specific `docker run` additions for the `make docker-*` targets. Hosted run
+  39315929825 (commit `99025ea`) passed all three jobs: the amd64 image built, both
+  CLIs were trusted and versioned inside Bubblewrap, and the in-image suite ran
+  220/220 with no skips. The first run, 39313893204, failed while creating the
+  container account because `operator` is an Ubuntu system group; the account is now
+  `workspace`. Recorded in `evidence/hosted-ci.json`; no release gate changed.
 
 ### Preflight and operating guidance (this revision)
 
