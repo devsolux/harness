@@ -108,7 +108,7 @@ The image defined by `docker/Dockerfile` runs the unchanged runtime on Ubuntu 24
 with system Bubblewrap inside Docker. Containers are started with
 `--rm --init --pull never --cap-drop ALL --security-opt no-new-privileges --security-opt seccomp=unconfined --security-opt systempaths=unconfined --pids-limit 4096`
 (the set the probe matrix below established) and run as the non-root account
-`operator` (the invoking user's UID/GID). Recorded on 2026-10-19 with Docker Desktop
+`workspace` (the invoking user's UID/GID). Recorded on 2026-10-19 with Docker Desktop
 29.8.2 (kernel 7.0.14-linuxkit, aarch64, Docker's builtin seccomp profile, no AppArmor).
 
 - **Probe matrix** (plain `ubuntu:24.04` with bubblewrap 0.9.0, as uid 1000, the
@@ -119,7 +119,7 @@ with system Bubblewrap inside Docker. Containers are started with
   `no-new-privileges` and all capabilities dropped. `--privileged` was not tried.
 - **Bind-mount ownership**: host files appear root-owned inside the container on
   Docker Desktop; files created inside appear owned by the container user. The state
-  root therefore lives in a named volume, which the image initializes as `operator`,
+  root therefore lives in a named volume, which the image initializes as `workspace`,
   mode 0700.
 - **`make docker-test`**: 220 run, 220 passed, 0 skipped. This is the first run of the
   complete suite without environment skips: the Bubblewrap negative tests, the root
@@ -127,8 +127,10 @@ with system Bubblewrap inside Docker. Containers are started with
   image's Claude Code 2.1.292 and Codex 0.163.0, rendering, and the live native
   launch through the gateway with the root-owned stand-in CLI. A first run failed two
   tests because the container account was also called `harness`, so its home
-  coincided with the sandbox's private `/home/harness`; the account was renamed
-  `operator` and the run repeated.
+  coincided with the sandbox's private `/home/harness`; the account was renamed and the
+  run repeated. The first hosted amd64 run (39313893204) then failed in the image
+  build because the name chosen next, `operator`, is a system group on Ubuntu and the
+  runner's GID 1001 needed a new group; the account is now `workspace`.
 - **Real CLIs inside Bubblewrap**: `harness doctor` inside the image ran
   `claude --version` and `codex --version` under the native session profile and both
   reported their versions. Native rollouts of the real CLIs inside Bubblewrap were not

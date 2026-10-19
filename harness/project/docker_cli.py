@@ -38,8 +38,8 @@ IMAGE = f"harness:{__version__}"
 STATE_VOLUME = "harness-state"
 # The container account's default state root (created in the image with mode 0700, so
 # a named volume mounted there inherits the ownership and mode on first use). The
-# account is `operator`, never `harness`: /home/harness is the sandbox's private home.
-CONTAINER_STATE_ROOT = "/home/operator/.local/state/harness"
+# account is `workspace`, never `harness`: /home/harness is the sandbox's private home.
+CONTAINER_STATE_ROOT = "/home/workspace/.local/state/harness"
 # What an unprivileged Bubblewrap needs inside Docker and nothing more: an unmasked
 # /proc for its private proc mount (systempaths) and no seccomp filter on the namespace
 # syscalls. Capabilities stay dropped and new privileges are refused. ``--privileged``

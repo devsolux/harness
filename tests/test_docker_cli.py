@@ -328,19 +328,21 @@ class WorkspaceImageContractTests(unittest.TestCase):
             self.dockerfile, r"(?m)^FROM ubuntu:24\.04@sha256:[0-9a-f]{64} AS runtime$"
         )
         self.assertRegex(self.dockerfile, r"(?m)^ARG CLAUDE_CODE_VERSION=\d+\.\d+\.\d+-\d+$")
-        self.assertRegex(self.dockerfile, r"(?m)^ARG CLAUDE_CODE_KEY_FINGERPRINT=[0-9A-F]{40}$")
+        self.assertRegex(self.dockerfile, r"(?m)^ARG CLAUDE_CODE_SIGNING_FINGERPRINT=[0-9A-F]{40}$")
         self.assertRegex(self.dockerfile, r"(?m)^ARG CODEX_VERSION=\d+\.\d+\.\d+$")
         self.assertRegex(self.dockerfile, r"(?m)^ARG CODEX_SHA256_ARM64=[0-9a-f]{64}$")
         self.assertRegex(self.dockerfile, r"(?m)^ARG CODEX_SHA256_AMD64=[0-9a-f]{64}$")
         self.assertIn("sha256sum -c", self.dockerfile)
-        self.assertIn('test "$actual" = "$CLAUDE_CODE_KEY_FINGERPRINT"', self.dockerfile)
+        self.assertIn('test "$actual" = "$CLAUDE_CODE_SIGNING_FINGERPRINT"', self.dockerfile)
 
     def test_image_runs_as_a_non_root_account_without_bypass_flags(self):
-        # The account is not `harness`: /home/harness is the sandbox's private home, and
-        # the live tests check that the host home is not mounted there.
-        self.assertIn("\nUSER operator\n", self.dockerfile)
-        self.assertNotIn("USER harness", self.dockerfile)
-        self.assertEqual(docker_cli.CONTAINER_STATE_ROOT, "/home/operator/.local/state/harness")
+        # The account is not `harness` (/home/harness is the sandbox's private home, and
+        # the live tests check that the host home is not mounted there) and not a name
+        # Ubuntu ships, such as `operator`, which broke the amd64 CI build.
+        self.assertIn("\nUSER workspace\n", self.dockerfile)
+        for taken in ("USER harness", "USER operator", "groupadd -g \"${HARNESS_GID}\" operator"):
+            self.assertNotIn(taken, self.dockerfile)
+        self.assertEqual(docker_cli.CONTAINER_STATE_ROOT, "/home/workspace/.local/state/harness")
         self.assertIn("ENV DISABLE_UPDATES=1", self.dockerfile)
         for forbidden in ("--privileged", "dangerously", "sudo npm"):
             self.assertNotIn(forbidden, self.dockerfile)

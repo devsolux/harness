@@ -104,10 +104,12 @@ root-owned stand-in CLI for the live native test). Nothing is pushed. The image 
 
 Move these pins together (the Dockerfile `ARG`s, this table, CHANGELOG.md) and re-run
 `make docker-test`, whose host-fidelity group re-verifies both CLIs. The container
-account `operator` is created with the invoking user's UID and GID (`DOCKER_UID`,
+account `workspace` is created with the invoking user's UID and GID (`DOCKER_UID`,
 `DOCKER_GID`; default 1000), so bind mounts on Linux hosts are owned by it; Harness
 refuses root. It is not called `harness` because `/home/harness` is the private home
-every sandboxed session gets, and the host home must stay distinguishable from it. `DOCKER_PLATFORM=linux/amd64` cross-builds the other architecture;
+every sandboxed session gets, and the host home must stay distinguishable from it; nor
+a name Ubuntu ships (`operator` is a system group), so creating the group for an unused
+GID cannot collide. `DOCKER_PLATFORM=linux/amd64` cross-builds the other architecture;
 running an emulated image is not supported, because Bubblewrap needs the native kernel.
 
 ### Run commands through `harness-docker`

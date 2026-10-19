@@ -20,7 +20,7 @@ ARG HARNESS_VERSION
 ARG HARNESS_UID=1000
 ARG HARNESS_GID=1000
 ARG CLAUDE_CODE_VERSION=2.1.292-1
-ARG CLAUDE_CODE_KEY_FINGERPRINT=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+ARG CLAUDE_CODE_SIGNING_FINGERPRINT=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
 ARG CODEX_VERSION=0.163.0
 ARG CODEX_SHA256_ARM64=a7261e65f4a96d8f4ca65a069c6cf2dc2c33defc341e48078acefda9461fffe4
 ARG CODEX_SHA256_AMD64=beb339e8ecd9ba057a6bb2dc81ad8ca474812edfbf0fc5056ca818797648dde4
@@ -44,7 +44,7 @@ RUN install -d -m 0755 /etc/apt/keyrings \
       -o /etc/apt/keyrings/claude-code.asc \
  && actual="$(gpg --show-keys --with-colons /etc/apt/keyrings/claude-code.asc \
       | awk -F: '/^fpr/ {print $10; exit}')" \
- && test "$actual" = "$CLAUDE_CODE_KEY_FINGERPRINT" \
+ && test "$actual" = "$CLAUDE_CODE_SIGNING_FINGERPRINT" \
  && echo "deb [signed-by=/etc/apt/keyrings/claude-code.asc] https://downloads.claude.ai/claude-code/apt/stable stable main" \
       > /etc/apt/sources.list.d/claude-code.list \
  && apt-get update \
@@ -85,21 +85,23 @@ RUN python3 -m venv /opt/harness/venv \
 
 # A non-root account (Harness refuses root). Its UID/GID default to 1000 and are set
 # by `make docker-build` to the invoking user's, so bind mounts on Linux hosts are
-# owned by this user. It is deliberately not called `harness`: the sandbox gives every
-# session a private /home/harness, and the host account's home must stay distinct so
-# "the host home is not visible" remains checkable. The state root exists in the image
-# with private permissions, so a named volume mounted there inherits them on first use.
+# owned by this user. The name `workspace` is deliberate: not `harness`, because the
+# sandbox gives every session a private /home/harness and the host account's home must
+# stay distinct so "the host home is not visible" remains checkable; and not a name
+# Ubuntu already ships (such as `operator`, a system group), so creating the group for
+# an unused GID cannot collide. The state root exists in the image with private
+# permissions, so a named volume mounted there inherits them on first use.
 RUN if id ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \
- && (getent group "${HARNESS_GID}" >/dev/null || groupadd -g "${HARNESS_GID}" operator) \
- && useradd -u "${HARNESS_UID}" -g "${HARNESS_GID}" -m -s /bin/bash operator \
- && install -d -m 0700 -o operator -g "${HARNESS_GID}" \
-      /home/operator/.local /home/operator/.local/state /home/operator/.local/state/harness
+ && (getent group "${HARNESS_GID}" >/dev/null || groupadd -g "${HARNESS_GID}" workspace) \
+ && useradd -u "${HARNESS_UID}" -g "${HARNESS_GID}" -m -s /bin/bash workspace \
+ && install -d -m 0700 -o workspace -g "${HARNESS_GID}" \
+      /home/workspace/.local /home/workspace/.local/state /home/workspace/.local/state/harness
 
 ENV DISABLE_UPDATES=1 \
     DISABLE_AUTOUPDATER=1 \
     PYTHONDONTWRITEBYTECODE=1
-WORKDIR /home/operator
-USER operator
+WORKDIR /home/workspace
+USER workspace
 CMD ["harness", "--help"]
 
 # Development stage for `make docker-test` and `make docker-shell`: the exact pinned
@@ -112,4 +114,4 @@ RUN /opt/harness/venv/bin/pip install -r /tmp/requirements-dev.txt -r /tmp/requi
  && rm -f /tmp/requirements-dev.txt /tmp/requirements-render.txt
 COPY --chmod=0755 tests/support/fake_native_cli.py /usr/lib/harness-ci/harness-fake-native-cli
 RUN chown -R root:root /usr/lib/harness-ci && chmod 0755 /usr/lib/harness-ci
-USER operator
+USER workspace
