@@ -1,0 +1,582 @@
+{
+  "schema_version": 1,
+  "project": "Harness",
+  "project_version": "1.0.0",
+  "recorded_at_utc": "2026-10-19T08:39:47.722323+00:00",
+  "status": "native_metadata_checks_completed; full_host_acceptance_pending",
+  "scope": "Read-only syntax validation, version/help, and an empty private Codex plugin list; no model or plugin installation.",
+  "provisioning": {
+    "method": "Exact official platform archives downloaded and SHA512-verified, then safely extracted privately without package lifecycle scripts.",
+    "initial_private_npm_attempt": "Failed DNS resolution (EAI_AGAIN). No scripts were enabled. Exact archives were subsequently fetched through the approved developer-dependency download route.",
+    "host_platform": "linux-x64",
+    "node_version_available": "24.19.0",
+    "npm_version_available": "11.9.0",
+    "packages": [
+      {
+        "package": "@anthropic-ai/claude-code",
+        "cli_version": "2.1.303",
+        "platform_package": "@anthropic-ai/claude-code-linux-x64",
+        "platform_version": "2.1.303",
+        "version_metadata_url": "https://registry.npmjs.org/@anthropic-ai%2fclaude-code/latest",
+        "platform_metadata_url": "https://registry.npmjs.org/@anthropic-ai%2fclaude-code-linux-x64/2.1.303",
+        "tarball_url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.303.tgz",
+        "tarball_bytes": 129023077,
+        "tarball_sha256": "2b073f9f6c68882f94a31dbd1b625fa5b8df078715e487aa68e3b0530d0b43f3",
+        "registry_integrity": "sha512-yUbFvO0As5DKZfeu102GLBtrGz0ghkFteHyW4rbkKVXZCwSWisXqtbm4Nolt9AlKSCAggQoyqCEG7EEF0wXciQ==",
+        "registry_sha512_verified": true,
+        "binary_sha256": "375988f457756524234695cf2d8f64ace99c5f68682e47ea24862a843c191450",
+        "binary_bytes": 285809912,
+        "install_scripts_executed": false
+      },
+      {
+        "package": "@openai/codex",
+        "cli_version": "0.163.0",
+        "platform_package": "@openai/codex",
+        "platform_version": "0.163.0-linux-x64",
+        "version_metadata_url": "https://registry.npmjs.org/@openai%2fcodex/latest",
+        "platform_metadata_url": "https://registry.npmjs.org/@openai%2fcodex/0.163.0-linux-x64",
+        "tarball_url": "https://registry.npmjs.org/@openai/codex/-/codex-0.163.0-linux-x64.tgz",
+        "tarball_bytes": 162055867,
+        "tarball_sha256": "30efc97738b975940d78b59a9bea115fa34040b732807d54ec35ae6b7528de94",
+        "registry_integrity": "sha512-uwRaOsrYogLQhcxAM/GoeWrw0QIWEMRo7c9gM8sKAviVkZQHlu9kRLJ5PkufbV+ABGjyZgIwiFdJ0LCJ0N6e8w==",
+        "registry_sha512_verified": true,
+        "binary_sha256": "399ff69c431c066e40de318fba45c2b07f45a76b19939d247ee4828fc70c4215",
+        "binary_bytes": 296865480,
+        "install_scripts_executed": false
+      }
+    ],
+    "approval_review_rejections": []
+  },
+  "environment": {
+    "inherits_parent_environment": false,
+    "working_directory": "Empty private directory outside the project.",
+    "configuration": "Fresh private HOME, TMPDIR, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, and host-specific CLAUDE_CONFIG_DIR or CODEX_HOME for every invocation.",
+    "stdin": "DEVNULL",
+    "timeout_seconds": "20 for help/list, 30 for strict manifest validation",
+    "common_values": {
+      "PATH": "/usr/bin:/bin",
+      "LANG": "C.UTF-8",
+      "LC_ALL": "C.UTF-8",
+      "TZ": "UTC",
+      "TERM": "dumb",
+      "NO_COLOR": "1",
+      "CI": "1"
+    },
+    "claude_values": {
+      "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+      "CLAUDE_CODE_SIMPLE": "1",
+      "DISABLE_TELEMETRY": "1",
+      "DISABLE_ERROR_REPORTING": "1",
+      "DISABLE_AUTOUPDATER": "1",
+      "DISABLE_UPDATES": "1"
+    }
+  },
+  "sources": [
+    {
+      "url": "https://code.claude.com/docs/en/setup",
+      "purpose": "Official package and installation guidance."
+    },
+    {
+      "url": "https://code.claude.com/docs/en/plugins/cli-reference",
+      "purpose": "Native plugin validate --strict --json, directory selection, and result semantics."
+    },
+    {
+      "url": "https://code.claude.com/docs/en/cli-reference",
+      "purpose": "Prepared Claude flags, including --max-turns, which was absent from the captured native help."
+    },
+    {
+      "url": "https://code.claude.com/docs/en/env-vars",
+      "purpose": "Private Claude configuration and nonessential traffic/update/telemetry controls."
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/codex/cli",
+      "purpose": "Official Codex CLI installation guidance."
+    },
+    {
+      "url": "https://learn.chatgpt.com/docs/cli/reference",
+      "purpose": "Codex exec flags and plugin marketplace/add/list command documentation."
+    }
+  ],
+  "commands": [
+    {
+      "name": "claude-version-reviewed",
+      "argv": [
+        "claude",
+        "--bare",
+        "--version"
+      ],
+      "returncode": 0,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "d4986f1082ce2754694f97ceb54fb0c0dd3a49ec43a2031ea9c39648fabd5e1b",
+      "stdout_bytes": 22,
+      "stdout_capture": "complete",
+      "stdout": "2.1.303 (Claude Code)\n",
+      "stderr": ""
+    },
+    {
+      "name": "claude-validate-help-reviewed",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "validate",
+        "--help"
+      ],
+      "returncode": 0,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "1244a4c25373977c9ca7822601999130327bc61fa250b4ff5632f6d518bcefe1",
+      "stdout_bytes": 442,
+      "stdout_capture": "first_line_only; selected option lines appear in flag_checks",
+      "stdout": "Usage: claude plugin validate [options] <path>\n",
+      "stderr": ""
+    },
+    {
+      "name": "claude-payload-validate",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "validate",
+        "$PROJECT_ROOT/plugins/harness",
+        "--strict",
+        "--json"
+      ],
+      "returncode": 0,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "fb2c391623e0574c2583feda48eeda0b7a6da08dd350a5148a506a0f7b4410b8",
+      "stdout_bytes": 390,
+      "stdout_capture": "complete",
+      "stdout": "{\n  \"success\": true,\n  \"strict\": true,\n  \"target\": \"$PROJECT_ROOT/plugins/harness/.claude-plugin/plugin.json\",\n  \"manifest\": {\n    \"file\": \"$PROJECT_ROOT/plugins/harness/.claude-plugin/plugin.json\",\n    \"type\": \"plugin\",\n    \"errors\": [],\n    \"warnings\": [],\n    \"notes\": [],\n    \"gatingHooks\": []\n  },\n  \"contents\": [],\n  \"advice\": []\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "claude-marketplace-validate",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "validate",
+        "$PROJECT_ROOT",
+        "--strict",
+        "--json"
+      ],
+      "returncode": 0,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "f0bb9bea6f74800f6be922ab4add60bc2b8be5535586e3e332d30ddcea38fcfb",
+      "stdout_bytes": 373,
+      "stdout_capture": "complete",
+      "stdout": "{\n  \"success\": true,\n  \"strict\": true,\n  \"target\": \"$PROJECT_ROOT/.claude-plugin/marketplace.json\",\n  \"manifest\": {\n    \"file\": \"$PROJECT_ROOT/.claude-plugin/marketplace.json\",\n    \"type\": \"marketplace\",\n    \"errors\": [],\n    \"warnings\": [],\n    \"notes\": [],\n    \"gatingHooks\": []\n  },\n  \"contents\": [],\n  \"advice\": []\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "claude-skills-validate",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "validate",
+        "$PROJECT_ROOT/plugins/harness/skills",
+        "--strict",
+        "--json"
+      ],
+      "returncode": 0,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "3d6bea8742010c3e1ae43da95894ad387303094be1f6a7dfdbefdbe4e12325f2",
+      "stdout_bytes": 172,
+      "stdout_capture": "complete",
+      "stdout": "{\n  \"success\": true,\n  \"strict\": true,\n  \"target\": \"$PROJECT_ROOT/plugins/harness/skills\",\n  \"manifest\": null,\n  \"contents\": [],\n  \"advice\": []\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "claude-product-argv-help",
+      "argv": [
+        "claude",
+        "--print",
+        "--model",
+        "harness-validation-placeholder",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--permission-mode",
+        "dontAsk",
+        "--tools",
+        "Read,Edit,Write,Glob,Grep,Skill",
+        "--allowedTools",
+        "Read,Edit,Write,Glob,Grep,Skill",
+        "--disallowedTools",
+        "mcp__*",
+        "--strict-mcp-config",
+        "--mcp-config",
+        "{\"mcpServers\":{}}",
+        "--setting-sources",
+        "",
+        "--no-session-persistence",
+        "--max-turns",
+        "8",
+        "--help"
+      ],
+      "returncode": 0,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "3380edee96cd8e4d04387334e8830dcc67c1e4fca7ec319a7d8d43dd786e0391",
+      "stdout_bytes": 18820,
+      "stdout_capture": "first_line_only; selected option lines appear in flag_checks",
+      "stdout": "Usage: claude [options] [prompt]\n",
+      "stderr": "",
+      "runner_file_sha256_at_check": "56a81fc562db61e572d173ea559fe0d5a37fd57584f75154d752a6d344e6b239"
+    },
+    {
+      "name": "claude-help-unknown-option-control",
+      "argv": [
+        "claude",
+        "--bare",
+        "--harness-invalid-option-for-help-control",
+        "--help"
+      ],
+      "returncode": 0,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "223ec71c6e89368ce9d8d4b36118ec535a3af755728b7868fd60f69f6af7c64e",
+      "stdout_bytes": 22110,
+      "stdout_capture": "first_line_only; selected option lines appear in flag_checks",
+      "stdout": "Usage: claude [options] [command] [prompt]\n",
+      "stderr": ""
+    },
+    {
+      "name": "codex-version",
+      "argv": [
+        "codex",
+        "--version"
+      ],
+      "returncode": 0,
+      "execution_context": "ordinary_developer_tool",
+      "stdout_sha256": "15c9db57c80035537f94bea647d07608a1fab5148f5482c0a0d1d7422b7fb69e",
+      "stdout_bytes": 18,
+      "stdout_capture": "complete",
+      "stdout": "codex-cli 0.163.0\n",
+      "stderr": "WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?\n"
+    },
+    {
+      "name": "codex-plugin-help",
+      "argv": [
+        "codex",
+        "plugin",
+        "--help"
+      ],
+      "returncode": 0,
+      "execution_context": "ordinary_developer_tool",
+      "stdout_sha256": "a517a3a2d1801d812751d98c8bc4d27de6bb5367aafc67495e0cde3a99680124",
+      "stdout_bytes": 1194,
+      "stdout_capture": "first_line_only; selected option lines appear in flag_checks",
+      "stdout": "Manage Codex plugins\n",
+      "stderr": "WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?\n"
+    },
+    {
+      "name": "codex-marketplace-add-help",
+      "argv": [
+        "codex",
+        "plugin",
+        "marketplace",
+        "add",
+        "--help"
+      ],
+      "returncode": 0,
+      "execution_context": "ordinary_developer_tool",
+      "stdout_sha256": "9f8cea727d96250c8d80f3cef0b3e067e0b6f7fccebb1aee0720f543a1bbb64f",
+      "stdout_bytes": 1423,
+      "stdout_capture": "first_line_only; selected option lines appear in flag_checks",
+      "stdout": "Add a local or Git marketplace to the configured marketplace sources\n",
+      "stderr": "WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?\n"
+    },
+    {
+      "name": "codex-plugin-add-help",
+      "argv": [
+        "codex",
+        "plugin",
+        "add",
+        "--help"
+      ],
+      "returncode": 0,
+      "execution_context": "ordinary_developer_tool",
+      "stdout_sha256": "7a8058c501cb88472e9a76c936b36cbc878bc1fe8d91fb889a627de35a13a9f6",
+      "stdout_bytes": 1346,
+      "stdout_capture": "first_line_only; selected option lines appear in flag_checks",
+      "stdout": "Install a plugin from a configured or remote marketplace.\n",
+      "stderr": "WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?\n"
+    },
+    {
+      "name": "codex-plugin-list-reviewed",
+      "argv": [
+        "codex",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "returncode": 0,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "050e2dee988ae4ba4d1d8220591b660829a9ee3f06f52d548acc87522ee90885",
+      "stdout_bytes": 41,
+      "stdout_capture": "complete",
+      "stdout": "{\n  \"installed\": [],\n  \"available\": []\n}\n",
+      "stderr": ""
+    },
+    {
+      "name": "codex-product-argv-help",
+      "argv": [
+        "codex",
+        "exec",
+        "--model",
+        "harness-validation-placeholder",
+        "--sandbox",
+        "workspace-write",
+        "-c",
+        "approval_policy=\"never\"",
+        "-c",
+        "web_search=\"disabled\"",
+        "-c",
+        "sandbox_workspace_write.network_access=false",
+        "--ignore-user-config",
+        "--ephemeral",
+        "--json",
+        "--color",
+        "never",
+        "--skip-git-repo-check",
+        "--cd",
+        "/workspace",
+        "-",
+        "--help"
+      ],
+      "returncode": 0,
+      "execution_context": "ordinary_developer_tool",
+      "stdout_sha256": "df0d864ca2076f7654288c6a1e3394e3eaa2ea8f15021df2524efdd90c70986c",
+      "stdout_bytes": 4331,
+      "stdout_capture": "first_line_only; selected option lines appear in flag_checks",
+      "stdout": "Run Codex non-interactively\n",
+      "stderr": "WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?\n",
+      "runner_file_sha256_at_check": "56a81fc562db61e572d173ea559fe0d5a37fd57584f75154d752a6d344e6b239"
+    },
+    {
+      "name": "codex-help-unknown-option-control",
+      "argv": [
+        "codex",
+        "exec",
+        "--harness-invalid-option-for-help-control",
+        "--help"
+      ],
+      "returncode": 2,
+      "execution_context": "reviewed_private_developer_tool",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout_bytes": 0,
+      "stdout_capture": "complete",
+      "stdout": "",
+      "stderr": "error: unexpected argument '--harness-invalid-option-for-help-control' found\n\n  tip: a similar argument exists: '--help'\n\nUsage: codex exec [OPTIONS] [PROMPT]\n       codex exec [OPTIONS] <COMMAND> [ARGS]\n\nFor more information, try '--help'.\n"
+    }
+  ],
+  "flag_checks": {
+    "codex": [
+      {
+        "flag": "--model",
+        "listed_in_native_help": true,
+        "help_heading": "-m, --model <MODEL>"
+      },
+      {
+        "flag": "--sandbox",
+        "listed_in_native_help": true,
+        "help_heading": "-s, --sandbox <SANDBOX_MODE>"
+      },
+      {
+        "flag": "--config",
+        "listed_in_native_help": true,
+        "help_heading": "-c, --config <key=value>"
+      },
+      {
+        "flag": "--ignore-user-config",
+        "listed_in_native_help": true,
+        "help_heading": "--ignore-user-config"
+      },
+      {
+        "flag": "--ephemeral",
+        "listed_in_native_help": true,
+        "help_heading": "--ephemeral"
+      },
+      {
+        "flag": "--json",
+        "listed_in_native_help": true,
+        "help_heading": "--json"
+      },
+      {
+        "flag": "--color",
+        "listed_in_native_help": true,
+        "help_heading": "--color <COLOR>"
+      },
+      {
+        "flag": "--skip-git-repo-check",
+        "listed_in_native_help": true,
+        "help_heading": "--skip-git-repo-check"
+      },
+      {
+        "flag": "--cd",
+        "listed_in_native_help": true,
+        "help_heading": "-C, --cd <DIR>"
+      }
+    ],
+    "claude": [
+      {
+        "flag": "--print",
+        "listed_in_native_help": true,
+        "help_heading": "--print and --output-format=stream-json)"
+      },
+      {
+        "flag": "--model",
+        "listed_in_native_help": true,
+        "help_heading": "--model <model>                       Model for the current session. Provide"
+      },
+      {
+        "flag": "--output-format",
+        "listed_in_native_help": true,
+        "help_heading": "--output-format <format>              Output format (only works with --print):"
+      },
+      {
+        "flag": "--verbose",
+        "listed_in_native_help": true,
+        "help_heading": "--verbose                             Override verbose mode setting from"
+      },
+      {
+        "flag": "--permission-mode",
+        "listed_in_native_help": true,
+        "help_heading": "--permission-mode <mode>              Permission mode to use for the session"
+      },
+      {
+        "flag": "--tools",
+        "listed_in_native_help": true,
+        "help_heading": "--tools <tools...>                    Specify the list of available tools from"
+      },
+      {
+        "flag": "--allowedTools",
+        "listed_in_native_help": true,
+        "help_heading": "--allowedTools, --allowed-tools <tools...>"
+      },
+      {
+        "flag": "--disallowedTools",
+        "listed_in_native_help": true,
+        "help_heading": "--disallowedTools, --disallowed-tools <tools...>"
+      },
+      {
+        "flag": "--strict-mcp-config",
+        "listed_in_native_help": true,
+        "help_heading": "--strict-mcp-config to skip MCP servers"
+      },
+      {
+        "flag": "--mcp-config",
+        "listed_in_native_help": true,
+        "help_heading": "--mcp-config <configs...>             Load MCP servers from JSON files or"
+      },
+      {
+        "flag": "--setting-sources",
+        "listed_in_native_help": true,
+        "help_heading": "--setting-sources <sources>           Comma-separated list of setting sources"
+      },
+      {
+        "flag": "--no-session-persistence",
+        "listed_in_native_help": true,
+        "help_heading": "--no-session-persistence              Disable session persistence - sessions"
+      },
+      {
+        "flag": "--max-turns",
+        "listed_in_native_help": false,
+        "help_heading": null
+      }
+    ],
+    "codex_config_values_semantics_tested": false,
+    "claude_hidden_documented_option": {
+      "flag": "--max-turns",
+      "url": "https://code.claude.com/docs/en/cli-reference",
+      "native_execution_tested": false
+    },
+    "unsupported_builder_flags_identified": [],
+    "no_unsupported_flag_finding_is_not_full_runtime_validation": true
+  },
+  "ordinary_environment_failures": [
+    {
+      "name": "claude-version",
+      "returncode": -6,
+      "execution_context": "ordinary_developer_tool",
+      "reason": "Vendor Bun runtime aborted with SIGABRT before CLI startup.",
+      "stderr_sha256": "71c605747db81597cae534f79f831b72039d555abbe8f59246ce87affd60d2a0"
+    },
+    {
+      "name": "claude-validate-help",
+      "returncode": -6,
+      "execution_context": "ordinary_developer_tool",
+      "reason": "Vendor Bun runtime aborted with SIGABRT before CLI startup.",
+      "stderr_sha256": "b83d0d133c3b73febb9c8be97a1f4e260a8d32d3d74685e1523ddad85f84133c"
+    },
+    {
+      "name": "codex-plugin-list",
+      "returncode": 1,
+      "execution_context": "ordinary_developer_tool",
+      "reason": "Vendor configuration loading failed because /proc/self/exe was unavailable.",
+      "stderr_sha256": "1e5fdee044e0330cedea7640ae9acb3d006581ce6fbaf3c88398a720ce536cf9"
+    }
+  ],
+  "target_file_snapshot": [
+    {
+      "path": ".agents/plugins/marketplace.json",
+      "sha256": "a73da2d6d9d4f4eec46f269811b22e074421e1c2c098898b668e7582b742495e",
+      "bytes": 367
+    },
+    {
+      "path": ".claude-plugin/marketplace.json",
+      "sha256": "1f23ff6dc327a3c0d6cd869371fd2688ef2c222c89669ed2594e1c3a30f55962",
+      "bytes": 355
+    },
+    {
+      "path": "plugins/harness/.claude-plugin/plugin.json",
+      "sha256": "d1fdcf8318a7ed5fe4f44d0d2e8c39e055ac4734ec43ae3f523ca84d1c2d7135",
+      "bytes": 288
+    },
+    {
+      "path": "plugins/harness/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    {
+      "path": "plugins/harness/NOTICE",
+      "sha256": "d6cee68f0d6bdd57952635649336b5f2f8fe27f31e69feaec685d067810e2789",
+      "bytes": 812
+    },
+    {
+      "path": "plugins/harness/plugin.json",
+      "sha256": "6b1164f6feb2670b5d72c9e27974ad9b8238ee05d17b936baa0a715839558bdd",
+      "bytes": 650
+    },
+    {
+      "path": "plugins/harness/references/runtime-setup.md",
+      "sha256": "4ae5c9e3946ea832fc58b84c5a99d2e6468931aeab1ff2649857efa836740499",
+      "bytes": 3265
+    },
+    {
+      "path": "plugins/harness/skills/refine/SKILL.md",
+      "sha256": "f8a9ebeac2a6db74694f449875082aa4f330ab7061d3e51ea48b967d58995a5d",
+      "bytes": 3562
+    },
+    {
+      "path": "plugins/harness/skills/review/SKILL.md",
+      "sha256": "e067ca6d805d9795187190ddea19e1cb4391d7e3f3b3dc540c5a2dadc9718f94",
+      "bytes": 2963
+    },
+    {
+      "path": "plugins/harness/skills/setup/SKILL.md",
+      "sha256": "348e6f396441fb88646f2fc903f2ac1bd51340014f3a878ff19147f3728f22b3",
+      "bytes": 2796
+    }
+  ],
+  "limitations": [
+    "These are trusted vendor developer-tool metadata checks, separate from the product sandbox and native execution gate. Reviewed execution context was required for Claude startup and Codex configuration loading; it does not prove product containment.",
+    "No model prompt was supplied, no authentication command or credential variable was passed, no plugin was installed, and no real host account configuration was used. The model argument in builder help checks was an inert placeholder; --help terminated the commands.",
+    "Claude help returned success with an invented option in the --bare negative control. Its help exit code alone is not proof of argument parsing. All prepared Claude options except --max-turns are listed in native help; current official documentation describes --max-turns.",
+    "Codex rejected the invented option with exit 2 and accepted the exact prepared argv with --help. This supports option parsing, not the semantics or enforcement of TOML config keys, sandbox behavior, network policy, or model availability.",
+    "Claude strict validation covered the plugin and marketplace manifests. The additional skills-directory invocation returned success with contents=[]; it provides no native per-Skill validation or loading evidence.",
+    "Codex list used a new empty configuration and returned installed=[] and available=[]. It did not validate, install, or discover the Harness plugin.",
+    "Public marketplace installation, detached native host installation, shared Skill discovery/loading, CLAUDE.md/AGENTS.md harness loading, model-backed refinement, provider request accounting, independent hard spend enforcement, and real product OS containment remain untested or unimplemented release gates.",
+    "Archive SHA512 was checked against official registry metadata. Registry signatures and provenance attestations were not independently verified. The vendor archives/binaries and private configuration directories are outside the project and are not release payloads."
+  ]
+}

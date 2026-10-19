@@ -1,0 +1,383 @@
+.DEFAULT_GOAL := help
+# Python 3.12 is the supported runtime; a plain `python3` may be another version.
+PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3.12)
+BOOTSTRAP_PYTHON ?= python3.12
+CONSTRAINTS ?= constraints.txt
+RENDER_REQUIREMENTS ?= requirements-render.txt
+export PYTHONDONTWRITEBYTECODE := 1
+
+VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n 1)
+# Clean builds must go to a new, symlink-free directory outside the checkout
+# (see scripts/build_release.py). Expanded once, so every recipe line sees one path.
+ifndef DIST_BUILD
+DIST_BUILD := $(realpath $(or $(TMPDIR),/tmp))/harness-build-$(VERSION)-$(shell date +%Y%m%d%H%M%S)
+endif
+# Local installs register this self-contained copy, so the plugin keeps loading after
+# the checkout moves (Claude Code stops loading a local marketplace whose source vanished).
+LOCAL_MARKETPLACE ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/harness/marketplace
+
+# Distribution identity: install with $(PLUGIN)@$(MARKETPLACE).
+PLUGIN := harness
+MARKETPLACE := devsolux-harness
+GITHUB_ORG  ?= devsolux
+GITHUB_REPO ?= harness
+GITHUB_FULL ?= $(GITHUB_ORG)/$(GITHUB_REPO)
+REPO_URL    ?= https://github.com/$(GITHUB_FULL)
+# Fallback if you add origin by hand instead of gh repo create:
+GIT_REMOTE_SSH ?= git@github.com:$(GITHUB_FULL).git
+
+.PHONY: help setup setup-pdf setup-render doctor check lint test test-rendering test-host test-all \
+	build verify-build package source skill dist verify-dist provenance release-status \
+	release-ready outdated probe-hosts stage-marketplace release clean \
+	repo-access install-claude install-codex update-claude update-codex install-claude-local install-codex-local validate-host
+
+help:
+	@printf '%s\n' \
+	  'Harness — development and distribution' \
+	  '  setup           Explicitly create .venv (Python 3.12) and install development dependencies' \
+	  '  setup-render    Explicitly add the Office rendering extra (alias: setup-pdf)' \
+	  '  doctor          Report installed capabilities; does not install anything' \
+	  '  check / lint    Offline syntax, schemas, routes, links, metadata, scenarios, ruff, pyright' \
+	  '  test            Core tests in an isolated clean source copy' \
+	  '  test-rendering  Explicit Office rendering tests; missing dependencies fail' \
+	  '  test-host       Real Claude/Codex fidelity probes (loopback, zero cost); missing CLIs fail' \
+	  '  test-all        Every test group; unavailable environment-dependent tests skip' \
+	  '  probe-hosts     Record host fidelity evidence in evidence/host-fidelity.json' \
+	  '  build           Refresh generated plugin fields; preserve unexpected local edits' \
+	  '  verify-build    Detect plugin drift without modifying generated files' \
+	  '  package         Build reproducible plugin ZIP and checksum in dist/' \
+	  '  source / skill  Build source or standalone-skill ZIP and checksum' \
+	  '  dist            Clean-export wheel + sdist outside the checkout, copy to dist/, SHA256SUMS' \
+	  '  verify-dist     Install the dist/ wheel outside the checkout and rebuild from the sdist' \
+	  '  provenance      Verify bundled third-party asset hashes' \
+	  '  outdated        Compare pinned upstream commits with the latest (read-only git ls-remote)' \
+	  '  release-status  Check release identity and list outstanding gates' \
+	  '  release-ready   Fail unless every recorded release gate passed' \
+	  '  release         check, test, render-test, build, verify, package, dist, verify-dist; NO publishing' \
+	  '  clean           Remove .build/ and dist/ only' \
+	  '' \
+	  'Install from the private GitHub repository (explicit host changes):' \
+	  '  repo-access     Check non-interactive git read access to the private repository' \
+	  '  install-claude / install-codex   Add the marketplace and install the plugin' \
+	  '  update-claude / update-codex     Refresh the marketplace and update the plugin' \
+	  '  stage-marketplace  Copy a self-contained marketplace to $$(LOCAL_MARKETPLACE)' \
+	  '  install-claude-local / install-codex-local  Install from the staged local marketplace' \
+	  '  validate-host   Run strict Claude CLI validation; absence is an error' \
+	  '' \
+	  'Private GitHub repository maintenance (explicit, never run by other targets):' \
+	  '  github-auth       gh auth login + gh auth setup-git (credential helper for installs)' \
+	  '  github-bootstrap  git init, first commit, create the PRIVATE repo and push' \
+	  '  github-pull       Fast-forward main from origin when it is safe' \
+	  '  github-push       On main only: verify the generated plugin, commit everything and push main' \
+	  '  github-verify     Show remotes and branches'
+
+setup:
+	$(BOOTSTRAP_PYTHON) -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 12) else "Harness development requires Python 3.12: make setup BOOTSTRAP_PYTHON=python3.12")'
+	$(BOOTSTRAP_PYTHON) -m venv .venv
+	.venv/bin/python -m pip install -r requirements-dev.txt $(if $(wildcard $(CONSTRAINTS)),-c $(CONSTRAINTS),)
+
+setup-render: setup
+	.venv/bin/python -m pip install -r $(RENDER_REQUIREMENTS) $(if $(wildcard $(CONSTRAINTS)),-c $(CONSTRAINTS),)
+
+# Historical name; the rendering extra covers Office documents (openpyxl, python-pptx).
+setup-pdf: setup-render
+
+doctor:
+	$(PYTHON) scripts/doctor.py
+
+check:
+	$(PYTHON) scripts/validate_skill.py
+
+lint: check
+
+test:
+	$(PYTHON) scripts/run_tests.py --group core
+
+test-rendering:
+	$(PYTHON) scripts/run_tests.py --group rendering
+
+test-host:
+	$(PYTHON) scripts/run_tests.py --group host
+
+test-all:
+	$(PYTHON) scripts/run_tests.py --group all
+
+probe-hosts:
+	$(PYTHON) scripts/probe_host_fidelity.py --output evidence/host-fidelity.json
+
+build:
+	$(PYTHON) scripts/build_plugin.py
+
+verify-build:
+	$(PYTHON) scripts/build_plugin.py --check
+
+package: build
+	$(PYTHON) scripts/build_plugin.py --package plugin
+
+source: build
+	$(PYTHON) scripts/build_plugin.py --package source
+
+skill: build
+	$(PYTHON) scripts/build_plugin.py --package skill
+
+provenance:
+	$(PYTHON) scripts/check_provenance.py
+
+# Read-only: never fetches or changes a pin. Prints Up to Date or the latest commit.
+outdated:
+	$(PYTHON) scripts/check_outdated.py
+
+release-status:
+	$(PYTHON) scripts/check_release.py
+
+release-ready:
+	$(PYTHON) scripts/check_release.py --require-ready
+
+# Wheel and sdist from a positive-inventory clean export in a new external directory.
+dist: verify-build provenance
+	$(PYTHON) scripts/build_release.py --output "$(DIST_BUILD)"
+	mkdir -p dist
+	cp "$(DIST_BUILD)/harness/dist/harness-$(VERSION)-py3-none-any.whl" "$(DIST_BUILD)/harness/dist/harness-$(VERSION).tar.gz" dist/
+	cp "$(DIST_BUILD)/harness/SHA256SUMS" SHA256SUMS
+	@echo "Built dist/ from $(DIST_BUILD); SHA256SUMS updated. Nothing was published."
+
+verify-dist:
+	$(PYTHON) scripts/verify_distribution.py --wheel dist/harness-$(VERSION)-py3-none-any.whl --sdist dist/harness-$(VERSION).tar.gz --rebuild-sdist
+
+# Ordered sub-makes prevent validation/package races even under make -j.
+release:
+	$(MAKE) check
+	$(MAKE) test
+	$(MAKE) test-rendering
+	$(MAKE) build
+	$(MAKE) verify-build
+	$(MAKE) package
+	$(MAKE) source
+	$(MAKE) skill
+	$(MAKE) dist
+	$(MAKE) verify-dist
+	$(MAKE) release-status
+
+clean:
+	$(PYTHON) scripts/clean.py
+
+# Hosts clone with prompts disabled, so a missing credential fails the install.
+# This check fails the same way, before any host configuration changes.
+repo-access:
+	@GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$(REPO_URL)" HEAD >/dev/null 2>&1 || { \
+		echo "error: cannot read $(REPO_URL) without prompting (repository missing, no access, or no stored credential)."; \
+		echo "Publish it (make github-bootstrap) or ask for access, then run: gh auth login && gh auth setup-git"; \
+		exit 1; }
+	@echo "Repository access OK: $(REPO_URL)"
+
+install-claude: repo-access
+	claude plugin marketplace add $(REPO_URL)
+	claude plugin install $(PLUGIN)@$(MARKETPLACE)
+
+install-codex: repo-access
+	codex plugin marketplace add $(GITHUB_FULL)
+	codex plugin add $(PLUGIN)@$(MARKETPLACE)
+
+update-claude: repo-access
+	claude plugin marketplace update $(MARKETPLACE)
+	claude plugin update $(PLUGIN)@$(MARKETPLACE)
+
+update-codex: repo-access
+	codex plugin marketplace upgrade $(MARKETPLACE)
+	codex plugin add $(PLUGIN)@$(MARKETPLACE)
+
+stage-marketplace: verify-build
+	$(PYTHON) scripts/build_plugin.py --stage-marketplace "$(LOCAL_MARKETPLACE)"
+
+# Re-run after `make stage-marketplace` to pick up a new local build.
+install-claude-local: stage-marketplace
+	claude plugin marketplace add "$(LOCAL_MARKETPLACE)"
+	claude plugin install $(PLUGIN)@$(MARKETPLACE)
+
+install-codex-local: stage-marketplace
+	codex plugin marketplace add "$(LOCAL_MARKETPLACE)"
+	codex plugin add $(PLUGIN)@$(MARKETPLACE)
+
+validate-host: verify-build
+	claude plugin validate --strict .
+	claude plugin validate --strict plugins/$(PLUGIN)
+
+# -----------------------------------------------------------------------------
+# GitHub — CLI auth, local repo init, private repo creation, pull/push
+# -----------------------------------------------------------------------------
+
+.PHONY: git-check github-check github-auth git-init git-main github-initial-commit \
+	github-repo-create github-remote-ssh github-verify github-pull github-push github-bootstrap
+
+git-check:
+	@command -v git >/dev/null 2>&1 || { echo "error: git is required"; exit 1; }
+
+github-check: git-check
+	@command -v gh >/dev/null 2>&1 || { echo "error: GitHub CLI (gh) is required — https://cli.github.com"; exit 1; }
+
+# Interactive: authenticate gh and register it as git's credential helper, which
+# Claude Code and Codex rely on to clone the private marketplace (once per machine).
+github-auth: github-check
+	gh auth login
+	gh auth setup-git
+
+git-init:
+	@if test -d .git; then \
+		echo "Git repository already initialized (.git exists)."; \
+	else \
+		git init -b main; \
+		echo "Initialized empty Git repository (branch: main)."; \
+	fi
+
+# Ensure current branch is named main (no-op if already main)
+git-main:
+	@git rev-parse --git-dir >/dev/null 2>&1 || { echo "error: not a git repository (run: make git-init)"; exit 1; }
+	@BRANCH=$$(git symbolic-ref --short HEAD 2>/dev/null || true); \
+	if [ -z "$$BRANCH" ]; then \
+		git symbolic-ref HEAD refs/heads/main && echo "Default branch set to main (no commits yet)."; \
+	elif [ "$$BRANCH" != "main" ]; then \
+		git branch -M main && echo "Renamed branch to main."; \
+	else \
+		echo "Already on branch main."; \
+	fi
+
+# First commit only when there is no history yet
+github-initial-commit:
+	@git rev-parse --git-dir >/dev/null 2>&1 || { echo "error: not a git repository (run: make git-init)"; exit 1; }
+	@if git rev-parse HEAD >/dev/null 2>&1; then \
+		echo "Repository already has commits; skipping initial commit."; \
+	else \
+		git add -A && \
+		if git diff --cached --quiet; then \
+			echo "Nothing staged to commit; add files or adjust .gitignore, then commit manually."; \
+			exit 1; \
+		fi && \
+		if [ -n "$(GITHUB_COMMIT_FILE)" ]; then \
+			git commit -F "$(GITHUB_COMMIT_FILE)"; \
+		else \
+			git commit -m "$(or $(GITHUB_COMMIT_MSG),Initial commit)"; \
+		fi && \
+		echo "Created initial commit."; \
+	fi
+
+# Create private repo on GitHub and set origin (skips if origin already exists)
+github-repo-create: github-check
+	@if git remote get-url origin >/dev/null 2>&1; then \
+		echo "Remote origin already exists:"; \
+		git remote -v; \
+		echo "Skipping gh repo create. Run: make github-push"; \
+	else \
+		gh repo create $(GITHUB_FULL) --private --source=. --remote=origin --push; \
+	fi
+
+# Optional: add SSH remote by hand (only if origin is missing)
+github-remote-ssh: github-check
+	@if git remote get-url origin >/dev/null 2>&1; then \
+		echo "Remote origin already set:"; git remote -v; exit 1; \
+	fi
+	git remote add origin "$(GIT_REMOTE_SSH)"
+	@echo "Added origin $(GIT_REMOTE_SSH) — run: git push -u origin main"
+
+github-verify:
+	@echo "=== git remote -v ==="
+	@git remote -v
+	@echo ""
+	@echo "=== git branch ==="
+	@git branch -a
+
+# Fetch origin/main and update the local main branch only when GitHub has a newer commit.
+# - Same commit: no-op.
+# - Local commits ahead of origin/main: no-op; use github-push when ready.
+# - Remote commits ahead of local main: fast-forward only.
+# - Diverged history or a dirty worktree during an update: stop without changing files.
+github-pull: git-check
+	@git rev-parse --git-dir >/dev/null 2>&1 || { echo "error: not a git repository"; exit 1; }
+	@git remote get-url origin >/dev/null 2>&1 || { echo "error: no origin remote (run: make github-repo-create or github-remote-ssh)"; exit 1; }
+	@BRANCH=$$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true); \
+	if [ "$$BRANCH" != "main" ]; then \
+		echo "error: github-pull expects branch main (current: $${BRANCH:-detached})"; \
+		exit 1; \
+	fi
+	@# A lock may belong to a running git process; never delete it automatically.
+	@if test -f .git/index.lock; then \
+		echo "error: .git/index.lock exists; finish the other git operation, or remove the lock manually if none is running"; \
+		exit 1; \
+	fi
+	@git fetch origin main
+	@REMOTE=$$(git rev-parse --verify refs/remotes/origin/main 2>/dev/null || true); \
+	LOCAL=$$(git rev-parse --verify HEAD 2>/dev/null || true); \
+	if [ -z "$$REMOTE" ]; then \
+		echo "No commit found on origin/main; nothing to pull."; \
+	elif [ -z "$$LOCAL" ]; then \
+		if [ -n "$$(git status --porcelain)" ]; then \
+			echo "error: local repository has no commit and the worktree is not clean; refusing to overwrite files"; \
+			exit 1; \
+		fi; \
+		git checkout -B main origin/main && \
+		echo "Updated main to remote commit $$REMOTE."; \
+	elif [ "$$LOCAL" = "$$REMOTE" ]; then \
+		echo "Already up to date ($$LOCAL); no committed change on GitHub."; \
+	elif git merge-base --is-ancestor "$$REMOTE" "$$LOCAL"; then \
+		echo "Local main contains origin/main and has committed changes; nothing to pull."; \
+	elif git merge-base --is-ancestor "$$LOCAL" "$$REMOTE"; then \
+		if [ -n "$$(git status --porcelain)" ]; then \
+			echo "error: origin/main has a newer commit, but the worktree is not clean; commit or stash local changes first"; \
+			exit 1; \
+		fi; \
+		git merge --ff-only origin/main && \
+		echo "Updated main: $$LOCAL -> $$REMOTE"; \
+	else \
+		echo "error: local main and origin/main have diverged; resolve with an explicit merge or rebase"; \
+		exit 1; \
+	fi
+
+# On branch main only: stages all changes, commits with message = short local datetime (YYYYMMDD-HHMMSS) if needed, then pushes.
+# Custom message: make github-push GITHUB_COMMIT_MSG='wip'
+# Multi-line message (make cannot pass newlines in a variable), from a file outside
+# the checkout: make github-push GITHUB_COMMIT_FILE=/path/to/message.txt
+# github-bootstrap's first commit honours both; its default stays "Initial commit".
+# Installs read plugins/harness from the pushed commit, so a stale build is refused.
+GITHUB_COMMIT_MSG ?=
+GITHUB_COMMIT_FILE ?=
+
+github-push: github-check verify-build
+	@git rev-parse --git-dir >/dev/null 2>&1 || { echo "error: not a git repository"; exit 1; }
+	@git remote get-url origin >/dev/null 2>&1 || { echo "error: no origin remote (run: make github-repo-create or github-remote-ssh)"; exit 1; }
+	@BRANCH=$$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true); \
+	if [ "$$BRANCH" != "main" ]; then \
+		echo "error: github-push expects branch main (current: $${BRANCH:-detached})"; \
+		exit 1; \
+	fi
+	@# A lock may belong to a running git process; never delete it automatically.
+	@if test -f .git/index.lock; then \
+		echo "error: .git/index.lock exists; finish the other git operation, or remove the lock manually if none is running"; \
+		exit 1; \
+	fi
+	@if [ -n "$(GITHUB_COMMIT_FILE)" ] && ! test -f "$(GITHUB_COMMIT_FILE)"; then \
+		echo "error: GITHUB_COMMIT_FILE does not exist: $(GITHUB_COMMIT_FILE)"; \
+		exit 1; \
+	fi
+	@STAMP=$$(date +%Y%m%d-%H%M%S); \
+	git add -A; \
+	if git diff --cached --quiet; then \
+		echo "No changes to commit; pushing."; \
+	else \
+		if [ -n "$(GITHUB_COMMIT_FILE)" ]; then \
+			git commit -F "$(GITHUB_COMMIT_FILE)" && echo "Committed (message file)."; \
+		elif [ -n "$(GITHUB_COMMIT_MSG)" ]; then \
+			git commit -m "$(GITHUB_COMMIT_MSG)" && echo "Committed (custom message)."; \
+		else \
+			git commit -m "$$STAMP" && echo "Committed: $$STAMP"; \
+		fi; \
+	fi
+	git push -u origin main
+
+# Full flow (sequential — safe with make -j): verify → init → main → commit → gh create → verify
+github-bootstrap:
+	@$(MAKE) github-check
+	@$(MAKE) verify-build
+	@$(MAKE) git-init
+	@$(MAKE) git-main
+	@$(MAKE) github-initial-commit
+	@$(MAKE) github-repo-create
+	@$(MAKE) github-verify

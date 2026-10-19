@@ -1,0 +1,194 @@
+# Security boundaries
+
+Harness treats project files, candidate instructions, model output, terminal
+output, and stored records as untrusted at their respective boundaries. Offline
+checks and native host sessions share one Bubblewrap boundary. Native execution
+runs only with an explicit `--allow-model-calls`; live acceptance on a release
+host is still outstanding (see RELEASE.md).
+
+## Project and instruction scope
+
+Product configuration names individual input files and individual editable
+instruction files. Traversal, ambiguous paths, symlinks, hard links, devices,
+FIFOs, socket files, credential/configuration basenames, and executable candidate
+instructions are rejected. Exact-file snapshots do not recursively inspect a
+directory supplied in place of a file. Parent directories are opened through
+no-follow descriptors; captured file bytes must match the approved snapshot.
+
+Only the host's root `AGENTS.md` or `CLAUDE.md` and approved host Skill `SKILL.md`
+files may be changed. Hooks, executable scripts, MCP settings, subagents,
+provider settings, and permission policies are outside this surface. Candidate
+directories and runtime state remain outside the live project. An instruction
+asking for more permission does not change the deterministic policy.
+
+An approved input file is limited to 2 MiB and the full source snapshot to
+50 MiB. Existing baseline instructions have a separate 2 MiB total limit; the
+complete candidate instruction tree is limited to 64 KiB and the core host/Skill
+validator. The larger original limit preserves legitimate pre-existing content
+for comparison and restoration without relaxing candidate requirements.
+
+## Offline command confinement
+
+The runner requires Linux, a non-root account, system-managed Bubblewrap and
+`prlimit`, and a successful live namespace probe. It mounts only the staged
+workspace, required system binary/library paths, a private bounded home and temp
+filesystem, minimal `/dev`, and the new namespace's `/proc`. It does not mount
+the user's home, project root, state store, other repositories, host config,
+authentication files, or arbitrary network sockets. The system dynamic loader's
+`/etc/ld.so.cache` is the sole explicit host `/etc` file mounted for runtime
+compatibility; the rest of `/etc` is absent.
+
+The default staged source workspace is read-only. The low-level runner API can
+bind explicitly approved existing regular files writable; the product acceptance
+workflow does not enable that option. Atomic replacement of a file-only write
+mount is not supported. Acceptance checks that require build outputs should place
+them in the private `/tmp` directory, or use a separately reviewed future runner.
+
+The runner creates separate user, mount, PID, network, IPC, UTS and cgroup
+namespaces where supplied by Bubblewrap, drops capabilities, disables nested user
+namespaces, cleans the environment, and disables global Git configuration/hooks.
+No outbound network is exposed. Merely copying a project or using a Git worktree
+does not replace these capability boundaries.
+
+Wall time includes materialization and sandbox startup, stdout/stderr are bounded,
+and cancellation/timeouts terminate the supervised process group. PID namespace
+teardown handles children that detach from that group. Invalid UTF-8 cannot expand
+output past the text budget. A timeout/output-limit event is never a passing check.
+
+## Resource limits and remaining limits
+
+`prlimit` sets soft and hard process address-space, file-size, CPU, descriptor,
+core-dump and process-count limits. Memory is **per process**, file size is **per
+file**, and process/thread count is Linux's **per real user** RLIMIT_NPROC. The
+default 128-process limit can fail early on a busy user account. It is not an
+aggregate cgroup memory/cpu quota. Each writable tmpfs has its own size bound.
+Root is rejected because the required process-count restriction cannot be
+reliably enforced there.
+
+Subprocess capture is capped separately from retained evidence. Each sample
+stores at most 8 KiB of redacted stdout and 8 KiB of redacted stderr, with
+explicit truncation markers. The maximum 200 samples fit the 32 MiB state
+record ceiling even with JSON control-character expansion. Excerpt truncation
+does not turn a subprocess output-limit failure into a passing check.
+
+These controls still depend on a supported and patched host kernel, trusted
+system binaries, and the configured runtime mounts. They do not defend against
+kernel vulnerabilities, privileged administrators, or a malicious process
+already acting with the state owner's complete privileges. Real negative
+isolation tests must pass on each release platform; a skipped test is a blocker.
+
+## Native host sessions
+
+A native session uses the offline profile with exactly these differences:
+
+- The private staged copy is mounted read-write at `/workspace` (never the live
+  project); HOME, `/tmp`, CODEX_HOME and CLAUDE_CONFIG_DIR are fresh tmpfs.
+- The only external path is the gateway socket, bound at `/run/harness/gateway.sock`.
+  The network namespace is still empty apart from loopback. A small forwarder
+  (`/usr/bin/python3 -I -S`) listens on `127.0.0.1:47110` inside the namespace and
+  starts the host CLI as its child.
+- Synthetic `/etc/passwd`, `/etc/group` and `/etc/hosts` make account lookups
+  work; nothing from the host `/etc` besides `ld.so.cache` is mounted.
+- Resource limits fit JavaScript/Rust CLIs: 16 GiB address space, 1024
+  processes (per real user), 4096 descriptors, 64 MiB per file, 1 GiB tmpfs,
+  CPU time up to 8x wall time. Wall time stays the hard bound. A watchdog stops a
+  session whose workspace exceeds 256 MiB; there is no aggregate cgroup quota.
+- The host executable must be a root-owned, non-writable system install below
+  `/usr` or `/opt`; user-writable installs are refused rather than mounted.
+
+Codex runs with its own `workspace-write` sandbox and `network_access=false` as
+defense in depth. Whether Codex's inner sandbox can initialize inside the outer
+namespace (nested user namespaces are disabled) must be verified on the release
+host; if it cannot, Codex commands fail closed, never unconfined. Claude rollouts
+have no command tool at all. Codex hooks require persisted trust that an
+isolated CODEX_HOME never has; no bypass flag is ever passed. The staged
+workspace cannot contain `.codex/`, `.claude/settings*.json`, `.mcp.json` or
+other host configuration, because those are refused as inputs.
+
+## Credentials and the provider gateway
+
+The credential is read once, by name, from the parent environment and lives
+only in the gateway thread. It is never written to disk, logged, stored in
+evidence, put in argv or passed to the sandbox. `native.credential_env` may only
+name a provider API-key variable (`OPENAI_API_KEY`, `CODEX_API_KEY`,
+`ANTHROPIC_API_KEY`) or `HARNESS_<NAME>_API_KEY`, so a shared configuration
+cannot point the gateway at an unrelated secret. The credential is sent only to
+the provider's own host; a different `upstream_base_url` requires the user to
+repeat that host with `--allow-upstream` on the command line.
+
+Sessions authenticate with random per-session tokens that are useless outside
+the gateway and revoked when the session ends. Only fixed routes are forwarded
+(Anthropic `POST /v1/messages`, `/v1/messages/count_tokens`, `GET /v1/models`;
+OpenAI `POST /v1/responses`, `GET /v1/models`) with fixed query values, as
+uncompressed JSON naming the configured model. Client credentials and hop-by-hop
+headers are dropped. Refusals are non-retryable 400s; both CLIs were observed to
+stop after one. An upstream 401/403 stops the gateway and the run
+(`execution_failed`) instead of letting the CLI retry. Subscription logins
+(ChatGPT, Claude.ai), Bedrock and Vertex are not supported for native runs.
+
+| Limit | Enforcement |
+| --- | --- |
+| Provider requests (`budget.max_model_calls`) | Hard. Reserved under a lock before forwarding; never exceeded. |
+| Native sessions, concurrency, wall time | Hard, in the run budget; a stop cancels every running session. |
+| Tokens (`native.max_total_tokens`) | Checked before each request; one in-flight response can overshoot. |
+| Estimated cost (`budget.max_estimated_cost_usd`) | Observed tokens × configured prices (cache writes at 2× input), checked before each request. An estimate, not a provider billing cap. |
+| Partial or interrupted responses | Charged at the request's declared maximum, else one token per relayed byte plus 4096. |
+| Session transcript | Hard byte bound; an output flood ends the session as incomplete. |
+
+Retained output passes exact-value redaction (credential and all session tokens)
+on raw event streams, and pattern redaction on rendered text. The live project
+is never written before an explicit adoption.
+
+The separate research suite retains benchmark-specific integration assets. Its
+model-backed reference command requires `HARNESS_ALLOW_REFERENCE_EXECUTION=1`
+and an externally isolated research environment. That opt-in is not a sandbox.
+Some retained vendor launchers contain reference permission-bypass flags. They
+are not called by the product CLI or shared Skills.
+
+## Validation integrity
+
+Native validation rollouts are independent of the rollouts the core saw.
+Workspace capture refuses links, hard links, special files, unreadable
+directories and oversize trees instead of skipping them. Before every check the
+files named in `protected_paths` are restored to their snapshot bytes and files
+a rollout added inside their (non-root) directories, such as a new
+`conftest.py`, are removed; each restoration is recorded in the evidence.
+Without `protected_paths` a rollout could edit the acceptance tests; the native
+template protects its test file by default and you should list yours. Claude
+sessions whose reported tools or MCP servers exceed the requested profile are
+marked incomplete.
+
+## Evidence, approval, and restoration
+
+Private owner-only state stores use authenticated immutable JSON records, SHA-256
+content hashes, bounded artifacts, and project-scoped IDs. Seals detect corruption
+and modifications outside the state API. A malicious same-user process able to
+read the sealing key can forge local records; seals are not a separate security
+principal. Never mount the state root into a worker.
+
+The exact instruction diff and original revision are reviewed before adoption.
+New adoption also requires the runtime source hash bound by the evaluation;
+changing code without changing the version does not authorize cached evidence.
+Inspection and restoration retain their separate historical-record semantics.
+The user types the complete digest in their controlling terminal; automatic
+Skills/agents must not supply it. This is a direct-user workflow boundary, not
+hardware attestation that an operating-system user is human. There is no blanket
+`--yes` permission and no policy controlled by model output.
+
+Project-level locks serialize Harness transactions. Backups, journals and
+per-file checks protect failures and observed concurrent edits. No `git reset`,
+force checkout, commit, push, or deploy occurs. Independently running editors do
+not honor the lock, so a write can race between a content check and filesystem
+replacement. POSIX lacks a general content-CAS rename. Finish edits to the
+approved instruction files before adopting; post-adoption edits cause rollback
+to refuse rather than overwrite them.
+
+Restoration uses the authenticated adoption transaction even if experimental
+evidence is removed. Retain the state-root `.integrity-key` and the complete
+adoption directory: `transaction.json`, `journal.json`, `backups/` and `staged/`.
+Use the matching supported runtime and state schema. Keeping only backup bytes
+or a transaction folder without the root key cannot restore a transaction.
+There is no automatic expiry, background deletion, cloud
+sharing, or trusted experience import. Owner-requested removal of an entire
+project state namespace removes its records and rollback capability; never remove
+an active transaction. `inspect` reads individual known runs without global scans.

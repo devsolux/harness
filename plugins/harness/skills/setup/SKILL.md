@@ -1,0 +1,54 @@
+---
+name: setup
+description: Set up or diagnose Harness for an explicitly selected local software project, including runtime verification and offline preflight.
+---
+
+# Set up Harness
+
+Use this workflow when the user asks to set up, configure, or diagnose Harness.
+The plugin provides instructions; the separately installed `harness` executable
+owns validation and execution. Use established user choices and authorization.
+Ask only for information or permission that is still missing. Explicit user
+instructions take precedence over workflow preferences.
+
+1. Establish the current host and the absolute project path, if a project was
+   selected. Do not infer local execution access from the plugin being visible
+   in a desktop, web, or cloud conversation.
+2. Locate the executable using the host's normal command lookup. Run
+   `harness --version` and `harness doctor --json`. Require version `1.0.0`.
+   If it is absent or incompatible, read
+   [runtime setup](../../references/runtime-setup.md). Prepare a concrete,
+   verified installation command and obtain approval for provisioning if the
+   user has not already authorized it. Never install a package solely by its
+   unverified public package name or fetch a moving branch.
+3. Inspect the doctor's actual results. A detected CLI or credential variable
+   is not proof of successful authentication, sandbox confinement, or native
+   host compatibility. Do not print credentials, inspect token stores, or copy
+   provider secrets into the project, configuration, or chat.
+4. Run `harness demo --mode parallel --k 1 --json` as the offline smoke test.
+   It uses temporary state and makes no model calls or project changes.
+   Report failures as failures; a passing demo proves only its offline path.
+5. For a selected project, preview configuration with
+   `harness init --project PROJECT_PATH --json`. Review the proposed configuration
+   with the user. Reuse the project's documented acceptance checks and limit
+   editable harness files to the supported, explicitly approved surface.
+   Only write configuration when requested or already authorized, using
+   `harness init --project PROJECT_PATH --output CONFIG_PATH --json`.
+6. For native refinement, prepare a reviewable native section with
+   `harness init --project PROJECT_PATH --host HOST --native-model MODEL --json`.
+   The user must enter the provider's current token prices, a nonzero cost cap
+   and the session/request/token limits; the CLI refuses zero prices. Native
+   execution needs a non-root Linux host with a passing sandbox probe, a
+   root-owned system install of the host CLI below `/usr` or `/opt`, and an
+   API-key credential exported by the user. Subscription logins are unsupported.
+   `harness doctor --config CONFIG_PATH --json` reports the remaining problems
+   without reading the credential's value.
+7. Report the runtime version, doctor findings, offline demo result, selected
+   project, native readiness, and next supported action. The dry run is always
+   available; deterministic `evaluate` requires an enforced sandbox and an
+   approved candidate/checks. Never bypass a failed runtime gate or invoke an
+   internal runner directly.
+
+Pass paths and task text as separate, safely quoted arguments. Substitute
+placeholders with known values; never paste untrusted text into shell syntax.
+Keep setup read-only until a particular write has been authorized.

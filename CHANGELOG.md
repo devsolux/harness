@@ -1,0 +1,96 @@
+# Changelog
+
+## 1.0.0 — Unreleased
+
+The version is the requested project identity. Production/native release gates
+remain blocked; no public release or tag is claimed.
+
+### Native execution (this revision)
+
+- `harness refine --allow-model-calls`: native Codex CLI and Claude Code rollouts
+  and proposals through the existing Propose–Probe–Compose core, followed by
+  independent baseline/candidate validation rollouts and the unchanged
+  eligibility rules. Selection is never reported as improvement.
+- Provider gateway (`harness/project/gateway.py`): credential isolation with
+  per-session tokens, fixed routes and model pin, hard request cap, token and
+  estimated-cost limits, conservative charging of partial responses, upstream
+  401/403 stop.
+- Sandboxed native sessions (`runner.run_native`): writable private copy, gateway
+  socket and loopback forwarder, synthetic account files, trusted system
+  executables only, cancellation, workspace watchdog.
+- Optional `native` and `protected_paths` configuration; `init --native-model`,
+  `doctor --config`, `refine --allow-upstream`; native run identity.
+- Real-CLI fidelity probes, live Linux sandbox test and CI step, rendering tests.
+- Makefile targets now backed by `scripts/`: `doctor.py`, `validate_skill.py`,
+  `run_tests.py`, `build_plugin.py`, `clean.py`, `probe_host_fidelity.py`; new
+  `test-host`, `test-all`, `dist`, `verify-dist`, `provenance`, `release-status`,
+  `release-ready`, `stage-marketplace`, `setup-render`.
+
+### Dependencies
+
+- workbuddy-bench pin moved to `625b2233093ae4f23e76be28c1f341d41cc70373` after
+  `workbuddy-bench-runtime.diff` and the agent overlays were checked against it.
+  job-bench-eval, harvey-labs and opencode stay pinned because their patches no
+  longer apply upstream (see dependencies/PINNED.md). New `make outdated`.
+
+### Fixed
+
+- Claude rollouts used `--setting-sources ""`, which loads neither CLAUDE.md nor
+  project Skills (verified on Claude Code 2.1.282). The flag is no longer passed;
+  the default sources load the candidate instructions, and the proposer is
+  separated by its workspace layout and tool set.
+- Codex trajectories dropped `file_change` items.
+- `make test`/`make test-all` without `make setup` failed with an import error in the
+  plugin-contract tests; `scripts/run_tests.py` now stops first with a clear
+  `make setup` remediation.
+- The Makefile called scripts and files that did not exist and defaulted to an
+  unsupported `python3`; local plugin installs depended on the checkout path.
+- `harness refine --dry-run` refused a temporary directory reached through a
+  symlink, such as macOS's default `/var/folders/...` TMPDIR ("Adapter staging
+  must not traverse symlinks"); the preview now uses the canonical path like every
+  other temporary root.
+- `make github-push` pushed local `main` from any checked-out branch; it now
+  refuses a branch other than `main`, like `make github-pull`.
+- `make github-push` and `make github-bootstrap` accept `GITHUB_COMMIT_FILE` for
+  multi-line commit messages (make 3.81 breaks on a newline in
+  `GITHUB_COMMIT_MSG`); the bootstrap commit also honours `GITHUB_COMMIT_MSG`
+  instead of always using "Initial commit".
+
+### Added
+
+- Canonical `harness` product CLI with strict scope preview, diagnostic JSON,
+  repeated offline candidate checks, review, explicit adoption and restoration.
+- One shared plugin Skill payload for Claude Code and Codex CLI, both marketplace
+  catalogs/manifests, pinned portable-schema tests and onboarding documentation.
+- Exact-file project snapshots, instruction-only host surfaces, bounded Linux
+  command supervision and refusal when confinement is unavailable.
+- Authenticated run evidence, stable project identities, independent eligibility,
+  digest-bound terminal consent, durable transaction journals and conflict-aware
+  rollback/recovery.
+- Wheel-safe audited resources, clean-source export/build verification, exact
+  development tools, CI, examples, test evidence and a blocked-release checklist.
+
+### Changed
+
+- Preserve the original Propose–Probe–Compose method, with narrow adapter/surface
+  validation and protocol fixes. Deterministic demo uses private temporary state.
+- Use explicit/XDG data and state roots; import no `.env` file and mutate no
+  environment variables during configuration import.
+- Separate opt-in `harness-research` from product execution. Remove dangerous
+  first-party launcher defaults; retained vendor research paths stay quarantined.
+- Correct seven asset hashes that were already stale in the upload, with exact
+  input-byte evidence and the one two-line vendor remediation edit documented.
+- Restrict advertised runtime support to Python 3.12, the exercised baseline.
+
+### Removed
+
+- Legacy `arm`/`arms` result fallbacks, old setup/check wrapper scripts, decorative
+  README animation generator and the duplicate `harness-demo` command/module.
+- Project-local implicit run/dependency paths, automatic `.env` loading, macOS
+  archive metadata, transient outputs and build/cache files from the clean export.
+
+### Known incomplete acceptance
+
+Native refinement is implemented but has not passed live Bubblewrap acceptance on
+Linux or an authenticated provider run. The dollar limit is an estimate, not a
+provider billing cap. See [RELEASE.md](docs/RELEASE.md) before publishing.

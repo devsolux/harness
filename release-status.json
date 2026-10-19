@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "project": "Harness",
+  "version": "1.0.0",
+  "release_ready": false,
+  "gates": [
+    {
+      "id": "uploaded_baseline",
+      "status": "passed",
+      "evidence": "evidence/baseline-tests.txt",
+      "reason": "Five unmodified uploaded regression tests passed before changes."
+    },
+    {
+      "id": "offline_contracts",
+      "status": "passed",
+      "evidence": "evidence/test-results.json",
+      "reason": "Isolated clean source copy on the development host (macOS, Python 3.12.15): core group 179 run, 176 passed, 0 failures/errors, 3 environment skips; rendering 2/2; make check 14/14 including ruff and pyright. Not a Linux CI run (see hosted_ci)."
+    },
+    {
+      "id": "wheel_and_sdist",
+      "status": "passed",
+      "evidence": "evidence/distribution.json",
+      "reason": "Wheel built from a positive-inventory clean export installed without index/dependencies outside the checkout; asset hashes, both demo modes and doctor behaviour verified; the sdist rebuilt an identical wheel payload."
+    },
+    {
+      "id": "native_host_fidelity",
+      "status": "passed",
+      "evidence": "evidence/host-fidelity.json",
+      "reason": "Real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 with the production argv/env and the real forwarder and gateway against a loopback provider: candidate instructions and Skills are sent, the proposer profile ignores the harness under edit, the gateway counts every request and only the upstream receives the credential. Outside Bubblewrap; no billable request."
+    },
+    {
+      "id": "real_linux_confinement",
+      "status": "blocked",
+      "evidence": "evidence/sandbox-validation.json",
+      "reason": "No supported Linux sandbox was available to this delivery. The previous unprivileged Linux attempt was blocked by the host's private /proc mount restriction (EPERM). The CI linux-confinement job now also runs the live native launch test; it has not executed."
+    },
+    {
+      "id": "native_provider_transport",
+      "status": "pending",
+      "evidence": "evidence/host-fidelity.json",
+      "reason": "Implemented: credential-isolated gateway with per-session tokens, hard request cap, token and estimated-cost limits and model pin; verified end to end with real CLIs and a loopback provider. Authenticated traffic to the real provider hosts has not been exercised (no spend was authorized)."
+    },
+    {
+      "id": "native_codex_refinement",
+      "status": "blocked",
+      "evidence": "evidence/test-results.json",
+      "reason": "Implemented and covered end to end with test doubles for the CLI and sandbox only; real Codex fidelity verified. Blocked on a live non-root Linux run inside Bubblewrap with an authenticated provider, including Codex inner-sandbox nesting."
+    },
+    {
+      "id": "native_claude_refinement",
+      "status": "blocked",
+      "evidence": "evidence/test-results.json",
+      "reason": "Implemented with separate rollout and proposer profiles and covered end to end with test doubles for the CLI and sandbox only; real Claude Code fidelity verified. Blocked on a live non-root Linux run inside Bubblewrap with an authenticated provider."
+    },
+    {
+      "id": "native_manifest_metadata",
+      "status": "passed",
+      "evidence": "evidence/host-cli-validation.json",
+      "reason": "Strict Claude plugin/marketplace manifest validation passed (previous build, Claude Code 2.1.303); this build's manifests are unchanged apart from Skill text and pass the pinned schema in make check."
+    },
+    {
+      "id": "private_local_plugin_installation",
+      "status": "passed",
+      "evidence": "evidence/host-fidelity.json",
+      "reason": "Disposable host homes: both CLIs installed harness@devsolux-harness from a local marketplace and sent all three shared Skill descriptions to the model; Claude --plugin-dir on a detached copy reported harness:setup/refine/review."
+    },
+    {
+      "id": "clean_host_plugins",
+      "status": "blocked",
+      "evidence": "evidence/host-fidelity.json",
+      "reason": "Codex keeps loading the Skills after the local marketplace source is removed (listing fails); Claude Code does not (cache-miss), so local installs use a staged marketplace. Public Git-marketplace installation on clean hosts is unverified."
+    },
+    {
+      "id": "source_rights",
+      "status": "blocked",
+      "evidence": "NOTICE",
+      "reason": "Original first-party source commit and omitted copyright provenance were not supplied; redistribution rights require maintainer review."
+    },
+    {
+      "id": "hosted_ci",
+      "status": "pending",
+      "evidence": ".github/workflows/ci.yml",
+      "reason": "Workflow, including the live native launch step, is supplied but has not executed on a hosted runner."
+    },
+    {
+      "id": "public_release",
+      "status": "pending",
+      "evidence": "docs/RELEASE.md",
+      "reason": "No repository publication, protected tag, signing, or public install verification was performed."
+    }
+  ]
+}

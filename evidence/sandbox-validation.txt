@@ -1,0 +1,116 @@
+Harness bounded nonroot sandbox validation
+RESULT: BLOCKED BY HOST; real sandbox execution is not verified.
+
+Existing account nobody: UID/EUID/GID65534, no supplementary groups.
+Basic unprivileged user/network namespace probe: exit0.
+Independent private proc mount in new user/mount/PID namespaces: EPERM.
+Unchanged product probe: the same proc-mount refusal.
+Unchanged RealSandboxTests: 0 tests run, 1 class skip, explicit verification status1.
+A unittest skipped-suite success flag is not a sandbox test pass.
+No timeout, system configuration change, account creation, package installation,
+or runtime/test/policy modification. Disposable probe files were removed.
+
+{
+  "conclusion": {
+    "basis": "Basic user/network namespaces succeeded as nobody. An independent proc mount inside new user, mount and PID namespaces failed with EPERM; the unchanged product probe failed at the same proc mount. The skipped unittest class is not an integration pass.",
+    "real_sandbox_verified": false,
+    "result": "blocked_by_host_private_proc_mount_refusal",
+    "verification_status": 1
+  },
+  "host_execution_context": "Approved developer-tool escalation outside the managed tool sandbox; disposable code root-owned read-only, HOME and TMPDIR private and owned by nobody.",
+  "method": "Unmodified runner and RealSandboxTests copied to disposable /tmp code; executed as existing nobody account through setpriv with cleared environment and supplementary groups; no account, package, system configuration, runtime, or test changes. Basic and independent proc probes each bounded to 5 seconds; total supervised child bound 45 seconds.",
+  "observations": {
+    "/proc/sys/kernel/overflowgid": "65534",
+    "/proc/sys/kernel/overflowuid": "65534",
+    "/proc/sys/user/max_user_namespaces": "39885",
+    "basic_namespaces": {
+      "argv": [
+        "/usr/bin/unshare",
+        "--user",
+        "--map-current-user",
+        "--net",
+        "/usr/bin/true"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": ""
+    },
+    "bubblewrap_version": {
+      "argv": [
+        "/usr/bin/bwrap",
+        "--version"
+      ],
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "bubblewrap 0.9.0\n"
+    },
+    "euid": 65534,
+    "gid": 65534,
+    "groups": [],
+    "independent_private_proc_mount": {
+      "argv": [
+        "/usr/bin/unshare",
+        "--user",
+        "--map-current-user",
+        "--mount",
+        "--pid",
+        "--fork",
+        "/usr/bin/python3",
+        "-I",
+        "-c",
+        "import ctypes,json,os,sys; libc=ctypes.CDLL(None,use_errno=True); libc.mount.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_char_p,ctypes.c_ulong,ctypes.c_void_p]; libc.mount.restype=ctypes.c_int; value=libc.mount(b\"proc\",os.fsencode(sys.argv[1]),b\"proc\",14,None); error=ctypes.get_errno(); print(json.dumps({\"mount_returncode\":value,\"errno\":error,\"error\":os.strerror(error),\"uid\":os.getuid(),\"pid\":os.getpid()})); sys.exit(0 if value==0 else 1)",
+        "/tmp/harness-nonroot-final-efvqorgs/scratch/harness-independent-proc-fooz3gnj"
+      ],
+      "returncode": 1,
+      "stderr": "",
+      "stdout": "{\"mount_returncode\": -1, \"errno\": 1, \"error\": \"Operation not permitted\", \"uid\": 65534, \"pid\": 1}\n"
+    },
+    "process_restrictions": [
+      "CapEff:\t0000000000000000",
+      "NoNewPrivs:\t0",
+      "Seccomp:\t0"
+    ],
+    "product_sandbox_probe": {
+      "available": false,
+      "binary": "/usr/bin/bwrap",
+      "mechanism": "bubblewrap",
+      "reason": "Sandbox probe failed: bwrap: Can't mount proc on /newroot/proc: Operation not permitted"
+    },
+    "python": "3.12.3 (main, Jul 15 2026, 23:46:41) [GCC 13.3.0]",
+    "uid": 65534,
+    "unchanged_real_sandbox_tests": {
+      "errors": 0,
+      "failures": 0,
+      "skip_reasons": [
+        "Actual sandbox unavailable: Sandbox probe failed: bwrap: Can't mount proc on /newroot/proc: Operation not permitted"
+      ],
+      "skipped": 1,
+      "tests_run": 0,
+      "unittest_successful": true
+    },
+    "verification_status": 1
+  },
+  "project": "Harness",
+  "recorded_at": "2026-10-19T08:45:56.146327+00:00",
+  "returncode": 1,
+  "schema_version": 1,
+  "source_hashes_match_current_files": {
+    "harness/__init__.py": true,
+    "harness/project/__init__.py": true,
+    "harness/project/errors.py": true,
+    "harness/project/runner.py": true,
+    "tests/test_project_runner.py": true
+  },
+  "source_sha256": {
+    "harness/__init__.py": "c7ba5fc040bd0c2922693ef7124f248891d5358d89f9633d07e6c75ee5ac5fbc",
+    "harness/project/__init__.py": "caa450841436fcf23e4b7d5fd8b8de717941e7b23525aaca3ced6a5025f0965d",
+    "harness/project/errors.py": "00fe8c64442a8e690d0ad123c10447e001b7b0ae481c172423d0015b20c194be",
+    "harness/project/runner.py": "56a81fc562db61e572d173ea559fe0d5a37fd57584f75154d752a6d344e6b239",
+    "tests/test_project_runner.py": "dcd404505ad16aa38649b99547b32979f6e0f22eb307710dd1fb10661ed749c9"
+  },
+  "stderr": "setUpClass (test_project_runner.RealSandboxTests) ... skipped \"Actual sandbox unavailable: Sandbox probe failed: bwrap: Can't mount proc on /newroot/proc: Operation not permitted\"\n\n----------------------------------------------------------------------\nRan 0 tests in 0.016s\n\nOK (skipped=1)\n",
+  "stdout": "{\"/proc/sys/kernel/overflowgid\": \"65534\", \"/proc/sys/kernel/overflowuid\": \"65534\", \"/proc/sys/user/max_user_namespaces\": \"39885\", \"basic_namespaces\": {\"argv\": [\"/usr/bin/unshare\", \"--user\", \"--map-current-user\", \"--net\", \"/usr/bin/true\"], \"returncode\": 0, \"stderr\": \"\", \"stdout\": \"\"}, \"bubblewrap_version\": {\"argv\": [\"/usr/bin/bwrap\", \"--version\"], \"returncode\": 0, \"stderr\": \"\", \"stdout\": \"bubblewrap 0.9.0\\n\"}, \"euid\": 65534, \"gid\": 65534, \"groups\": [], \"independent_private_proc_mount\": {\"argv\": [\"/usr/bin/unshare\", \"--user\", \"--map-current-user\", \"--mount\", \"--pid\", \"--fork\", \"/usr/bin/python3\", \"-I\", \"-c\", \"import ctypes,json,os,sys; libc=ctypes.CDLL(None,use_errno=True); libc.mount.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_char_p,ctypes.c_ulong,ctypes.c_void_p]; libc.mount.restype=ctypes.c_int; value=libc.mount(b\\\"proc\\\",os.fsencode(sys.argv[1]),b\\\"proc\\\",14,None); error=ctypes.get_errno(); print(json.dumps({\\\"mount_returncode\\\":value,\\\"errno\\\":error,\\\"error\\\":os.strerror(error),\\\"uid\\\":os.getuid(),\\\"pid\\\":os.getpid()})); sys.exit(0 if value==0 else 1)\", \"/tmp/harness-nonroot-final-efvqorgs/scratch/harness-independent-proc-fooz3gnj\"], \"returncode\": 1, \"stderr\": \"\", \"stdout\": \"{\\\"mount_returncode\\\": -1, \\\"errno\\\": 1, \\\"error\\\": \\\"Operation not permitted\\\", \\\"uid\\\": 65534, \\\"pid\\\": 1}\\n\"}, \"process_restrictions\": [\"CapEff:\\t0000000000000000\", \"NoNewPrivs:\\t0\", \"Seccomp:\\t0\"], \"product_sandbox_probe\": {\"available\": false, \"binary\": \"/usr/bin/bwrap\", \"mechanism\": \"bubblewrap\", \"reason\": \"Sandbox probe failed: bwrap: Can't mount proc on /newroot/proc: Operation not permitted\"}, \"python\": \"3.12.3 (main, Jul 15 2026, 23:46:41) [GCC 13.3.0]\", \"uid\": 65534, \"unchanged_real_sandbox_tests\": {\"errors\": 0, \"failures\": 0, \"skip_reasons\": [\"Actual sandbox unavailable: Sandbox probe failed: bwrap: Can't mount proc on /newroot/proc: Operation not permitted\"], \"skipped\": 1, \"tests_run\": 0, \"unittest_successful\": true}, \"verification_status\": 1}\n",
+  "temporary_files_removed_after_call": true,
+  "timed_out": false,
+  "version": "1.0.0"
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "harness",
+  "version": "1.0.0",
+  "description": "Bounded local harness experiments with explicit adoption and rollback",
+  "author": {
+    "name": "devsolux"
+  },
+  "repository": "https://github.com/devsolux/harness",
+  "license": "Apache-2.0",
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/setup/SKILL.md",
+      "interface": {
+        "displayName": "Harness",
+        "shortDescription": "Review and evaluate local agent harness changes",
+        "developerName": "devsolux",
+        "category": "Productivity"
+      }
+    }
+  }
+}

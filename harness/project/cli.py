@@ -1,0 +1,955 @@
+"""The Harness product CLI: explicit scope, bounded evidence, human adoption."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import os
+import platform
+import shutil
+import signal
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import asdict, replace
+from pathlib import Path
+from typing import Any, Iterator, cast
+
+from .. import __version__
+from . import promotion, runner
+from .errors import HarnessError
+from .project_adapter import ProjectTaskAdapter, _output_excerpt, redact
+from .run_config import (
+    MAX_TASK_BYTES,
+    RunConfig,
+    canonical_project,
+    native_template,
+    read_regular,
+    template,
+)
+from .state import StateStore, open_directory
+
+MAX_ARTIFACT_BYTES = 1024 * 1024
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        raise HarnessError(message)
+
+
+def _common(parser: argparse.ArgumentParser, *, defaults: bool = False) -> None:
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        default=False if defaults else argparse.SUPPRESS,
+        help="Emit a stable JSON result, including errors",
+    )
+    parser.add_argument(
+        "--state-dir",
+        type=Path,
+        default=None if defaults else argparse.SUPPRESS,
+        help="Explicit external state root; never inside an approved project",
+    )
+
+
+def _project_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--project", required=True, type=Path)
+    parser.add_argument("--task-file", required=True, type=Path)
+    parser.add_argument("--config", required=True, type=Path)
+
+
+def make_parser() -> Parser:
+    parser = Parser(prog="harness", description=__doc__)
+    _common(parser, defaults=True)
+    parser.add_argument("--version", action="store_true", help="Show the exact runtime version")
+    commands = parser.add_subparsers(dest="command")
+
+    doctor = commands.add_parser("doctor", help="Read-only runtime, host, and sandbox diagnostics")
+    doctor.add_argument("--expected-version", default=__version__)
+    doctor.add_argument(
+        "--config", type=Path, help="Also check this configuration's native readiness"
+    )
+    demo = commands.add_parser(
+        "demo", help="Exercise the real method with deterministic local fixtures"
+    )
+    demo.add_argument("--mode", choices=("parallel", "sequential"), default="parallel")
+    demo.add_argument("--k", type=int, choices=range(1, 5), default=1)
+    init = commands.add_parser(
+        "init", help="Print a configuration template; write only with --output"
+    )
+    init.add_argument("--project", required=True, type=Path)
+    init.add_argument("--host", choices=("codex", "claude"), default="codex")
+    init.add_argument("--output", type=Path)
+    init.add_argument("--native-model", help="Include a reviewable native section for MODEL")
+    init.add_argument(
+        "--native-executable", help="System-installed host CLI path (default: PATH lookup)"
+    )
+    refine = commands.add_parser(
+        "refine",
+        help="Preview scope (--dry-run) or run native Propose-Probe-Compose refinement",
+    )
+    _project_options(refine)
+    refine.add_argument("--mode", choices=("parallel", "sequential"))
+    refine.add_argument("--k", type=int, choices=range(1, 5))
+    refine.add_argument("--dry-run", action="store_true")
+    refine.add_argument(
+        "--allow-model-calls",
+        action="store_true",
+        help="Explicitly authorize billable native sessions within the configured limits",
+    )
+    refine.add_argument(
+        "--allow-upstream",
+        metavar="HOST",
+        help="Explicitly trust a non-default provider host named by native.upstream_base_url",
+    )
+    evaluate = commands.add_parser(
+        "evaluate", help="Compare an existing candidate using approved offline checks"
+    )
+    _project_options(evaluate)
+    evaluate.add_argument("--candidate-dir", required=True, type=Path)
+    inspect = commands.add_parser(
+        "inspect", help="Read verified run identity and candidate evidence"
+    )
+    inspect.add_argument("run_id")
+    diff = commands.add_parser("diff", help="Show the exact candidate diff and its approval digest")
+    diff.add_argument("run_id")
+    diff.add_argument("--candidate", default="candidate")
+    adopt = commands.add_parser(
+        "adopt", help="Adopt an eligible diff after direct terminal confirmation"
+    )
+    adopt.add_argument("run_id")
+    adopt.add_argument("--candidate", required=True)
+    rollback = commands.add_parser(
+        "rollback", help="Restore an adoption only when adopted files are unchanged"
+    )
+    rollback.add_argument("adoption_id")
+    recover = commands.add_parser(
+        "recover", help="Safely recover an interrupted adoption transaction"
+    )
+    recover.add_argument("adoption_id")
+    for subparser in (
+        doctor,
+        demo,
+        init,
+        refine,
+        evaluate,
+        inspect,
+        diff,
+        adopt,
+        rollback,
+        recover,
+    ):
+        _common(subparser)
+    return parser
+
+
+def _print(result: dict, *, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(result, ensure_ascii=True, sort_keys=True, allow_nan=False))
+        return
+    if "error" in result:
+        error = result["error"]
+        print(_terminal_text(f"Harness: {error['message']} [{error['code']}]"), file=sys.stderr)
+        if error["details"]:
+            print(json.dumps(error["details"], indent=2, ensure_ascii=True), file=sys.stderr)
+    elif result.get("command") == "version":
+        print(f"Harness {__version__}")
+    elif "diff" in result:
+        print(_terminal_text(result["diff"]) or "No file changes.")
+        print(f"Eligible: {result.get('eligible', False)}. {result.get('reason', '')}")
+        print(f"Approval digest: {result['digest']}")
+    else:
+        print(json.dumps(result, indent=2, ensure_ascii=True, sort_keys=True))
+
+
+def _terminal_text(value: str) -> str:
+    return "".join(char for char in value if char.isprintable() or char in "\n\t")
+
+
+def _confirm(action: str, digest: str, detail: str) -> str:
+    """Read from the controlling terminal; no --yes, stdin pipe, or LLM flag exists."""
+    try:
+        with open("/dev/tty", "r+", encoding="utf-8", buffering=1) as terminal:
+            if not terminal.isatty():
+                raise OSError("No controlling terminal")
+            terminal.write(_terminal_text(detail) + "\n")
+            terminal.write(f"To {action}, type this entire digest yourself:\n{digest}\n> ")
+            answer = terminal.readline(129).strip()
+    except OSError as exc:
+        raise HarnessError(
+            "This action requires the user's direct confirmation in a terminal; no changes were applied",
+            "user_declined",
+        ) from exc
+    if answer != digest:
+        raise HarnessError(
+            "Confirmation did not match the reviewed digest; no changes were applied",
+            "user_declined",
+        )
+    return answer
+
+
+def _native_readiness(config: RunConfig) -> dict:
+    """Static, read-only native checks: no subprocess, model call or credential read."""
+    native = config.native
+    if native is None:
+        return {"configured": False, "problems": ["The configuration has no native section."]}
+    problems = _budget_problems(config)
+    trusted = True
+    try:
+        runner.trusted_native_executable(native.executable)
+    except HarnessError as exc:
+        trusted = False
+        problems.append(str(exc))
+    from .gateway import HOST_PROVIDER, upstream_host
+
+    provider = HOST_PROVIDER[config.target_host]
+    destination = upstream_host(provider, native.upstream_base_url)
+    if destination != upstream_host(provider, None):
+        problems.append(
+            f"The credential would be sent to {destination}, not the provider's own host; "
+            f"refine requires --allow-upstream {destination}."
+        )
+    credential_present = bool(os.environ.get(native.credential_env))
+    if not credential_present:
+        problems.append(f"The credential variable {native.credential_env} is not set.")
+    return {
+        "configured": True,
+        "host": config.target_host,
+        "executable": native.executable,
+        "trusted_executable": trusted,
+        "model": native.model,
+        "credential_env": native.credential_env,
+        "credential_present": credential_present,
+        "provider_destination": destination,
+        "protected_paths": list(config.protected_paths),
+        "problems": problems,
+        "ready_except_sandbox_and_authorization": not problems,
+    }
+
+
+def _budget_problems(config: RunConfig) -> list[str]:
+    native = config.native
+    if native is None:
+        return ["The configuration has no native section."]
+    forecast = config.forecast()
+    needed = forecast["minimum_native_sessions"]
+    problems = []
+    if config.budget.max_estimated_cost_usd <= 0:
+        problems.append("Set budget.max_estimated_cost_usd above zero for native execution.")
+    if native.input_usd_per_million_tokens <= 0 or native.output_usd_per_million_tokens <= 0:
+        problems.append(
+            "Set native.input_usd_per_million_tokens and native.output_usd_per_million_tokens "
+            "from the provider's current prices; cost enforcement needs them."
+        )
+    if native.max_sessions < needed:
+        problems.append(f"native.max_sessions must be at least {needed} for this mode and k.")
+    if config.budget.max_model_calls < needed:
+        problems.append(f"budget.max_model_calls must be at least {needed} provider requests.")
+    return problems
+
+
+def _doctor(expected_version: str, config_path: Path | None = None) -> tuple[dict, int]:
+    from .. import config
+
+    sandbox = runner.probe_sandbox()
+    selected = RunConfig.load(config_path) if config_path is not None else None
+    hosts = {
+        host: runner.host_info(
+            host,
+            selected.native.executable
+            if selected is not None and selected.native is not None and selected.target_host == host
+            else None,
+        )
+        for host in ("codex", "claude")
+    }
+    runtime_ok = sys.platform == "linux" and sys.version_info[:2] == (3, 12)
+    candidates = (
+        [hosts[selected.target_host]]
+        if selected is not None and selected.native is not None
+        else list(hosts.values())
+    )
+    native_ready = (
+        runtime_ok
+        and sandbox.available
+        and any(report.get("trusted_install") and report.get("version") for report in candidates)
+    )
+    result = {
+        "command": "doctor",
+        "version": __version__,
+        "python": platform.python_version(),
+        "platform": sys.platform,
+        "runtime_supported": runtime_ok,
+        "version_matches": expected_version == __version__,
+        "hosts": hosts,
+        "sandbox": sandbox.to_dict(),
+        "offline_demo_available": True,
+        "research_assets_available": config.THIRD_PARTY.is_dir(),
+        "native_execution_implemented": True,
+        "native_execution_enabled": native_ready,
+        "release_ready": False,
+        "blockers": [
+            "Live native acceptance (authenticated Codex and Claude end-to-end runs on a "
+            "supported non-root Linux host) has not been recorded for this build.",
+            "Native model execution additionally needs a reviewed native configuration, a "
+            "provider credential in the terminal and `refine --allow-model-calls`.",
+        ],
+    }
+    if selected is not None:
+        readiness = _native_readiness(selected)
+        result["native_readiness"] = readiness
+        native_ready = native_ready and not readiness["problems"]
+        result["native_execution_enabled"] = native_ready
+    if expected_version != __version__ or not runtime_ok:
+        return result, 3
+    if not sandbox.available:
+        return result, 5
+    return result, 0 if native_ready else 3
+
+
+def _demo(mode: str, k: int) -> dict:
+    from ..core.schedule import mode_token, run_domain
+    from ..demo import DemoAdapter, DemoProposer
+
+    with _private_temporary("harness-demo-") as temporary:
+        root = Path(temporary)
+        adapter = DemoAdapter(root)
+        proposer = DemoProposer(adapter.spec.channels["proposer"])
+        progress = io.StringIO()
+        with contextlib.redirect_stdout(progress):
+            summary = run_domain(
+                "accounting",
+                adapter.tasks(),
+                k,
+                adapter=adapter,
+                prop=proposer,
+                runs_root=adapter.spec.runs_root,
+                library_root=root / "library",
+                modes=(mode_token(mode),),
+            )
+        return {
+            "command": "demo",
+            "version": __version__,
+            "mode": mode,
+            "k": k,
+            "tasks_completed": summary["done"],
+            "tasks_failed": summary["failed"],
+            "rollouts": adapter.execution_count,
+            "scripted_editor_calls": len(proposer._calls),
+            "model_calls": 0,
+            "cost_usd": 0,
+            "project_writes": 0,
+            "trivial_selection": k == 1,
+            "native_host_verified": False,
+        }
+
+
+def _load_config(args: argparse.Namespace) -> RunConfig:
+    config = RunConfig.load(args.config)
+    if getattr(args, "mode", None) is not None:
+        config = replace(config, mode=args.mode)
+    if getattr(args, "k", None) is not None:
+        config = replace(config, k=args.k)
+    return config
+
+
+def _read_task(args: argparse.Namespace) -> str:
+    try:
+        task = read_regular(args.task_file, limit=MAX_TASK_BYTES).decode("utf-8").strip()
+    except UnicodeError as exc:
+        raise HarnessError("Task must be valid UTF-8") from exc
+    if not task or "\0" in task:
+        raise HarnessError("Task must be nonempty text without NUL")
+    return task
+
+
+def _adapter(args: argparse.Namespace, work_root: Path) -> ProjectTaskAdapter:
+    return ProjectTaskAdapter(args.project, _load_config(args), _read_task(args), work_root)
+
+
+def _private_temporary(prefix: str) -> tempfile.TemporaryDirectory:
+    """A private temp directory on a symlink-free canonical path."""
+    return tempfile.TemporaryDirectory(prefix=prefix, dir=os.path.realpath(tempfile.gettempdir()))
+
+
+def _write_template(args: argparse.Namespace) -> dict:
+    project = canonical_project(args.project)
+    message = (
+        "Review the template: enumerate every required input file and choose the exact "
+        "acceptance commands."
+    )
+    native_model = getattr(args, "native_model", None)
+    if native_model:
+        executable = (
+            getattr(args, "native_executable", None)
+            or shutil.which(args.host)
+            or f"/usr/bin/{args.host}"
+        )
+        content = native_template(args.host, native_model, os.path.realpath(executable))
+        message += (
+            " Native execution stays refused until you set the provider's current token "
+            "prices and a nonzero budget.max_estimated_cost_usd, and install the host CLI as a "
+            "root-owned system binary. List your acceptance-test files in protected_paths so a "
+            "rollout cannot pass by editing them."
+        )
+    else:
+        content = template(args.host)
+    result = {
+        "command": "init",
+        "project": str(project),
+        "configuration": content,
+        "message": message,
+    }
+    if args.output is not None:
+        target = args.output.expanduser().absolute()
+        for path in (target, *target.parents):
+            if path.is_symlink():
+                raise HarnessError("Configuration output must not traverse symlinks")
+        try:
+            parent_fd = open_directory(target.parent)
+            try:
+                descriptor = os.open(
+                    target.name,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                    0o600,
+                    dir_fd=parent_fd,
+                )
+                try:
+                    with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+                        output.write(json.dumps(content, indent=2) + "\n")
+                        output.flush()
+                        os.fsync(output.fileno())
+                    os.fsync(parent_fd)
+                except BaseException:
+                    os.unlink(target.name, dir_fd=parent_fd)
+                    raise
+            finally:
+                os.close(parent_fd)
+        except FileExistsError as exc:
+            raise HarnessError(
+                "Configuration output already exists; no file was overwritten", "conflict"
+            ) from exc
+        except OSError as exc:
+            raise HarnessError(
+                "Cannot write configuration to the selected existing directory", "execution_failed"
+            ) from exc
+        result["written"] = str(target)
+    return result
+
+
+def _preview_refinement(args: argparse.Namespace) -> dict:
+    # No run/state directory is created. Work-root APIs are not called by preview.
+    adapter = _adapter(
+        args, Path(os.path.realpath(tempfile.gettempdir())) / "harness-preview-unused"
+    )
+    native = adapter.config.native
+    return {
+        "command": "refine",
+        "dry_run": True,
+        "identity": adapter.identity,
+        "snapshot": adapter.snapshot,
+        "baseline": adapter.baseline,
+        "forecast": adapter.config.forecast(),
+        "native": None if native is None else asdict(native),
+        "native_readiness": _native_readiness(adapter.config),
+        "model_calls": 0,
+        "project_writes": 0,
+        "native_execution_enabled": False,
+        "message": "Scope preview only: no model call, project command or state write. A real "
+        "run requires --allow-model-calls; a selected final still requires independent "
+        "evidence and human adoption.",
+    }
+
+
+def _evaluate(args: argparse.Namespace, store: StateStore) -> tuple[dict, int]:
+    sandbox = runner.probe_sandbox()
+    if not sandbox.available:
+        raise HarnessError(
+            sandbox.reason, "sandbox_unavailable", details={"model_calls": 0, "project_writes": 0}
+        )
+    with _private_temporary("harness-task-") as temporary:
+        adapter = _adapter(args, Path(temporary))
+        candidate = adapter.read_candidate(args.candidate_dir)
+        adapter.assert_fresh()
+        run_id = store.create_run(adapter.identity, adapter.baseline, adapter.snapshot)
+        deadline = time.monotonic() + adapter.config.budget.max_wall_seconds
+        try:
+            baseline_rows = adapter.evaluate_checks(adapter.baseline, deadline=deadline)
+            candidate_rows = adapter.evaluate_checks(candidate, deadline=deadline)
+            adapter.assert_fresh()
+        except HarnessError as exc:
+            store.write_artifact(
+                run_id, "failure.json", json.dumps({"error": exc.to_dict()}).encode()
+            )
+            exc.details["run_id"] = run_id
+            raise
+        usage = {
+            "model_calls": 0,
+            "cost_usd": 0,
+            "validation_processes": 2
+            * len(adapter.config.validation_commands)
+            * adapter.config.validation_repetitions,
+            "wall_seconds": adapter.config.budget.max_wall_seconds
+            - max(0, deadline - time.monotonic()),
+            "resume_supported": False,
+        }
+        artifact = store.write_artifact(
+            run_id, "usage.json", json.dumps(usage, sort_keys=True).encode()
+        )
+        evidence = {
+            "baseline": baseline_rows,
+            "candidate": candidate_rows,
+            "baseline_run_complete": True,
+            "candidate_run_complete": True,
+            "artifacts": {"usage.json": artifact},
+            "provenance": {
+                "kind": "deterministic_checks",
+                "native_host_verified": False,
+                "meaning": "Observed outcomes of approved checks on a source snapshot with each instruction tree. No native model rollout was performed.",
+            },
+        }
+        record = store.record_candidate(run_id, "candidate", candidate, evidence)
+        validation = record["validation"]
+        return {
+            "command": "evaluate",
+            "run_id": run_id,
+            "candidate_id": "candidate",
+            **validation,
+            "usage": usage,
+            "adopted": False,
+            "native_host_verified": False,
+            "next_argv": [
+                "harness",
+                "diff",
+                run_id,
+                "--candidate",
+                "candidate",
+                "--state-dir",
+                str(store.root),
+            ],
+        }, 0 if validation["eligible"] else 6
+
+
+@contextlib.contextmanager
+def _interrupts(stop) -> Iterator[None]:
+    """Turn SIGINT/SIGTERM into a cooperative stop so every session is killed promptly.
+
+    The handler only records the signal; a watcher thread calls ``stop`` so the
+    handler never contends for a lock the interrupted thread may hold.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    received: list[int] = []
+    finished = threading.Event()
+
+    def handler(number, frame):
+        received.append(number)
+
+    def watch():
+        while not finished.wait(0.05):
+            if received:
+                stop("Interrupted; running sessions were terminated.", "cancelled")
+                return
+
+    previous = {
+        number: signal.signal(number, handler) for number in (signal.SIGINT, signal.SIGTERM)
+    }
+    watcher = threading.Thread(target=watch, name="harness-interrupts", daemon=True)
+    watcher.start()
+    try:
+        yield
+    finally:
+        finished.set()
+        watcher.join(timeout=1)
+        if received:
+            stop("Interrupted; running sessions were terminated.", "cancelled")
+        for number, old in previous.items():
+            signal.signal(number, old)
+
+
+def _bounded_json(value: Any) -> bytes:
+    content = json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode()
+    if len(content) <= MAX_ARTIFACT_BYTES:
+        return content
+    return json.dumps({"truncated": True, "bytes": len(content)}).encode()
+
+
+def _bounded_records(records: list[dict]) -> bytes:
+    """Keep as many per-request records as fit; totals live in a separate artifact."""
+    kept = list(records)
+    while kept:
+        content = json.dumps(
+            {"records": kept, "total_records": len(records), "kept": len(kept)},
+            sort_keys=True,
+            default=str,
+        ).encode()
+        if len(content) <= MAX_ARTIFACT_BYTES:
+            return content
+        kept = kept[: len(kept) * 3 // 4]
+    return json.dumps({"records": [], "total_records": len(records), "kept": 0}).encode()
+
+
+def _bounded_text(path: Path, scrub, *, patterns: bool = True) -> bytes:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return b""
+    encoded = scrub(text, patterns=patterns).encode("utf-8")
+    if len(encoded) > MAX_ARTIFACT_BYTES:
+        encoded = encoded[:MAX_ARTIFACT_BYTES] + b"\n...(artifact truncated)\n"
+    return encoded
+
+
+def _refine_native(args: argparse.Namespace, store: StateStore) -> tuple[dict, int]:
+    """Baseline, Propose-Probe-Compose, selection, then independent native validation."""
+    from ..core.schedule import Namespace, mode_token, run_task
+    from ..core.spec import BenchmarkAdapter
+    from . import native
+    from .gateway import (
+        HOST_PROVIDER,
+        GatewayLimits,
+        ProviderGateway,
+        check_upstream,
+        read_credential,
+    )
+
+    sandbox = runner.probe_sandbox()
+    if not sandbox.available:
+        raise HarnessError(
+            sandbox.reason, "sandbox_unavailable", details={"model_calls": 0, "project_writes": 0}
+        )
+    config = _load_config(args)
+    if config.native is None:
+        raise HarnessError(
+            "Native refinement is not configured. Add a reviewed native section (see "
+            "`harness init --native-model MODEL`) with hard session, request, token and cost "
+            "limits.",
+            "unsupported_environment",
+        )
+    if not args.allow_model_calls:
+        raise HarnessError(
+            "Native refinement makes billable model calls. Review `refine --dry-run`, then pass "
+            "--allow-model-calls to authorize sessions within the configured limits.",
+            "invalid_request",
+        )
+    problems = _budget_problems(config)
+    if problems:
+        raise HarnessError(
+            "The native budget is incomplete.", "invalid_request", details={"problems": problems}
+        )
+    task = _read_task(args)
+    destination = check_upstream(
+        HOST_PROVIDER[config.target_host], config.native.upstream_base_url, args.allow_upstream
+    )
+    credential = read_credential(config.native.credential_env)
+    host = runner.probe_native_host(config.native.executable)
+    socket_root = os.path.realpath("/tmp" if os.path.isdir("/tmp") else tempfile.gettempdir())
+    with (
+        _private_temporary("harness-native-") as temporary,
+        tempfile.TemporaryDirectory(prefix="hgw-", dir=socket_root) as socket_dir,
+    ):
+        os.chmod(socket_dir, 0o700)
+        work = Path(temporary)
+        adapter = ProjectTaskAdapter(args.project, config, task, work / "task")
+        identity = adapter.bind_native_host(host)
+        adapter.assert_fresh()
+        run_id = store.create_run(identity, adapter.baseline, adapter.snapshot)
+        budget = native.RunBudget(config)
+        limits = GatewayLimits(
+            max_requests=config.budget.max_model_calls,
+            max_total_tokens=config.native.max_total_tokens,
+            max_cost_usd=config.budget.max_estimated_cost_usd,
+            input_usd_per_million_tokens=config.native.input_usd_per_million_tokens,
+            output_usd_per_million_tokens=config.native.output_usd_per_million_tokens,
+        )
+        gateway = ProviderGateway(
+            HOST_PROVIDER[config.target_host],
+            credential,
+            limits,
+            Path(socket_dir) / "g.sock",
+            upstream=config.native.upstream_base_url,
+            model=config.native.model,
+            on_stop=budget.stop,
+        )
+        mode = mode_token(config.mode)
+        runtime = None
+        core = None
+        validation: dict[str, Any] | None = None
+        chosen_tree: dict[str, str] | None = None
+        selection: dict[str, Any] = {}
+        failure: HarnessError | None = None
+        try:
+            with gateway, _interrupts(budget.stop):
+                runtime = native.NativeRuntime(
+                    config, host, gateway, budget, work / "native", secrets=(credential,)
+                )
+                adapter.attach_native(runtime)
+                proposer = native.NativeProposer(runtime, audit_dir=work / "audit")
+                runs_root = work / "experiments"
+                core = run_task(
+                    adapter.task_id,
+                    config.k,
+                    adapter=cast(BenchmarkAdapter, adapter),
+                    prop=proposer,
+                    runs_root=runs_root,
+                    modes=(mode,),
+                )
+                selection = dict(core.selections.get(mode) or {})
+                label = str(selection.get("chosen_label") or "")
+                if selection.get("ok") and label:
+                    task_dir = Namespace(
+                        adapter.spec.name, adapter.substrate.name, mode, config.k
+                    ).task_dir(runs_root, adapter.task_id)
+                    try:
+                        chosen_tree = adapter.tree_from(task_dir / "harnesses" / label)
+                    except ValueError as exc:
+                        failure = HarnessError(
+                            f"The selected harness failed validation: {exc}", "candidate_rejected"
+                        )
+                if (
+                    chosen_tree is not None
+                    and chosen_tree != adapter.baseline
+                    and budget.stop_reason is None
+                ):
+                    validation = native.validate(
+                        runtime,
+                        baseline=dict(adapter.baseline),
+                        candidate=chosen_tree,
+                        prompt=adapter.task,
+                        materialize=adapter.materialize,
+                        excerpt=_output_excerpt,
+                        protected={path: adapter.sources[path] for path in config.protected_paths},
+                    )
+        except HarnessError as exc:
+            failure = exc
+        except Exception as exc:  # always persist usage and failure evidence after spend
+            failure = HarnessError(
+                f"Native refinement failed unexpectedly ({type(exc).__name__}); no success "
+                "is claimed.",
+                "internal_error",
+            )
+        usage = gateway.usage()
+        sessions = budget.summary()
+        scrub = (
+            runtime.scrub
+            if runtime is not None
+            else (lambda text, patterns=True: redact(text, (credential,), patterns=patterns))
+        )
+        artifacts: dict[str, str] = {}
+
+        def save(relative: str, content: bytes) -> None:
+            artifacts[relative] = store.write_artifact(run_id, relative, content)
+
+        save("native/host.json", _bounded_json(host))
+        save("native/provider-usage.json", _bounded_json(usage))
+        save("native/provider-records.json", _bounded_records(gateway.records()))
+        save("native/sessions.json", _bounded_json(sessions))
+        if core is not None:
+            save(
+                "native/core-summary.json",
+                scrub(json.dumps(core.to_dict(), default=str), patterns=False).encode()[
+                    :MAX_ARTIFACT_BYTES
+                ],
+            )
+        executions = work / "native" / "executions"
+        if executions.is_dir():
+            for directory in sorted(executions.iterdir())[:60]:
+                for name in ("result.json", "trajectory.md", "changes.diff"):
+                    content = _bounded_text(directory / name, scrub, patterns=name != "result.json")
+                    if content:
+                        save(f"native/rollouts/{directory.name}/{name}", content)
+        outcome: dict[str, Any] = {
+            "comparison": "indeterminate",
+            "eligible": False,
+            "reason": "No candidate reached independent validation.",
+        }
+        candidate_id = None
+        if chosen_tree is not None and chosen_tree == adapter.baseline:
+            outcome = {
+                "comparison": "unchanged",
+                "eligible": False,
+                "reason": "The selected final keeps the baseline instructions.",
+            }
+        if validation is not None and chosen_tree is not None:
+            evidence = {
+                "baseline": validation["baseline"],
+                "candidate": validation["candidate"],
+                "baseline_run_complete": validation["baseline_run_complete"],
+                "candidate_run_complete": validation["candidate_run_complete"],
+                "artifacts": artifacts,
+                "provenance": {
+                    "kind": "native_rollouts",
+                    "native_host_verified": True,
+                    "host": host,
+                    "model": config.native.model,
+                    "mode": config.mode,
+                    "k": config.k,
+                    "selected_label": selection.get("chosen_label"),
+                    "trivial_selection": bool(selection.get("trivial")),
+                    "selection_is_not_eligibility": True,
+                    "provider_destination": destination,
+                    "protected_paths": list(config.protected_paths),
+                    "protected_inputs_restored": validation["protected_inputs_restored"],
+                    "meaning": "Approved checks observed on fresh, interleaved native rollouts of "
+                    "the unchanged baseline and the selected candidate under identical task, "
+                    "model, host and sandbox conditions.",
+                },
+            }
+            record = store.record_candidate(run_id, "candidate", chosen_tree, evidence)
+            outcome = record["validation"]
+            candidate_id = "candidate"
+        adapter.assert_fresh()
+        result: dict[str, Any] = {
+            "command": "refine",
+            "dry_run": False,
+            "run_id": run_id,
+            "candidate_id": candidate_id,
+            "host": host,
+            "provider_destination": destination,
+            "mode": config.mode,
+            "k": config.k,
+            "core_status": core.status if core is not None else "not_started",
+            "core_errors": [scrub(str(error))[:500] for error in (core.errors if core else [])],
+            "selection": {
+                "ok": bool(selection.get("ok")),
+                "chosen_label": selection.get("chosen_label"),
+                "trivial": bool(selection.get("trivial")),
+                "chosen_tree_is_base": chosen_tree == adapter.baseline if chosen_tree else None,
+                "note": "Selection picks a final to validate; it is not evidence of improvement.",
+            },
+            **outcome,
+            "message": "Eligible: the approved checks demonstrate an improvement. Review the exact "
+            "diff before any adoption."
+            if outcome.get("eligible")
+            else "No demonstrated improvement",
+            "usage": {
+                key: usage[key]
+                for key in (
+                    "requests",
+                    "refusals",
+                    "input_tokens",
+                    "output_tokens",
+                    "total_tokens",
+                    "estimated_cost_usd",
+                    "stop_reason",
+                    "enforcement",
+                )
+            }
+            | {"native_sessions": sessions["sessions"], "wall_seconds": sessions["wall_seconds"]},
+            "adopted": False,
+            "project_writes": 0,
+            "native_host_verified": True,
+        }
+        if candidate_id:
+            result["next_argv"] = [
+                "harness",
+                "diff",
+                run_id,
+                "--candidate",
+                candidate_id,
+                "--state-dir",
+                str(store.root),
+            ]
+        if failure is not None or budget.stop_reason is not None:
+            error = failure or HarnessError(budget.stop_reason or "stopped", budget.stop_code)
+            store.write_artifact(
+                run_id, "failure.json", json.dumps({"error": error.to_dict()}, default=str).encode()
+            )
+            raise HarnessError(str(error), error.code, details={**error.details, "result": result})
+        return result, 0 if outcome.get("eligible") else 6
+
+
+def _dispatch(args: argparse.Namespace) -> tuple[dict, int]:
+    if args.version:
+        return {"command": "version", "name": "Harness", "version": __version__}, 0
+    if not args.command:
+        raise HarnessError("Choose a command; run harness --help")
+    if args.command == "doctor":
+        return _doctor(args.expected_version, args.config)
+    if args.command == "demo":
+        result = _demo(args.mode, args.k)
+        return result, 9 if result["tasks_failed"] else 0
+    if args.command == "init":
+        return _write_template(args), 0
+    if args.command == "refine" and args.dry_run:
+        return _preview_refinement(args), 0
+    store = StateStore(args.state_dir)
+    if args.command == "refine":
+        return _refine_native(args, store)
+    if args.command == "evaluate":
+        return _evaluate(args, store)
+    if args.command == "inspect":
+        manifest = store.load_run(args.run_id)
+        candidates = {
+            name: store.load_candidate(args.run_id, name)
+            for name in store.candidate_ids(args.run_id)
+        }
+        return {
+            "command": "inspect",
+            "manifest": manifest,
+            "candidates": candidates,
+            "resume_supported": False,
+            "automatic_adoption": False,
+        }, 0
+    if args.command == "diff":
+        return promotion.preview(store, args.run_id, args.candidate), 0
+    if args.command == "adopt":
+        review = promotion.preview(store, args.run_id, args.candidate)
+        if not review["eligible"]:
+            raise HarnessError(review["reason"], "candidate_rejected")
+        approval = _confirm("adopt exactly this candidate", review["digest"], review["diff"])
+        return promotion.adopt(store, args.run_id, args.candidate, approval), 0
+    if args.command in {"rollback", "recover"}:
+        review = promotion.preview_rollback(store, args.adoption_id)
+        approval = _confirm(f"{args.command} this adoption", review["digest"], review["diff"])
+        operation = promotion.rollback if args.command == "rollback" else promotion.recover
+        return operation(store, args.adoption_id, expected_digest=approval), 0
+    raise HarnessError("Unsupported command")
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in arguments
+    try:
+        args = make_parser().parse_args(arguments)
+        as_json = args.json
+        result, status = _dispatch(args)
+    except HarnessError as exc:
+        result, status = {"version": __version__, "error": exc.to_dict()}, exc.exit_code
+    except KeyboardInterrupt:
+        result = {
+            "version": __version__,
+            "error": {
+                "code": "cancelled",
+                "message": "Operation interrupted; inspect any recorded transaction before continuing",
+                "details": {},
+            },
+        }
+        status = 130
+    except (OSError, ValueError) as exc:
+        failure = HarnessError(
+            redact(f"Operation failed: {type(exc).__name__}: {exc}")[:1000], "execution_failed"
+        )
+        result, status = {"version": __version__, "error": failure.to_dict()}, failure.exit_code
+    except Exception as exc:
+        failure = HarnessError(
+            f"Internal failure ({type(exc).__name__}); no success is claimed. Inspect recorded state before retrying.",
+            "internal_error",
+        )
+        result, status = {"version": __version__, "error": failure.to_dict()}, failure.exit_code
+    try:
+        _print(result, as_json=as_json)
+    except BrokenPipeError:
+        try:
+            print("Harness: output consumer closed the stream", file=sys.stderr)
+        except OSError:
+            pass
+        return 9
+    return status
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

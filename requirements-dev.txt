@@ -1,0 +1,15 @@
+# Exact tools used for Harness validation. Runtime dependencies remain empty.
+attrs==26.1.0
+build==1.6.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+nodeenv==1.11.0
+packaging==26.3
+pyproject_hooks==1.3.3
+pyright==1.1.414
+referencing==0.37.0
+rpds-py==2026.9.1
+ruff==0.17.1
+setuptools==84.0.0
+typing_extensions==4.16.0
+wheel==0.48.0

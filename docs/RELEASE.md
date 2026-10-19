@@ -1,0 +1,102 @@
+# Harness release decision
+
+**Decision: do not publish or advertise this artifact as production ready.**
+The requested name/version are applied consistently. This is an implemented
+offline foundation with explicit missing native functionality, not a completed
+two-host refinement release. `release-status.json` is the machine-readable gate
+record. `scripts/check_release.py --require-ready` must fail while any mandatory
+gate remains unresolved. Editing the record is not a substitute for evidence.
+
+## Implementation and acceptance status
+
+| Plan stage | Implemented or verified locally | Outstanding requirement |
+| --- | --- | --- |
+| M0: baseline | Original tests; all 47 asset hashes audited; third-party attribution in NOTICE (the input archive digest was not retained). | Original upstream commit and first-party copyright provenance. |
+| M1: plugins | One shared Skill payload, both catalogs/manifests, schema tests, real Skill loading observed on Claude Code 2.1.282 (installed and `--plugin-dir`) and Codex 0.163.0-alpha.10.2 (installed, and after source removal); staged local marketplace. | Public Git-marketplace acceptance; Claude local installs need the staged marketplace to remain. |
+| M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Hosted CI and publication. |
+| M3: Codex | Native rollouts and proposals through the core, gateway transport, normalized events, independent validation; real-CLI fidelity verified with a loopback provider. | Live non-root Linux run inside Bubblewrap with an authenticated provider; Codex inner-sandbox nesting. |
+| M4: Claude | Separate rollout and proposer profiles (default setting sources; no Skill tool for the proposer); tool/MCP profile assertion; real-CLI fidelity verified with a loopback provider. | Live non-root Linux run inside Bubblewrap with an authenticated provider. |
+| M5: state/adoption | Native identity (`native-gateway-v1`, host digest), native evidence through the unchanged eligibility rules, protected inputs, digest-bound adoption and restoration. | Execution resume stays unsupported by design. |
+| M6: release | Makefile and scripts for check/test/build/package/dist/verify, CI live-native job, documentation. | Hosted CI execution, live Linux acceptance, provenance review, protected tag, publication. |
+
+## Work required before a production release
+
+1. **Live Linux acceptance.** On a non-root Linux host whose sandbox probe passes,
+   run the CI `linux-confinement` job (real Bubblewrap negative tests plus
+   `tests/test_native_sandbox_live.py`) and record the result. A skip is a blocker.
+2. **Authenticated native acceptance, per host.** With an explicitly authorized,
+   small budget and the provider's real prices, run one controlled `refine` per
+   host on a fixture whose baseline fails a check. Record: the native CLI version
+   and digest, provider usage within limits, both trees' validation rows, the
+   eligibility decision, an unchanged live project before adoption, and adoption
+   plus rollback preserving unrelated files. Confirm Codex's inner sandbox
+   initializes (or fails closed) inside the outer namespace.
+3. **Hosted CI, provenance, publication.** Run the workflow on GitHub, complete
+   the source-rights review, tag and publish only approved bytes, and verify the
+   public marketplace installs on clean hosts.
+
+No environment variable enables native execution: it requires the `native`
+section, its limits, the credential variable and `--allow-model-calls`, and it
+still refuses without a working sandbox. `HARNESS_ALLOW_REFERENCE_EXECUTION=1`
+controls only the separately isolated research commands.
+
+## Supported and unverified environments
+
+| Environment | Current scope |
+| --- | --- |
+| Linux, Python 3.12, non-root, working Bubblewrap/prlimit namespaces | Required target for `evaluate` and native `refine`; live acceptance pending. |
+| macOS (development) | Offline runtime, tests, and real-CLI fidelity probes outside Bubblewrap; `evaluate`/`refine` refuse (no sandbox). |
+| Claude Code 2.1.282, Codex CLI 0.163.0-alpha.10.2 | Argv, instruction/Skill loading and gateway transport verified with a loopback provider. Other versions need re-verification (`make test-host`). |
+| Python 3.13+, Windows, desktop/cloud/mobile surfaces | No support claim. |
+
+The earlier Linux evidence is retained: root execution was refused as designed,
+and an unprivileged attempt was blocked by the host's private `/proc` mount
+restriction (`evidence/sandbox-validation.json`). That restriction was not
+bypassed and is still why live confinement acceptance is open.
+
+## Reproduce the local build
+
+From a reviewed source checkout and pinned development environment:
+
+```bash
+make setup
+make check
+make test test-rendering test-host
+make build verify-build package source skill
+make dist verify-dist
+make release-status
+```
+
+The builder accepts a new external destination, uses a positive source
+inventory, excludes obsolete wrappers and transient data, builds with the
+declared exact tooling, and writes `SHA256SUMS`. The verifier uses a fresh venv
+without network dependency installation, changes to an unrelated directory with
+a synthetic hostile `.env`, checks installed asset hashes, runs both deterministic
+demo modes, checks truthful doctor failure, and rebuilds a wheel from the sdist.
+Development pins identify the exact tested tools; they are not a hash-locked
+supply-chain attestation. Optional research extras and provisioning are not
+claimed to be fully locked or reproduced by these offline tests.
+
+## Publication checklist
+
+Before any authorized publication, preserve the approved source commit, finish
+all required implementation and acceptance, review redistribution rights, run
+the clean-host commands in INSTALL.md, record actual supported CLI/auth versions,
+verify exact artifact checksums, and review the gate evidence. Create and protect
+the `v1.0.0` tag only from those approved bytes. Authenticate any published checksum
+or signature through the maintainer's trusted release channel. The four desired
+public install commands remain proposed until that process succeeds.
+
+## Official reference snapshots
+
+The implementation consulted the supplied plan and developer guide plus primary
+documentation. Vendored schema provenance is recorded beside its test fixture.
+
+- [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins)
+- [Claude plugin reference](https://code.claude.com/docs/en/plugins-reference)
+- [Bubblewrap source and security model](https://github.com/containers/bubblewrap)
+- [Checkout action v7.0.1](https://github.com/actions/checkout/commit/3d3c42e5aac5ba805825da76410c181273ba90b1)
+- [Setup Python action v7.0.0](https://github.com/actions/setup-python/commit/5fda3b95a4ea91299a34e894583c3862153e4b97)
+- [Upload artifact action v7.0.2](https://github.com/actions/upload-artifact/commit/cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+
+References describe interfaces; they do not constitute successful host execution.

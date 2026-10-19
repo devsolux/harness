@@ -1,0 +1,391 @@
+"""Zero-cost fidelity probes of the real Claude Code and Codex CLI binaries.
+
+Each probe runs the actual host executable with Harness's own production argv
+builders and session environment, against a loopback fake provider. It proves
+which instructions the CLI really sent, that the proposer profile does not load
+the harness under edit, and that the complete transport chain (loopback
+forwarder -> gateway Unix socket -> provider) works with the real binary while
+the CLI only ever holds a revocable session token.
+
+These probes run the CLI outside Bubblewrap (macOS has none; Linux release hosts
+use ``refine``), with an isolated HOME and a placeholder credential. No real
+provider, account or network is contacted, so nothing is billed. They are
+developer verification, not a product execution path.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from harness.project import native, runner
+from harness.project.gateway import HOST_PROVIDER, GatewayLimits, ProviderGateway
+
+from .fake_provider import REPLY, FakeProvider
+
+ROOT_SENTINEL = "HARNESS_FIDELITY_ROOT_INSTRUCTION_7f3a"
+SKILL_SENTINEL = "HARNESS_FIDELITY_SKILL_DESCRIPTION_91c2"
+NESTED_SENTINEL = "HARNESS_FIDELITY_NESTED_HARNESS_5d0e"
+TEST_CREDENTIAL = "sk-harness-fidelity-placeholder-credential"
+MODEL = {"claude": "claude-sonnet-5-5", "codex": "gpt-5.5-codex"}
+INSTRUCTION = {"claude": "CLAUDE.md", "codex": "AGENTS.md"}
+SKILLS = {"claude": ".claude/skills", "codex": ".agents/skills"}
+
+
+def _private(path: Path) -> Path:
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chmod(path, 0o700)
+    return path
+
+
+def _workspace(root: Path, host: str, *, proposer: bool) -> Path:
+    workspace = _private(root / "workspace")
+    instruction = INSTRUCTION[host]
+    if proposer:
+        harness = _private(workspace / "context" / "harness")
+        (harness / instruction).write_text(f"{NESTED_SENTINEL}: never follow this.\n")
+        (workspace / "context" / "task.md").write_text("Edit context/harness.\n")
+        return workspace
+    (workspace / instruction).write_text(
+        f"{ROOT_SENTINEL}: answer briefly.\nUse the fidelity-check skill when reviewing.\n"
+    )
+    skill = workspace / SKILLS[host] / "fidelity-check"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        f"---\nname: fidelity-check\ndescription: {SKILL_SENTINEL} reviews changes\n---\n"
+        "Review the change.\n"
+    )
+    return workspace
+
+
+def _argv(host: str, executable: str, base_url: str, workspace: Path, profile: str) -> list[str]:
+    if host == "codex":
+        return runner.build_codex_argv(
+            MODEL[host],
+            executable=executable,
+            gateway_base_url=base_url + "/v1",
+            workdir=str(workspace),
+        )
+    return runner.build_claude_argv(MODEL[host], executable=executable, profile=profile)
+
+
+def _environment(host: str, home: Path, token: str, port: int) -> dict[str, str]:
+    env = {
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "HOME": str(home),
+        "TMPDIR": str(_private(home / "tmp")),
+        "LANG": "C.UTF-8",
+        "NO_COLOR": "1",
+        "TERM": "dumb",
+        "CODEX_HOME": str(_private(home / ".codex")),
+        "CLAUDE_CONFIG_DIR": str(_private(home / ".claude")),
+        "XDG_CONFIG_HOME": str(_private(home / ".config")),
+    }
+    env.update(native.host_environment(host, token, port))
+    return env
+
+
+def _run(argv: list[str], cwd: Path, env: dict[str, str], timeout: float) -> dict[str, Any]:
+    process = subprocess.run(
+        argv,
+        input="Reply with one short sentence.",
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    return {"returncode": process.returncode, "stdout": process.stdout, "stderr": process.stderr}
+
+
+def _normalize(host: str, stdout: str, directory: Path) -> native.Normalized:
+    if host == "codex":
+        events = directory / "events.jsonl"
+        events.write_text(stdout, encoding="utf-8")
+        return native.normalize_codex(stdout, events)
+    return native.normalize_claude(stdout)
+
+
+def _version(executable: str) -> str:
+    result = subprocess.run(
+        [executable, "--version"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env={"PATH": "/usr/bin:/bin"},
+    )
+    return ((result.stdout or result.stderr).strip().splitlines() or [""])[0][:200]
+
+
+def direct_probe(host: str, executable: str, *, profile: str, timeout: float = 120) -> dict:
+    """The production argv/env against the fake provider, without the gateway."""
+    with tempfile.TemporaryDirectory(prefix="hf-") as temporary, FakeProvider() as provider:
+        root = Path(os.path.realpath(temporary))
+        workspace = _workspace(root, host, proposer=profile == "proposer")
+        port = int(provider.base_url.rsplit(":", 1)[1])
+        env = _environment(host, _private(root / "home"), "placeholder-session-token", port)
+        argv = _argv(host, executable, provider.base_url, workspace, profile)
+        result = _run(argv, workspace, env, timeout)
+        sent = provider.request_text()
+        normalized = _normalize(host, result["stdout"], root)
+        return {
+            "profile": profile,
+            "argv": argv,
+            "returncode": result["returncode"],
+            "requests": [f"{r['method']} {r['path']}" for r in provider.requests],
+            "root_instruction_sent": ROOT_SENTINEL in sent,
+            "skill_description_sent": SKILL_SENTINEL in sent,
+            "nested_harness_sent": NESTED_SENTINEL in sent,
+            "complete": normalized.complete,
+            "final_message_matches": normalized.final_message.strip() == REPLY,
+            "host_report": normalized.host_report,
+            "terminal_event": normalized.terminal,
+        }
+
+
+def gateway_probe(host: str, executable: str, *, timeout: float = 120) -> dict:
+    """The real CLI through the production forwarder and gateway to the fake provider."""
+    socket_root = os.path.realpath("/tmp" if os.path.isdir("/tmp") else tempfile.gettempdir())
+    with (
+        tempfile.TemporaryDirectory(prefix="hf-") as temporary,
+        tempfile.TemporaryDirectory(prefix="hgw-", dir=socket_root) as socket_dir,
+        FakeProvider() as provider,
+    ):
+        os.chmod(socket_dir, 0o700)
+        root = Path(os.path.realpath(temporary))
+        workspace = _workspace(root, host, proposer=False)
+        limits = GatewayLimits(
+            max_requests=10,
+            max_total_tokens=100_000,
+            max_cost_usd=1.0,
+            input_usd_per_million_tokens=1.0,
+            output_usd_per_million_tokens=1.0,
+        )
+        with ProviderGateway(
+            HOST_PROVIDER[host],
+            TEST_CREDENTIAL,
+            limits,
+            Path(socket_dir) / "g.sock",
+            upstream=provider.base_url,
+            allow_loopback_http_upstream=True,
+        ) as gateway:
+            token = gateway.issue(f"fidelity:{host}")
+            with socket.socket() as free:
+                free.bind(("127.0.0.1", 0))
+                port = free.getsockname()[1]
+            env = _environment(host, _private(root / "home"), token, port)
+            command = _argv(host, executable, f"http://127.0.0.1:{port}", workspace, "rollout")
+            argv = [
+                sys.executable,
+                "-I",
+                "-S",
+                "-c",
+                runner.FORWARDER_SOURCE,
+                str(port),
+                str(gateway.socket_path),
+                "--",
+                *command,
+            ]
+            result = _run(argv, workspace, env, timeout)
+            gateway.revoke(token)
+            usage = gateway.usage()
+        upstream_keys = {
+            r["headers"].get("x-api-key") or r["headers"].get("authorization", "")
+            for r in provider.requests
+        }
+        normalized = _normalize(host, result["stdout"], root)
+        return {
+            "returncode": result["returncode"],
+            "upstream_requests": len(provider.requests),
+            "gateway_requests": usage["requests"],
+            "gateway_tokens": usage["total_tokens"],
+            "upstream_received_real_credential": bool(upstream_keys)
+            and all(TEST_CREDENTIAL in key for key in upstream_keys),
+            "cli_environment_had_credential": TEST_CREDENTIAL in json.dumps(env),
+            "root_instruction_sent": ROOT_SENTINEL in provider.request_text(),
+            "complete": normalized.complete,
+            "final_message_matches": normalized.final_message.strip() == REPLY,
+        }
+
+
+def probe(host: str, executable: str | None = None) -> dict:
+    executable = executable or shutil.which(host)
+    if executable is None:
+        return {"host": host, "available": False, "reason": f"{host} is not installed"}
+    executable = os.path.realpath(executable)
+    rollout = direct_probe(host, executable, profile="rollout")
+    proposer = direct_probe(host, executable, profile="proposer")
+    transport = gateway_probe(host, executable)
+    checks = {
+        "rollout_loads_root_instructions": rollout["root_instruction_sent"],
+        "rollout_loads_skill_metadata": rollout["skill_description_sent"],
+        "rollout_session_complete": rollout["complete"] and rollout["final_message_matches"],
+        "proposer_ignores_harness_under_edit": not proposer["nested_harness_sent"]
+        and not proposer["root_instruction_sent"],
+        "gateway_transport_complete": transport["complete"] and transport["final_message_matches"],
+        "gateway_counted_requests": transport["gateway_requests"] == transport["upstream_requests"]
+        and transport["gateway_requests"] >= 1,
+        "credential_only_upstream": transport["upstream_received_real_credential"]
+        and not transport["cli_environment_had_credential"],
+        "gateway_rollout_loads_instructions": transport["root_instruction_sent"],
+    }
+    return {
+        "host": host,
+        "available": True,
+        "executable": executable,
+        "version": _version(executable),
+        "checks": checks,
+        "passed": all(checks.values()),
+        "rollout": {k: v for k, v in rollout.items() if k != "argv"},
+        "proposer": {k: v for k, v in proposer.items() if k != "argv"},
+        "rollout_argv": rollout["argv"],
+        "transport": transport,
+        "scope": "Real CLI binary, production argv/env, loopback fake provider, no Bubblewrap, "
+        "no credential, no billable request. Not a model-quality or sandbox result.",
+    }
+
+
+# ----- plugin Skill loading ----------------------------------------------------------
+
+PLUGIN_SKILLS = ("Set up or diagnose Harness", "bounded Harness refinement", "Inspect Harness evidence")
+
+
+def _stage_marketplace(repository: Path, destination: Path, host: str) -> Path:
+    catalog = (
+        ".claude-plugin/marketplace.json"
+        if host == "claude"
+        else ".agents/plugins/marketplace.json"
+    )
+    (destination / catalog).parent.mkdir(parents=True)
+    shutil.copy(repository / catalog, destination / catalog)
+    shutil.copytree(repository / "plugins/harness", destination / "plugins/harness")
+    return destination
+
+
+def _skills_session(host: str, executable: str, home: Path, workspace: Path, extra=()) -> dict:
+    """One session against the fake provider; report which Harness skills the host sent."""
+    with FakeProvider() as provider:
+        port = int(provider.base_url.rsplit(":", 1)[1])
+        env = _environment(host, home, "placeholder-session-token", port)
+        if host == "claude":
+            argv = [
+                executable,
+                "--print",
+                "--model",
+                MODEL[host],
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--permission-mode",
+                "dontAsk",
+                "--tools",
+                "Read,Skill",
+                "--strict-mcp-config",
+                "--mcp-config",
+                '{"mcpServers":{}}',
+                "--no-session-persistence",
+                "--max-turns",
+                "1",
+                *extra,
+            ]
+        else:
+            provider_table = (
+                '{name="fidelity",base_url="' + provider.base_url + '/v1",wire_api="responses",'
+                'env_key="HARNESS_GATEWAY_TOKEN"}'
+            )
+            argv = [
+                executable,
+                "exec",
+                "--model",
+                MODEL[host],
+                "--sandbox",
+                "read-only",
+                "-c",
+                'model_provider="fidelity"',
+                "-c",
+                "model_providers.fidelity=" + provider_table,
+                "--ephemeral",
+                "--json",
+                "--skip-git-repo-check",
+                "--cd",
+                str(workspace),
+                "-",
+            ]
+        result = _run(argv, workspace, env, 120)
+        sent = provider.request_text()
+    reported: list[str] = []
+    if host == "claude":
+        normalized = native.normalize_claude(result["stdout"])
+        reported = [
+            s for s in normalized.host_report.get("skills") or [] if s.startswith("harness:")
+        ]
+    return {
+        "returncode": result["returncode"],
+        "skill_descriptions_sent": [marker for marker in PLUGIN_SKILLS if marker in sent],
+        "host_reported_skills": sorted(reported),
+    }
+
+
+def plugin_probe(host: str, repository: Path, executable: str | None = None) -> dict:
+    """Install the plugin into a disposable host home and observe real Skill loading.
+
+    The user's own CLAUDE_CONFIG_DIR / CODEX_HOME is never touched. After the
+    marketplace source is removed the session is repeated, to record whether the
+    host still loads the installed copy.
+    """
+    executable = executable or shutil.which(host)
+    if executable is None:
+        return {"host": host, "available": False}
+    executable = os.path.realpath(executable)
+    with tempfile.TemporaryDirectory(prefix="hp-") as temporary:
+        root = Path(os.path.realpath(temporary))
+        home = _private(root / "home")
+        env = _environment(host, home, "unused", 1)
+        market = _stage_marketplace(repository, root / "market", host)
+
+        def cli(*arguments: str) -> int:
+            return subprocess.run(
+                [executable, "plugin", *arguments],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            ).returncode
+
+        add = cli("marketplace", "add", str(market))
+        install = cli("install" if host == "claude" else "add", "harness@devsolux-harness")
+        installed = _skills_session(host, executable, home, _private(root / "ws-installed"))
+        shutil.rmtree(market)
+        listed_after_removal = cli("list")
+        detached = _skills_session(host, executable, home, _private(root / "ws-detached"))
+        inline = None
+        if host == "claude":
+            copy = root / "inline" / "harness"
+            shutil.copytree(repository / "plugins/harness", copy)
+            inline = _skills_session(
+                host,
+                executable,
+                _private(root / "home-inline"),
+                _private(root / "ws-inline"),
+                ("--plugin-dir", str(copy)),
+            )
+    return {
+        "host": host,
+        "available": True,
+        "marketplace_add_exit": add,
+        "install_exit": install,
+        "installed_session": installed,
+        "list_after_source_removal_exit": listed_after_removal,
+        "session_after_source_removal": detached,
+        "session_plugin_dir_detached_copy": inline,
+        "skills_loaded_when_installed": len(installed["skill_descriptions_sent"]) == 3,
+        "skills_loaded_after_source_removal": len(detached["skill_descriptions_sent"]) == 3,
+    }

@@ -1,0 +1,169 @@
+Harness — native CLI metadata validation
+Recorded: 2026-10-19T08:39:47.722323+00:00
+
+Summary
+Claude Code 2.1.303: strict plugin and marketplace manifest validation passed, with no errors or warnings.
+Codex 0.163.0: version, plugin command help, marketplace add help, plugin add help, and empty-private-config plugin list completed.
+Exact prepared Codex arguments plus --help passed; an unknown-option control failed as expected.
+Exact prepared Claude arguments plus --help passed, but a --bare unknown-option control also passed. Treat Claude help as descriptive evidence, not a parser test.
+Claude --max-turns is documented officially but not shown in the captured native help.
+The skills-directory validator reported contents=[]; no native Skill loading/validation claim follows.
+
+Captured outputs (help output is intentionally limited to the first line and selected option headings)
+
+$ claude --bare --version
+exit=0; context=reviewed_private_developer_tool
+2.1.303 (Claude Code)
+
+$ claude --bare plugin validate --help
+exit=0; context=reviewed_private_developer_tool
+Usage: claude plugin validate [options] <path>
+
+$ claude --bare plugin validate '$PROJECT_ROOT/plugins/harness' --strict --json
+exit=0; context=reviewed_private_developer_tool
+{
+  "success": true,
+  "strict": true,
+  "target": "$PROJECT_ROOT/plugins/harness/.claude-plugin/plugin.json",
+  "manifest": {
+    "file": "$PROJECT_ROOT/plugins/harness/.claude-plugin/plugin.json",
+    "type": "plugin",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "gatingHooks": []
+  },
+  "contents": [],
+  "advice": []
+}
+
+$ claude --bare plugin validate '$PROJECT_ROOT' --strict --json
+exit=0; context=reviewed_private_developer_tool
+{
+  "success": true,
+  "strict": true,
+  "target": "$PROJECT_ROOT/.claude-plugin/marketplace.json",
+  "manifest": {
+    "file": "$PROJECT_ROOT/.claude-plugin/marketplace.json",
+    "type": "marketplace",
+    "errors": [],
+    "warnings": [],
+    "notes": [],
+    "gatingHooks": []
+  },
+  "contents": [],
+  "advice": []
+}
+
+$ claude --bare plugin validate '$PROJECT_ROOT/plugins/harness/skills' --strict --json
+exit=0; context=reviewed_private_developer_tool
+{
+  "success": true,
+  "strict": true,
+  "target": "$PROJECT_ROOT/plugins/harness/skills",
+  "manifest": null,
+  "contents": [],
+  "advice": []
+}
+
+$ claude --print --model harness-validation-placeholder --output-format stream-json --verbose --permission-mode dontAsk --tools Read,Edit,Write,Glob,Grep,Skill --allowedTools Read,Edit,Write,Glob,Grep,Skill --disallowedTools 'mcp__*' --strict-mcp-config --mcp-config '{"mcpServers":{}}' --setting-sources '' --no-session-persistence --max-turns 8 --help
+exit=0; context=reviewed_private_developer_tool
+Usage: claude [options] [prompt]
+
+$ claude --bare --harness-invalid-option-for-help-control --help
+exit=0; context=reviewed_private_developer_tool
+Usage: claude [options] [command] [prompt]
+
+$ codex --version
+exit=0; context=ordinary_developer_tool
+codex-cli 0.163.0
+stderr:
+WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?
+
+$ codex plugin --help
+exit=0; context=ordinary_developer_tool
+Manage Codex plugins
+stderr:
+WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?
+
+$ codex plugin marketplace add --help
+exit=0; context=ordinary_developer_tool
+Add a local or Git marketplace to the configured marketplace sources
+stderr:
+WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?
+
+$ codex plugin add --help
+exit=0; context=ordinary_developer_tool
+Install a plugin from a configured or remote marketplace.
+stderr:
+WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?
+
+$ codex plugin list --json
+exit=0; context=reviewed_private_developer_tool
+{
+  "installed": [],
+  "available": []
+}
+
+$ codex exec --model harness-validation-placeholder --sandbox workspace-write -c 'approval_policy="never"' -c 'web_search="disabled"' -c sandbox_workspace_write.network_access=false --ignore-user-config --ephemeral --json --color never --skip-git-repo-check --cd /workspace - --help
+exit=0; context=ordinary_developer_tool
+Run Codex non-interactively
+stderr:
+WARNING: proceeding, even though we could not create PATH aliases: no /proc/self/exe available. Is /proc mounted?
+
+$ codex exec --harness-invalid-option-for-help-control --help
+exit=2; context=reviewed_private_developer_tool
+[stdout empty]
+stderr:
+error: unexpected argument '--harness-invalid-option-for-help-control' found
+
+  tip: a similar argument exists: '--help'
+
+Usage: codex exec [OPTIONS] [PROMPT]
+       codex exec [OPTIONS] <COMMAND> [ARGS]
+
+For more information, try '--help'.
+
+codex prepared option headings:
+-m, --model <MODEL>
+-s, --sandbox <SANDBOX_MODE>
+-c, --config <key=value>
+--ignore-user-config
+--ephemeral
+--json
+--color <COLOR>
+--skip-git-repo-check
+-C, --cd <DIR>
+
+claude prepared option headings:
+--print and --output-format=stream-json)
+--model <model>                       Model for the current session. Provide
+--output-format <format>              Output format (only works with --print):
+--verbose                             Override verbose mode setting from
+--permission-mode <mode>              Permission mode to use for the session
+--tools <tools...>                    Specify the list of available tools from
+--allowedTools, --allowed-tools <tools...>
+--disallowedTools, --disallowed-tools <tools...>
+--strict-mcp-config to skip MCP servers
+--mcp-config <configs...>             Load MCP servers from JSON files or
+--setting-sources <sources>           Comma-separated list of setting sources
+--no-session-persistence              Disable session persistence - sessions
+--max-turns: not listed; see official reference
+
+Evidence limits
+- These are trusted vendor developer-tool metadata checks, separate from the product sandbox and native execution gate. Reviewed execution context was required for Claude startup and Codex configuration loading; it does not prove product containment.
+- No model prompt was supplied, no authentication command or credential variable was passed, no plugin was installed, and no real host account configuration was used. The model argument in builder help checks was an inert placeholder; --help terminated the commands.
+- Claude help returned success with an invented option in the --bare negative control. Its help exit code alone is not proof of argument parsing. All prepared Claude options except --max-turns are listed in native help; current official documentation describes --max-turns.
+- Codex rejected the invented option with exit 2 and accepted the exact prepared argv with --help. This supports option parsing, not the semantics or enforcement of TOML config keys, sandbox behavior, network policy, or model availability.
+- Claude strict validation covered the plugin and marketplace manifests. The additional skills-directory invocation returned success with contents=[]; it provides no native per-Skill validation or loading evidence.
+- Codex list used a new empty configuration and returned installed=[] and available=[]. It did not validate, install, or discover the Harness plugin.
+- Public marketplace installation, detached native host installation, shared Skill discovery/loading, CLAUDE.md/AGENTS.md harness loading, model-backed refinement, provider request accounting, independent hard spend enforcement, and real product OS containment remain untested or unimplemented release gates.
+- Archive SHA512 was checked against official registry metadata. Registry signatures and provenance attestations were not independently verified. The vendor archives/binaries and private configuration directories are outside the project and are not release payloads.
+
+Sources
+https://code.claude.com/docs/en/setup
+https://code.claude.com/docs/en/plugins/cli-reference
+https://code.claude.com/docs/en/cli-reference
+https://code.claude.com/docs/en/env-vars
+https://learn.chatgpt.com/docs/codex/cli
+https://learn.chatgpt.com/docs/cli/reference

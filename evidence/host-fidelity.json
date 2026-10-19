@@ -1,0 +1,321 @@
+{
+  "failed_hosts": [],
+  "hosts": {
+    "claude": {
+      "available": true,
+      "checks": {
+        "credential_only_upstream": true,
+        "gateway_counted_requests": true,
+        "gateway_rollout_loads_instructions": true,
+        "gateway_transport_complete": true,
+        "proposer_ignores_harness_under_edit": true,
+        "rollout_loads_root_instructions": true,
+        "rollout_loads_skill_metadata": true,
+        "rollout_session_complete": true
+      },
+      "executable": "~/.local/share/claude/versions/2.1.282",
+      "host": "claude",
+      "passed": true,
+      "plugin": {
+        "available": true,
+        "host": "claude",
+        "install_exit": 0,
+        "installed_session": {
+          "host_reported_skills": [
+            "harness:refine",
+            "harness:review",
+            "harness:setup"
+          ],
+          "returncode": 0,
+          "skill_descriptions_sent": [
+            "Set up or diagnose Harness",
+            "bounded Harness refinement",
+            "Inspect Harness evidence"
+          ]
+        },
+        "list_after_source_removal_exit": 0,
+        "marketplace_add_exit": 0,
+        "session_after_source_removal": {
+          "host_reported_skills": [],
+          "returncode": 0,
+          "skill_descriptions_sent": []
+        },
+        "session_plugin_dir_detached_copy": {
+          "host_reported_skills": [
+            "harness:refine",
+            "harness:review",
+            "harness:setup"
+          ],
+          "returncode": 0,
+          "skill_descriptions_sent": [
+            "Set up or diagnose Harness",
+            "bounded Harness refinement",
+            "Inspect Harness evidence"
+          ]
+        },
+        "skills_loaded_after_source_removal": false,
+        "skills_loaded_when_installed": true
+      },
+      "proposer": {
+        "complete": true,
+        "final_message_matches": true,
+        "host_report": {
+          "api_key_source": "ANTHROPIC_API_KEY",
+          "claude_code_version": "2.1.282",
+          "mcp_servers": [],
+          "model": "claude-sonnet-5-5",
+          "permission_mode": "dontAsk",
+          "plugins": [
+            {
+              "name": "agents-md",
+              "path": "builtin",
+              "source": "agents-md@builtin"
+            }
+          ],
+          "skills": [
+            "deep-research",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "loop",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator"
+          ],
+          "tools": [
+            "Edit",
+            "Glob",
+            "Grep",
+            "Read",
+            "Write"
+          ]
+        },
+        "nested_harness_sent": false,
+        "profile": "proposer",
+        "requests": [
+          "POST /v1/messages?beta=true"
+        ],
+        "returncode": 0,
+        "root_instruction_sent": false,
+        "skill_description_sent": false,
+        "terminal_event": "result:success"
+      },
+      "rollout": {
+        "complete": true,
+        "final_message_matches": true,
+        "host_report": {
+          "api_key_source": "ANTHROPIC_API_KEY",
+          "claude_code_version": "2.1.282",
+          "mcp_servers": [],
+          "model": "claude-sonnet-5-5",
+          "permission_mode": "dontAsk",
+          "plugins": [
+            {
+              "name": "agents-md",
+              "path": "builtin",
+              "source": "agents-md@builtin"
+            }
+          ],
+          "skills": [
+            "fidelity-check",
+            "deep-research",
+            "dataviz",
+            "update-config",
+            "verify",
+            "debug",
+            "code-review",
+            "simplify",
+            "batch",
+            "fewer-permission-prompts",
+            "doctor",
+            "loop",
+            "claude-api",
+            "workflow-authoring",
+            "run",
+            "run-skill-generator"
+          ],
+          "tools": [
+            "Edit",
+            "Glob",
+            "Grep",
+            "Read",
+            "Skill",
+            "Write"
+          ]
+        },
+        "nested_harness_sent": false,
+        "profile": "rollout",
+        "requests": [
+          "POST /v1/messages?beta=true"
+        ],
+        "returncode": 0,
+        "root_instruction_sent": true,
+        "skill_description_sent": true,
+        "terminal_event": "result:success"
+      },
+      "rollout_argv": [
+        "~/.local/share/claude/versions/2.1.282",
+        "--print",
+        "--model",
+        "claude-sonnet-5-5",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--permission-mode",
+        "dontAsk",
+        "--tools",
+        "Read,Edit,Write,Glob,Grep,Skill",
+        "--allowedTools",
+        "Read,Edit,Write,Glob,Grep,Skill",
+        "--disallowedTools",
+        "mcp__*",
+        "--strict-mcp-config",
+        "--mcp-config",
+        "{\"mcpServers\":{}}",
+        "--no-session-persistence",
+        "--max-turns",
+        "8"
+      ],
+      "scope": "Real CLI binary, production argv/env, loopback fake provider, no Bubblewrap, no credential, no billable request. Not a model-quality or sandbox result.",
+      "transport": {
+        "cli_environment_had_credential": false,
+        "complete": true,
+        "final_message_matches": true,
+        "gateway_requests": 1,
+        "gateway_tokens": 18,
+        "returncode": 0,
+        "root_instruction_sent": true,
+        "upstream_received_real_credential": true,
+        "upstream_requests": 1
+      },
+      "version": "2.1.282 (Claude Code)"
+    },
+    "codex": {
+      "available": true,
+      "checks": {
+        "credential_only_upstream": true,
+        "gateway_counted_requests": true,
+        "gateway_rollout_loads_instructions": true,
+        "gateway_transport_complete": true,
+        "proposer_ignores_harness_under_edit": true,
+        "rollout_loads_root_instructions": true,
+        "rollout_loads_skill_metadata": true,
+        "rollout_session_complete": true
+      },
+      "executable": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+      "host": "codex",
+      "passed": true,
+      "plugin": {
+        "available": true,
+        "host": "codex",
+        "install_exit": 0,
+        "installed_session": {
+          "host_reported_skills": [],
+          "returncode": 0,
+          "skill_descriptions_sent": [
+            "Set up or diagnose Harness",
+            "bounded Harness refinement",
+            "Inspect Harness evidence"
+          ]
+        },
+        "list_after_source_removal_exit": 1,
+        "marketplace_add_exit": 0,
+        "session_after_source_removal": {
+          "host_reported_skills": [],
+          "returncode": 0,
+          "skill_descriptions_sent": [
+            "Set up or diagnose Harness",
+            "bounded Harness refinement",
+            "Inspect Harness evidence"
+          ]
+        },
+        "session_plugin_dir_detached_copy": null,
+        "skills_loaded_after_source_removal": true,
+        "skills_loaded_when_installed": true
+      },
+      "proposer": {
+        "complete": true,
+        "final_message_matches": true,
+        "host_report": {},
+        "nested_harness_sent": false,
+        "profile": "proposer",
+        "requests": [
+          "POST /v1/responses"
+        ],
+        "returncode": 0,
+        "root_instruction_sent": false,
+        "skill_description_sent": false,
+        "terminal_event": "turn.completed"
+      },
+      "rollout": {
+        "complete": true,
+        "final_message_matches": true,
+        "host_report": {},
+        "nested_harness_sent": false,
+        "profile": "rollout",
+        "requests": [
+          "POST /v1/responses"
+        ],
+        "returncode": 0,
+        "root_instruction_sent": true,
+        "skill_description_sent": true,
+        "terminal_event": "turn.completed"
+      },
+      "rollout_argv": [
+        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+        "exec",
+        "--model",
+        "gpt-5.5-codex",
+        "--sandbox",
+        "workspace-write",
+        "-c",
+        "approval_policy=\"never\"",
+        "-c",
+        "web_search=\"disabled\"",
+        "-c",
+        "sandbox_workspace_write.network_access=false",
+        "-c",
+        "model_provider=\"harness_gateway\"",
+        "-c",
+        "model_providers.harness_gateway={name=\"Harness gateway\",base_url=\"http://127.0.0.1:55475/v1\",wire_api=\"responses\",env_key=\"HARNESS_GATEWAY_TOKEN\",request_max_retries=1,stream_max_retries=1}",
+        "-c",
+        "history.persistence=\"none\"",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "--ephemeral",
+        "--json",
+        "--color",
+        "never",
+        "--skip-git-repo-check",
+        "--cd",
+        "$TMPDIR/hf-_iwyrefm/workspace",
+        "-"
+      ],
+      "scope": "Real CLI binary, production argv/env, loopback fake provider, no Bubblewrap, no credential, no billable request. Not a model-quality or sandbox result.",
+      "transport": {
+        "cli_environment_had_credential": false,
+        "complete": true,
+        "final_message_matches": true,
+        "gateway_requests": 1,
+        "gateway_tokens": 18,
+        "returncode": 0,
+        "root_instruction_sent": true,
+        "upstream_received_real_credential": true,
+        "upstream_requests": 1
+      },
+      "version": "codex-cli 0.163.0-alpha.10.2"
+    }
+  },
+  "passed": true,
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "python": "3.12.15",
+  "recorded_at": "2026-10-19T11:51:40.102047+00:00",
+  "scope": "Real host CLIs with production argv/env and the real gateway/forwarder against a loopback fake provider. No Bubblewrap, credential, provider or billable request. Not sandbox acceptance, not authenticated native refinement, not model quality."
+}

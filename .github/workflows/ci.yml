@@ -1,0 +1,94 @@
+name: Harness verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      require_release_ready:
+        description: Require every documented production release gate
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Install exact development tools
+        run: python -m pip install -r requirements-dev.txt
+      - name: Lint and type check
+        run: |
+          ruff check harness tests scripts setup.py
+          pyright --pythonpath "$(command -v python)"
+      - name: Deterministic, transaction, and plugin contracts
+        run: python -m unittest discover -s tests -v
+      - name: Asset provenance and recorded release status
+        run: |
+          python scripts/check_provenance.py
+          python scripts/check_release.py
+      - name: Clean build and installed-wheel verification
+        run: |
+          python scripts/build_release.py --output "$RUNNER_TEMP/harness-build"
+          python scripts/verify_distribution.py --wheel "$RUNNER_TEMP/harness-build/harness/dist/harness-1.0.0-py3-none-any.whl" --sdist "$RUNNER_TEMP/harness-build/harness/dist/harness-1.0.0.tar.gz" --rebuild-sdist
+      - name: Retain unpublished candidate distributions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harness-1.0.0-unreleased-python312
+          path: |
+            ${{ runner.temp }}/harness-build/harness/dist/
+            ${{ runner.temp }}/harness-build/harness/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error
+
+  linux-confinement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Install distribution-managed sandbox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap util-linux
+      - name: Require actual isolation before running negative tests
+        run: |
+          python -c 'import json,sys; from harness.project.runner import probe_sandbox; status=probe_sandbox(); print(json.dumps(status.to_dict())); sys.exit(0 if status.available else 1)'
+          python -m unittest discover -s tests -p test_project_runner.py -v
+      - name: Live native launch through the gateway (stand-in CLI, loopback provider)
+        run: |
+          sudo install -m 0755 -o root -g root tests/support/fake_native_cli.py /usr/local/bin/harness-fake-native-cli
+          HARNESS_LIVE_SANDBOX=1 HARNESS_FAKE_NATIVE_CLI=/usr/local/bin/harness-fake-native-cli \
+            python -m unittest discover -s tests -p test_native_sandbox_live.py -v
+
+  release-evidence:
+    if: github.event_name == 'workflow_dispatch' && inputs.require_release_ready
+    needs: [offline, linux-confinement]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python scripts/check_release.py --require-ready

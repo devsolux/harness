@@ -1,0 +1,69 @@
+{
+  "command": "python scripts/validate_skill.py --json",
+  "result": {
+    "checks": {
+      "python_syntax": {
+        "status": "passed",
+        "detail": "81 Python files compile"
+      },
+      "json_documents": {
+        "status": "passed",
+        "detail": "17 JSON documents parse with unique keys"
+      },
+      "plugin_manifests": {
+        "status": "passed",
+        "detail": "schema-valid manifests and catalogs for harness 1.0.0"
+      },
+      "plugin_payload": {
+        "status": "passed",
+        "detail": "exact 8-file payload without links or executable files"
+      },
+      "skills": {
+        "status": "passed",
+        "detail": "setup, refine and review Skills have matching names and descriptions"
+      },
+      "routes": {
+        "status": "passed",
+        "detail": "27 documented harness commands use real subcommands and flags"
+      },
+      "links": {
+        "status": "passed",
+        "detail": "75 relative documentation links resolve"
+      },
+      "release_identity": {
+        "status": "passed",
+        "detail": "versions agree; release_ready=False; outstanding=['real_linux_confinement', 'native_provider_transport', 'native_codex_refinement', 'native_claude_refinement', 'clean_host_plugins', 'source_rights', 'hosted_ci', 'public_release']"
+      },
+      "provenance": {
+        "status": "passed",
+        "detail": "PASS: 47 release asset checksums"
+      },
+      "pins": {
+        "status": "passed",
+        "detail": "4 pins agree in config.py, PINNED.md, NOTICE and the plugin NOTICE"
+      },
+      "scenarios": {
+        "status": "passed",
+        "detail": "both demo modes, the example dry run and every template pass"
+      },
+      "shell": {
+        "status": "passed",
+        "detail": "3 shell scripts parse"
+      },
+      "workflow": {
+        "status": "passed",
+        "detail": "7 pinned actions, read-only permissions, no publishing"
+      },
+      "ruff": {
+        "status": "passed",
+        "detail": "All checks passed!"
+      },
+      "pyright": {
+        "status": "passed",
+        "detail": "0 errors, 0 warnings, 0 informations"
+      }
+    },
+    "failed": []
+  },
+  "plugin_drift_check": "plugins/harness matches its generated fields for version 1.0.0"
+}

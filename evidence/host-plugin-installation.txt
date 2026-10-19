@@ -1,0 +1,164 @@
+Harness — private local plugin installation acceptance
+Recorded: 2026-10-19T08:53:24.473035+00:00
+
+Results
+PASS: Claude Code 2.1.303 local marketplace add, plugin install, and installed-plugin list.
+PASS: Codex 0.163.0 local marketplace add, plugin add, and installed-plugin list.
+PASS: both report Harness and contain separate eight-file caches, with exact source hashes and no symlinks.
+PASS: both cached payloads remain readable and byte-identical after renaming the disposable source folders.
+LIMIT: detached Claude list returns the installed item with a marketplace-load-failed/cache-miss error.
+LIMIT: detached Codex list exits 1 because its configured local marketplace source is missing.
+NOT ATTEMPTED: file-Git URL mode, because no documented support was established for either host.
+UNTESTED: native Skill loading/invocation, setup execution, public installation, harness loading, authenticated model execution, and product containment.
+
+Captured command outputs (help is condensed; full-output hashes are in JSON)
+
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -B -c 'print("local-process-ok")'
+exit=0; network_guard_triggered=False
+local-process-ok
+
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -B -c 'import socket; socket.socket(socket.AF_INET, socket.SOCK_STREAM); print("UNEXPECTED")'
+exit=-31; network_guard_triggered=True
+[stdout empty]
+
+$ claude --bare plugin marketplace add --help
+exit=0; network_guard_triggered=False
+Usage: claude plugin marketplace add [options] <source>
+  --json               Print one machine-readable result line as the last line
+  --scope <scope>      Where to declare the marketplace: user (default),
+
+$ claude --bare plugin install --help
+exit=0; network_guard_triggered=False
+Usage: claude plugin install|i [options] <plugin>
+  --json                     Print one machine-readable result line on stdout
+  -s, --scope <scope>        Installation scope: user, project, or local
+
+$ claude --bare plugin list --help
+exit=0; network_guard_triggered=False
+Usage: claude plugin list [options]
+  --available           Include available plugins from marketplaces (requires
+                        --json)
+  --json                Output as JSON
+
+$ claude --bare plugin marketplace add '$PRIVATE_FIXTURE_ROOT/claude/source-checkout' --scope user --json
+exit=0; network_guard_triggered=False
+{"command":"marketplace-add","outcome":"ok","marketplace":"devsolux-harness","message":"Successfully added marketplace: devsolux-harness (declared in user settings)"}
+
+$ codex plugin marketplace add '$PRIVATE_FIXTURE_ROOT/codex/source-checkout' --json
+exit=0; network_guard_triggered=False
+{
+  "marketplaceName": "devsolux-harness",
+  "installedRoot": "$PRIVATE_FIXTURE_ROOT/codex/source-checkout",
+  "alreadyAdded": false
+}
+
+$ claude --bare plugin install harness@devsolux-harness --scope user --json
+exit=0; network_guard_triggered=False
+{"command":"install","outcome":"ok","plugin":"harness@devsolux-harness","pluginId":"harness@devsolux-harness","scope":"user","message":"Successfully installed plugin: harness@devsolux-harness (scope: user)"}
+
+$ codex plugin add harness@devsolux-harness --json
+exit=0; network_guard_triggered=False
+{
+  "pluginId": "harness@devsolux-harness",
+  "name": "harness",
+  "marketplaceName": "devsolux-harness",
+  "version": "1.0.0",
+  "installedPath": "$PRIVATE_FIXTURE_ROOT/codex/client-config/plugins/cache/devsolux-harness/harness/1.0.0",
+  "authPolicy": "ON_INSTALL"
+}
+
+$ claude --bare plugin list --json
+exit=0; network_guard_triggered=False
+[
+  {
+    "id": "harness@devsolux-harness",
+    "version": "1.0.0",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "$PRIVATE_FIXTURE_ROOT/claude/client-config/plugins/cache/devsolux-harness/harness/1.0.0",
+    "readFromFolder": "$PRIVATE_FIXTURE_ROOT/claude/source-checkout/plugins/harness",
+    "folderVersion": "1.0.0",
+    "installedAt": "2026-10-19T08:46:36.806Z",
+    "lastUpdated": "2026-10-19T08:46:36.806Z",
+    "projectEnabled": false
+  }
+]
+
+$ codex plugin list --json
+exit=0; network_guard_triggered=False
+{
+  "installed": [
+    {
+      "pluginId": "harness@devsolux-harness",
+      "name": "harness",
+      "marketplaceName": "devsolux-harness",
+      "version": "1.0.0",
+      "installed": true,
+      "enabled": true,
+      "source": {
+        "source": "local",
+        "path": "$PRIVATE_FIXTURE_ROOT/codex/source-checkout/plugins/harness"
+      },
+      "marketplaceSource": {
+        "sourceType": "local",
+        "source": "$PRIVATE_FIXTURE_ROOT/codex/source-checkout"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    }
+  ],
+  "available": []
+}
+
+$ claude --bare plugin list --json
+exit=0; network_guard_triggered=False
+[
+  {
+    "id": "harness@devsolux-harness",
+    "version": "1.0.0",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "$PRIVATE_FIXTURE_ROOT/claude/client-config/plugins/cache/devsolux-harness/harness/1.0.0",
+    "installedAt": "2026-10-19T08:46:36.806Z",
+    "lastUpdated": "2026-10-19T08:46:36.806Z",
+    "errors": [
+      "Marketplace devsolux-harness failed to load: cache-miss"
+    ],
+    "errorDetails": [
+      {
+        "type": "marketplace-load-failed",
+        "marketplace": "devsolux-harness"
+      }
+    ],
+    "projectEnabled": false
+  }
+]
+
+$ codex plugin list --json
+exit=1; network_guard_triggered=False
+[stdout empty]
+stderr:
+Error: failed to load configured marketplace snapshot(s):
+- `devsolux-harness` at $PRIVATE_FIXTURE_ROOT/codex/source-checkout: marketplace root does not contain a supported manifest
+
+Installed cache integrity
+claude: $PRIVATE_FIXTURE_ROOT/claude/client-config/plugins/cache/devsolux-harness/harness/1.0.0
+version=1.0.0; files=8; copied directory; no symlinks; all source hashes match before/after source detachment
+codex: $PRIVATE_FIXTURE_ROOT/codex/client-config/plugins/cache/devsolux-harness/harness/1.0.0
+version=1.0.0; files=8; copied directory; no symlinks; all source hashes match before/after source detachment
+
+Evidence boundaries
+- These were reversible installations into disposable private configurations using local marketplace paths. No user account or system-wide installation was changed.
+- The eight-file installed caches are independent copies with exact SHA256 equality to the clean export before and after the configured fixture source paths disappeared. This establishes payload integrity, not native Skill or model execution.
+- Local marketplace registrations remain tied to their configured source folders. With those folders missing, Claude returned the installed item plus a marketplace-load-failed/cache-miss error; Codex plugin list exited 1 for the missing marketplace manifest. Fully source-independent native listing/loading did not pass this local-source scenario.
+- A possible local file-Git follow-up was checked against official command documentation and captured native help. Their supported Git forms are HTTP(S)/SSH, and file:// was not documented. No speculative file-Git invocation, source-format override, public remote, or Git fixture commit was performed.
+- Public Git marketplace installation, published repository/tag resolution, native Skill discovery/invocation, setup execution, CLAUDE.md/AGENTS.md harness loading, authenticated model workflows, provider accounting, hard spend enforcement, and real product OS containment remain separate untested or unimplemented gates.
+- No model prompt, auth command, credential variable, executable hook, MCP server, or automatic setup invocation was used. The catalog authPolicy=ON_INSTALL field was returned as metadata; no authentication flow was observed.
+- All vendor invocations ran with stripped environments, new private HOME/XDG/client directories, empty working directories, DEVNULL input, and a 30-second timeout. A tested inherited Linux seccomp guard killed AF_INET, AF_INET6, AF_PACKET, or AF_XDP socket/socketpair creation; it did not trigger in any vendor command. This development-test guard is not the product sandbox or evidence of product containment.
+- At fixture creation, the build tree held 163 intended source files, five incidental Python verification cache files, and three built-release files (two distributions and SHA256SUMS). The private copies initially matched all 171 current files. Source inventory excludes the caches and built artifacts, and neither plugin cache contains them. Fixture contents stayed unchanged; only their disposable directory names changed.
+- Private vendor binaries, configuration directories, installed caches, source fixture copies, and the development-test helper are outside the Harness source tree and are not release payloads.
+
+Official command references
+https://code.claude.com/docs/en/plugins/cli-reference
+https://code.claude.com/docs/en/plugins/marketplace-reference
+https://learn.chatgpt.com/docs/cli/reference

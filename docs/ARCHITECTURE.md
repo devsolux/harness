@@ -1,0 +1,147 @@
+# Harness architecture
+
+## Ownership
+
+| Component | Responsibility | Authority limit |
+| --- | --- | --- |
+| Host and shared Skills | Collect missing user intent, present commands and evidence. | Cannot grant adoption or replace runtime checks. |
+| `project/cli.py` | Parse commands, normalize errors, coordinate operations, collect direct terminal consent. | Does not generate/select candidates or infer test success. |
+| `project/run_config.py` | Parse the explicit scope, host surface, check argv and bounded budgets. | Rejects unknown fields and unsupported modes; no migration/default widening. |
+| `project/project_adapter.py` | Capture approved bytes, implement `BenchmarkAdapter`, materialize snapshots, run native rollouts through an attached runtime, collect deterministic checks. | Does not redesign the recursive method; refuses `execute` without a verified native runtime. |
+| `core/` | Existing proposal, probe, composition, selection, and experimental experience semantics. | Experimental selection never writes the user's project and is never eligibility. |
+| `project/runner.py` | Probe Linux isolation; supervise offline checks and native host sessions in Bubblewrap; build the verified Codex/Claude argv profiles; the in-sandbox loopback forwarder. | Holds no credential; enforces no provider quota itself. |
+| `project/native.py` | Host profiles, sandboxed sessions, event normalization, workspace capture, run budget (wall clock, sessions, concurrency, cancellation), the native proposer channel and independent validation. | Mechanics only: no planning, selection, eligibility or adoption. |
+| `project/gateway.py` | The only provider route: per-session tokens, credential injection, route/model allowlist, hard request cap, metered token and estimated-cost limits. | Cost is an estimate from configured prices, not a billing cap. |
+| `project/state.py` | Own private immutable identity, evidence comparison, local authentication seals and artifact integrity. | Cached records cannot receive a new execution budget. |
+| `project/promotion.py` | Load verified eligibility, compute the diff, serialize adoption, stage/write/compensate, restore recorded changes. | Requires the exact reviewed digest and unchanged approved inputs. |
+
+## Data flow
+
+The approved task and strict configuration produce one byte snapshot of exact
+input files and existing instructions. The adapter verifies captured bytes
+against that snapshot before they can become execution input. Its identity binds
+the canonical project, allowed file hashes/modes, task, host, runtime/plugin/code
+identity, check commands/repetitions, recursion choice, budgets, and sandbox
+policy. No cwd or source checkout is assumed by installed resources.
+
+For offline `evaluate`, the baseline and complete desired candidate instruction
+trees are each combined with the same source bytes. Each validation repetition
+gets a new private workspace, a read-only source tree, a clean home, and denied
+network access. The parent records process return values, interruptions, bounded
+redacted output, and timings. It never uses model prose as an observed result.
+
+## Native refinement data flow
+
+`harness refine --allow-model-calls` runs the following, in order, inside one
+private temporary work root outside the project:
+
+1. **Preflight.** Linux sandbox probe; `native` section present; complete limits
+   (nonzero cost cap and token prices; `max_sessions` and `max_model_calls` at
+   least the forecast minimum); credential destination is the provider's own host
+   unless `--allow-upstream` names it; the credential variable is set; the host CLI
+   is a root-owned system install and reports a version inside the sandbox. Its
+   path, version and SHA-256 enter the run identity (`native_host`).
+2. **Run identity.** The sealed manifest binds project, snapshot, task, config
+   (including `native` and `protected_paths`), runtime source digest and host.
+3. **Gateway.** A thread in the Harness process listens on a private Unix socket
+   and holds the credential. Every session receives a random token that is
+   revoked (and its in-flight requests aborted and charged) when the session ends.
+4. **Core.** The unchanged `run_task` executes k baseline rollouts, the INV/DOM
+   proposals, probe rollouts, compositions and selection (trivial at `k=1`). The
+   adapter's `execute` stages approved inputs plus the instruction tree in a fresh
+   private copy and runs the host CLI there. `NativeProposer` implements the
+   existing `Proposer.call` contract with the same host in a profile that loads no
+   project instructions.
+5. **Independent validation.** If the selected tree differs from the baseline,
+   `validation_repetitions` fresh rollouts of each tree run interleaved; each
+   result is copied (links refused), `protected_paths` are restored, and every
+   approved check runs network-denied. Rows use the existing evidence schema, so
+   `evaluate_evidence` applies unchanged: inconsistent repetitions, incomplete or
+   interrupted rollouts and regressions are never eligible.
+6. **Persistence.** Usage, gateway records, session ledger, core summary and
+   bounded rollout results/trajectories/diffs are immutable run artifacts whose
+   digests are bound into the candidate evidence. The live project is checked
+   fresh and never written.
+
+| Host | Rollout profile | Proposer profile | Verified with |
+| --- | --- | --- | --- |
+| Codex CLI | `codex exec --json --sandbox workspace-write --ignore-user-config --ignore-rules --ephemeral` plus a custom Responses provider pointing at the forwarder; loads root `AGENTS.md` and `.agents/skills` | Same, in a workspace whose harness lies under `context/`, so it is not loaded | codex-cli 0.163.0-alpha.10.2 |
+| Claude Code | `claude -p --output-format stream-json --permission-mode dontAsk --tools Read,Edit,Write,Glob,Grep,Skill --strict-mcp-config --mcp-config '{"mcpServers":{}}'` with the default setting sources; loads the workspace-root `CLAUDE.md` and `.claude/skills` | Same without the `Skill` tool, in a workspace whose harness lies under `context/`, so it is not loaded | Claude Code 2.1.282 |
+
+No `--setting-sources` flag is passed. The default sources add nothing beyond
+the workspace: user settings come from the empty private `CLAUDE_CONFIG_DIR`,
+and project/local settings files (`.claude/settings*.json`) can never be staged.
+An explicit empty source list was observed to load neither CLAUDE.md nor project
+Skills, so it must not be used for rollouts. `--bare` is not used: it skips
+CLAUDE.md and also removes Write/Glob/Grep. The Claude rollout has no Bash tool;
+acceptance commands are executed by Harness.
+
+## Evidence and comparison
+
+Configured check arrays are immutable data. There must be exactly the configured
+number of samples for each command and each tree. Completion, signaled exits,
+timeouts, output-limit failures, and inconsistent sample outcomes are checked
+separately from a conventional nonzero test exit.
+
+| Comparison | Meaning | Eligible |
+| --- | --- | --- |
+| `improved` | All candidate checks pass; at least one completed baseline check failure is fixed; no pass is lost. | Only if the instruction diff is nonempty and integrity/freshness gates also pass. |
+| `unchanged` | The observed check outcomes are equal. | No. |
+| `regressed` | A previously passing check fails for the candidate. | No. |
+| `indeterminate` | Structurally valid but incomplete, interrupted, variable, or insufficient evidence. | No. |
+
+Malformed or schema-mismatched evidence raises a typed `candidate_rejected` or
+`integrity_error` instead of returning a comparison.
+
+This is a narrow statement about approved deterministic checks. For native runs
+each repetition is an independent rollout, so consistent outcomes are required
+across model samples as well; it is still not a general model-quality claim. Two to five identical-outcome repetitions make
+observed variability rejectable; they do not establish statistical certainty or
+detect an incorrectly written acceptance test.
+
+## State and adoption
+
+Run IDs encode a project namespace and unique identifier. Records and referenced
+artifacts are bounded and authenticated with a private per-state-root HMAC key.
+There are no legacy `arm`/`arms` readers in the fresh project schema, no automatic
+schema migration, and no product execution-resume path. Every evaluation creates
+a distinct run. Trusted cross-project/cross-run experience import is not offered.
+
+Promotion requires the exact current runtime source hash, validates the sealed
+candidate and evidence, reloads all approved
+original files, and binds an exact diff to their revision. The CLI presents that
+diff and obtains the user's typed digest from the controlling terminal. Under a
+project lock, promotion rechecks the digest and freshness, stages content and
+backups, records a journal, applies minimal per-file changes, and records a
+receipt. Failures trigger conditional compensation, preserving new user edits.
+
+Historical inspection remains available after a same-version code change, but
+new adoption requires a fresh evaluation under the current code. Restoration
+uses its sealed transaction and supported runtime/schema, not the current
+experimental source fingerprint.
+
+After adoption, the authenticated transaction owns restoration authority. A
+rollback or recovery uses its before/after hashes and retained backup content;
+experimental traces are not needed to authorize restoration. It still refuses
+tampered records/backups or changes to adopted files. The CLI binds restoration
+approval to the displayed restore diff and verifies that digest under the lock.
+Retain the state-root `.integrity-key`, the complete adoption directory including
+its transaction, journal, backups and staged files, and the matching runtime and
+schema. A transaction directory alone without its integrity key is insufficient.
+
+Multi-file updates are journaled transactions, not a filesystem-wide atomic
+rename. Independent editors do not participate in the Harness lock. Filesystem
+checks detect observed changes, but POSIX does not provide an arbitrary-content
+compare-and-swap rename; the narrow remaining race is documented in SECURITY.md.
+
+## Distribution
+
+The plugin payload contains only metadata, the three shared Skills, their local
+reference, and licensing notices. It can be copied to a host cache without a
+source checkout. The Python wheel is separately installed and version checked.
+
+Build time copies only the vendor assets listed in the audited checksum manifest
+into `harness/_assets`. The source repository keeps one canonical `third_party/`
+tree; it does not duplicate the engine in the plugin. Runtime research dependency
+checkouts and run outputs use explicit/XDG paths, while installed assets remain
+read-only. Optional research commands are separate from product workflows.

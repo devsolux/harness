@@ -1,0 +1,477 @@
+{
+  "schema_version": 1,
+  "project": "Harness",
+  "project_version": "1.0.0",
+  "recorded_at_utc": "2026-10-19T08:53:24.473035+00:00",
+  "status": "local_marketplace_installation_and_cache_integrity_passed; detached_local_source_listing_has_errors; native_skill_and_model_execution_untested",
+  "packages": [
+    {
+      "package": "@anthropic-ai/claude-code",
+      "cli_version": "2.1.303",
+      "platform_metadata_url": "https://registry.npmjs.org/@anthropic-ai%2fclaude-code-linux-x64/2.1.303",
+      "tarball_url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.303.tgz",
+      "tarball_sha256": "2b073f9f6c68882f94a31dbd1b625fa5b8df078715e487aa68e3b0530d0b43f3",
+      "registry_integrity": "sha512-yUbFvO0As5DKZfeu102GLBtrGz0ghkFteHyW4rbkKVXZCwSWisXqtbm4Nolt9AlKSCAggQoyqCEG7EEF0wXciQ==",
+      "registry_sha512_verified": true,
+      "binary_sha256": "375988f457756524234695cf2d8f64ace99c5f68682e47ea24862a843c191450",
+      "install_scripts_executed": false
+    },
+    {
+      "package": "@openai/codex",
+      "cli_version": "0.163.0",
+      "platform_metadata_url": "https://registry.npmjs.org/@openai%2fcodex/0.163.0-linux-x64",
+      "tarball_url": "https://registry.npmjs.org/@openai/codex/-/codex-0.163.0-linux-x64.tgz",
+      "tarball_sha256": "30efc97738b975940d78b59a9bea115fa34040b732807d54ec35ae6b7528de94",
+      "registry_integrity": "sha512-uwRaOsrYogLQhcxAM/GoeWrw0QIWEMRo7c9gM8sKAviVkZQHlu9kRLJ5PkufbV+ABGjyZgIwiFdJ0LCJ0N6e8w==",
+      "registry_sha512_verified": true,
+      "binary_sha256": "399ff69c431c066e40de318fba45c2b07f45a76b19939d247ee4828fc70c4215",
+      "install_scripts_executed": false
+    }
+  ],
+  "source": {
+    "clean_export_path": "/workspace/scratch/f57bd452f916/build-final/harness",
+    "intended_source_file_count": 163,
+    "intended_source_inventory_sha256": "4d178c3415b23eb072a4ec865cadbfe55beb302a83a36705dd8155b079eea592",
+    "incidental_verification_cache_files_excluded_from_source_inventory": [
+      "harness/__pycache__/__init__.cpython-312.pyc",
+      "harness/project/__pycache__/__init__.cpython-312.pyc",
+      "harness/project/__pycache__/errors.cpython-312.pyc",
+      "harness/project/__pycache__/run_config.cpython-312.pyc",
+      "harness/project/__pycache__/state.cpython-312.pyc"
+    ],
+    "built_artifacts_excluded_from_source_inventory": {
+      "SHA256SUMS": "61788716344d9135145ca164b750215a212f50e67e5ae008f59de1947cb08a28",
+      "dist/harness-1.0.0-py3-none-any.whl": "eb2e6a7ad6a97b00bcd0c8f59bcb985a9a52a40a3cd47d3183daffff242a5f64",
+      "dist/harness-1.0.0.tar.gz": "a86b340ca5930e8eaaa934c1b40809db0c236aa304836164451417dcde8a179f"
+    },
+    "fixture_copy_matched_current_export": true,
+    "source_payload_and_catalog_sha256": {
+      ".agents/plugins/marketplace.json": "a73da2d6d9d4f4eec46f269811b22e074421e1c2c098898b668e7582b742495e",
+      ".claude-plugin/marketplace.json": "1f23ff6dc327a3c0d6cd869371fd2688ef2c222c89669ed2594e1c3a30f55962",
+      "plugins/harness/.claude-plugin/plugin.json": "d1fdcf8318a7ed5fe4f44d0d2e8c39e055ac4734ec43ae3f523ca84d1c2d7135",
+      "plugins/harness/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "plugins/harness/NOTICE": "d6cee68f0d6bdd57952635649336b5f2f8fe27f31e69feaec685d067810e2789",
+      "plugins/harness/plugin.json": "6b1164f6feb2670b5d72c9e27974ad9b8238ee05d17b936baa0a715839558bdd",
+      "plugins/harness/references/runtime-setup.md": "4ae5c9e3946ea832fc58b84c5a99d2e6468931aeab1ff2649857efa836740499",
+      "plugins/harness/skills/refine/SKILL.md": "f8a9ebeac2a6db74694f449875082aa4f330ab7061d3e51ea48b967d58995a5d",
+      "plugins/harness/skills/review/SKILL.md": "e067ca6d805d9795187190ddea19e1cb4391d7e3f3b3dc540c5a2dadc9718f94",
+      "plugins/harness/skills/setup/SKILL.md": "348e6f396441fb88646f2fc903f2ac1bd51340014f3a878ff19147f3728f22b3"
+    },
+    "active_source_or_clean_export_renamed": false
+  },
+  "environment": {
+    "inherits_parent_environment": false,
+    "configuration": "New private HOME, TMPDIR, XDG directories, and CLAUDE_CONFIG_DIR/CODEX_HOME for each host; reused only within that host fixture.",
+    "working_directory": "Empty private directory outside source and installed payload.",
+    "stdin": "DEVNULL",
+    "timeout_seconds": 30,
+    "network_guard": {
+      "mechanism": "Inherited libseccomp filter; process termination on IP/raw socket or socketpair creation.",
+      "blocked_address_families": [
+        "AF_INET",
+        "AF_INET6",
+        "AF_PACKET",
+        "AF_XDP"
+      ],
+      "local_process_control_returncode": 0,
+      "socket_creation_control_returncode": -31,
+      "vendor_guard_triggers": 0,
+      "helper_sha256": "47a024cc4466642eea28c4a66985df5c481db341ce15fbe2427f1627e6b31c95",
+      "product_sandbox_used_or_validated": false
+    },
+    "git": "System/global configuration disabled and terminal credential prompts disabled.",
+    "claude": "Bare mode; nonessential traffic, telemetry, error reporting, and automatic updates disabled."
+  },
+  "commands": [
+    {
+      "name": "guard-allows-local-process",
+      "host": "claude",
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "-c",
+        "print(\"local-process-ok\")"
+      ],
+      "returncode": 0,
+      "stdout": "local-process-ok\n",
+      "stderr": "",
+      "stdout_bytes": 17,
+      "stderr_bytes": 0,
+      "stdout_sha256": "6e5f136f24dee79170dc579690421c08a709d9c1917e6ed8d6c3bf57cfeb3bde",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 2.715,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "guard-stops-ip-socket",
+      "host": "claude",
+      "argv": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "-B",
+        "-c",
+        "import socket; socket.socket(socket.AF_INET, socket.SOCK_STREAM); print(\"UNEXPECTED\")"
+      ],
+      "returncode": -31,
+      "stdout": "",
+      "stderr": "",
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 0.352,
+      "timed_out": false,
+      "network_guard_triggered": true,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "claude-marketplace-add-help",
+      "host": "claude",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "marketplace",
+        "add",
+        "--help"
+      ],
+      "returncode": 0,
+      "stdout": "Usage: claude plugin marketplace add [options] <source>\n  --json               Print one machine-readable result line as the last line\n  --scope <scope>      Where to declare the marketplace: user (default),\n",
+      "stderr": "",
+      "stdout_bytes": 807,
+      "stderr_bytes": 0,
+      "stdout_sha256": "c10f518febfd0e47b0d3c2b2219524611ad5229f076ff34008ad2762f85d49ff",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 3.672,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Selected relevant help headings; original full-output hashes and byte counts are retained."
+    },
+    {
+      "name": "claude-plugin-install-help",
+      "host": "claude",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "install",
+        "--help"
+      ],
+      "returncode": 0,
+      "stdout": "Usage: claude plugin install|i [options] <plugin>\n  --json                     Print one machine-readable result line on stdout\n  -s, --scope <scope>        Installation scope: user, project, or local\n",
+      "stderr": "",
+      "stdout_bytes": 2807,
+      "stderr_bytes": 0,
+      "stdout_sha256": "24f41c8867219fd40368f92461b228d206c923bf192f681ade0d2c76ceec34a9",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 1.294,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Selected relevant help headings; original full-output hashes and byte counts are retained."
+    },
+    {
+      "name": "claude-plugin-list-help",
+      "host": "claude",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "list",
+        "--help"
+      ],
+      "returncode": 0,
+      "stdout": "Usage: claude plugin list [options]\n  --available           Include available plugins from marketplaces (requires\n                        --json)\n  --json                Output as JSON\n",
+      "stderr": "",
+      "stdout_bytes": 415,
+      "stderr_bytes": 0,
+      "stdout_sha256": "f4d9fe30236fc2cf1bffd94961f3eaad4b6714404b71f8613062e7204a63c97d",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 0.635,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Selected relevant help headings; original full-output hashes and byte counts are retained."
+    },
+    {
+      "name": "claude-marketplace-add-local",
+      "host": "claude",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "marketplace",
+        "add",
+        "$PRIVATE_FIXTURE_ROOT/claude/source-checkout",
+        "--scope",
+        "user",
+        "--json"
+      ],
+      "returncode": 0,
+      "stdout": "{\"command\":\"marketplace-add\",\"outcome\":\"ok\",\"marketplace\":\"devsolux-harness\",\"message\":\"Successfully added marketplace: devsolux-harness (declared in user settings)\"}\n",
+      "stderr": "",
+      "stdout_bytes": 167,
+      "stderr_bytes": 0,
+      "stdout_sha256": "71a09cb6685b1ea11e3579c5fb705ff3bf362e59dadca3c1fddcb7d29cdb4b87",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 3.608,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "codex-marketplace-add-local",
+      "host": "codex",
+      "argv": [
+        "codex",
+        "plugin",
+        "marketplace",
+        "add",
+        "$PRIVATE_FIXTURE_ROOT/codex/source-checkout",
+        "--json"
+      ],
+      "returncode": 0,
+      "stdout": "{\n  \"marketplaceName\": \"devsolux-harness\",\n  \"installedRoot\": \"$PRIVATE_FIXTURE_ROOT/codex/source-checkout\",\n  \"alreadyAdded\": false\n}\n",
+      "stderr": "",
+      "stdout_bytes": 189,
+      "stderr_bytes": 0,
+      "stdout_sha256": "61c40b7625060bd2bdf49500a125635c689bb2e89ed5f62f69c59905007dccb9",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 0.943,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "claude-plugin-install-local",
+      "host": "claude",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "install",
+        "harness@devsolux-harness",
+        "--scope",
+        "user",
+        "--json"
+      ],
+      "returncode": 0,
+      "stdout": "{\"command\":\"install\",\"outcome\":\"ok\",\"plugin\":\"harness@devsolux-harness\",\"pluginId\":\"harness@devsolux-harness\",\"scope\":\"user\",\"message\":\"Successfully installed plugin: harness@devsolux-harness (scope: user)\"}\n",
+      "stderr": "",
+      "stdout_bytes": 208,
+      "stderr_bytes": 0,
+      "stdout_sha256": "486af1439e019b20a6497e706f46af078e0e8c1970b5bfeeef9e5f86acc8ed22",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 2.001,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "codex-plugin-add-local",
+      "host": "codex",
+      "argv": [
+        "codex",
+        "plugin",
+        "add",
+        "harness@devsolux-harness",
+        "--json"
+      ],
+      "returncode": 0,
+      "stdout": "{\n  \"pluginId\": \"harness@devsolux-harness\",\n  \"name\": \"harness\",\n  \"marketplaceName\": \"devsolux-harness\",\n  \"version\": \"1.0.0\",\n  \"installedPath\": \"$PRIVATE_FIXTURE_ROOT/codex/client-config/plugins/cache/devsolux-harness/harness/1.0.0\",\n  \"authPolicy\": \"ON_INSTALL\"\n}\n",
+      "stderr": "",
+      "stdout_bytes": 322,
+      "stderr_bytes": 0,
+      "stdout_sha256": "f42e838feb45b9f43d7928bf1bf5977ce5a878ce7e52da938efa9a878c59b16a",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 0.3,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "claude-plugin-list-installed",
+      "host": "claude",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "returncode": 0,
+      "stdout": "[\n  {\n    \"id\": \"harness@devsolux-harness\",\n    \"version\": \"1.0.0\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"installPath\": \"$PRIVATE_FIXTURE_ROOT/claude/client-config/plugins/cache/devsolux-harness/harness/1.0.0\",\n    \"readFromFolder\": \"$PRIVATE_FIXTURE_ROOT/claude/source-checkout/plugins/harness\",\n    \"folderVersion\": \"1.0.0\",\n    \"installedAt\": \"2026-10-19T08:46:36.806Z\",\n    \"lastUpdated\": \"2026-10-19T08:46:36.806Z\",\n    \"projectEnabled\": false\n  }\n]\n",
+      "stderr": "",
+      "stdout_bytes": 572,
+      "stderr_bytes": 0,
+      "stdout_sha256": "eaace92e9851e860c6d1942b32e6cf5faa12039c0f4b4ed93c0b34970e262032",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 2.96,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "codex-plugin-list-installed",
+      "host": "codex",
+      "argv": [
+        "codex",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "returncode": 0,
+      "stdout": "{\n  \"installed\": [\n    {\n      \"pluginId\": \"harness@devsolux-harness\",\n      \"name\": \"harness\",\n      \"marketplaceName\": \"devsolux-harness\",\n      \"version\": \"1.0.0\",\n      \"installed\": true,\n      \"enabled\": true,\n      \"source\": {\n        \"source\": \"local\",\n        \"path\": \"$PRIVATE_FIXTURE_ROOT/codex/source-checkout/plugins/harness\"\n      },\n      \"marketplaceSource\": {\n        \"sourceType\": \"local\",\n        \"source\": \"$PRIVATE_FIXTURE_ROOT/codex/source-checkout\"\n      },\n      \"installPolicy\": \"AVAILABLE\",\n      \"authPolicy\": \"ON_INSTALL\"\n    }\n  ],\n  \"available\": []\n}\n",
+      "stderr": "",
+      "stdout_bytes": 688,
+      "stderr_bytes": 0,
+      "stdout_sha256": "5be226908e571b4081b95918dfd02b6f28ff5256f1f2844022f163ec71fb703d",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 0.19,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "claude-plugin-list-detached",
+      "host": "claude",
+      "argv": [
+        "claude",
+        "--bare",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "returncode": 0,
+      "stdout": "[\n  {\n    \"id\": \"harness@devsolux-harness\",\n    \"version\": \"1.0.0\",\n    \"scope\": \"user\",\n    \"enabled\": true,\n    \"installPath\": \"$PRIVATE_FIXTURE_ROOT/claude/client-config/plugins/cache/devsolux-harness/harness/1.0.0\",\n    \"installedAt\": \"2026-10-19T08:46:36.806Z\",\n    \"lastUpdated\": \"2026-10-19T08:46:36.806Z\",\n    \"errors\": [\n      \"Marketplace devsolux-harness failed to load: cache-miss\"\n    ],\n    \"errorDetails\": [\n      {\n        \"type\": \"marketplace-load-failed\",\n        \"marketplace\": \"devsolux-harness\"\n      }\n    ],\n    \"projectEnabled\": false\n  }\n]\n",
+      "stderr": "",
+      "stdout_bytes": 619,
+      "stderr_bytes": 0,
+      "stdout_sha256": "1309d6dc401ef63324e27b41f288f4d8ab7845eec906a43fe0da35876ba1bef0",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wall_seconds": 4.631,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    },
+    {
+      "name": "codex-plugin-list-detached",
+      "host": "codex",
+      "argv": [
+        "codex",
+        "plugin",
+        "list",
+        "--json"
+      ],
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "Error: failed to load configured marketplace snapshot(s):\n- `devsolux-harness` at $PRIVATE_FIXTURE_ROOT/codex/source-checkout: marketplace root does not contain a supported manifest\n",
+      "stdout_bytes": 0,
+      "stderr_bytes": 236,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "cd4457a5cffc36476d4610f31de17e3651e8f78d17161c4f6da555674ded9a61",
+      "wall_seconds": 0.592,
+      "timed_out": false,
+      "network_guard_triggered": false,
+      "execution_context": "reviewed_private_developer_fixture",
+      "stdout_capture": "Complete output with private path prefixes normalized."
+    }
+  ],
+  "installed_payloads": [
+    {
+      "host": "claude",
+      "installed_version": "1.0.0",
+      "installed_path": "$PRIVATE_FIXTURE_ROOT/claude/client-config/plugins/cache/devsolux-harness/harness/1.0.0",
+      "resolved_path": "$PRIVATE_FIXTURE_ROOT/claude/client-config/plugins/cache/devsolux-harness/harness/1.0.0",
+      "configured_source_path_exists": false,
+      "payload_file_count": 8,
+      "cache_is_separate_directory": true,
+      "cache_has_symlinks": false,
+      "payload_matches_source_before_and_after_detachment": true,
+      "source_fixture_content_unchanged_by_commands": true,
+      "payload_hashes": {
+        ".claude-plugin/plugin.json": "d1fdcf8318a7ed5fe4f44d0d2e8c39e055ac4734ec43ae3f523ca84d1c2d7135",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "NOTICE": "d6cee68f0d6bdd57952635649336b5f2f8fe27f31e69feaec685d067810e2789",
+        "plugin.json": "6b1164f6feb2670b5d72c9e27974ad9b8238ee05d17b936baa0a715839558bdd",
+        "references/runtime-setup.md": "4ae5c9e3946ea832fc58b84c5a99d2e6468931aeab1ff2649857efa836740499",
+        "skills/refine/SKILL.md": "f8a9ebeac2a6db74694f449875082aa4f330ab7061d3e51ea48b967d58995a5d",
+        "skills/review/SKILL.md": "e067ca6d805d9795187190ddea19e1cb4391d7e3f3b3dc540c5a2dadc9718f94",
+        "skills/setup/SKILL.md": "348e6f396441fb88646f2fc903f2ac1bd51340014f3a878ff19147f3728f22b3"
+      }
+    },
+    {
+      "host": "codex",
+      "installed_version": "1.0.0",
+      "installed_path": "$PRIVATE_FIXTURE_ROOT/codex/client-config/plugins/cache/devsolux-harness/harness/1.0.0",
+      "resolved_path": "$PRIVATE_FIXTURE_ROOT/codex/client-config/plugins/cache/devsolux-harness/harness/1.0.0",
+      "configured_source_path_exists": false,
+      "payload_file_count": 8,
+      "cache_is_separate_directory": true,
+      "cache_has_symlinks": false,
+      "payload_matches_source_before_and_after_detachment": true,
+      "source_fixture_content_unchanged_by_commands": true,
+      "payload_hashes": {
+        ".claude-plugin/plugin.json": "d1fdcf8318a7ed5fe4f44d0d2e8c39e055ac4734ec43ae3f523ca84d1c2d7135",
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "NOTICE": "d6cee68f0d6bdd57952635649336b5f2f8fe27f31e69feaec685d067810e2789",
+        "plugin.json": "6b1164f6feb2670b5d72c9e27974ad9b8238ee05d17b936baa0a715839558bdd",
+        "references/runtime-setup.md": "4ae5c9e3946ea832fc58b84c5a99d2e6468931aeab1ff2649857efa836740499",
+        "skills/refine/SKILL.md": "f8a9ebeac2a6db74694f449875082aa4f330ab7061d3e51ea48b967d58995a5d",
+        "skills/review/SKILL.md": "e067ca6d805d9795187190ddea19e1cb4391d7e3f3b3dc540c5a2dadc9718f94",
+        "skills/setup/SKILL.md": "348e6f396441fb88646f2fc903f2ac1bd51340014f3a878ff19147f3728f22b3"
+      }
+    }
+  ],
+  "detached_listing": {
+    "claude": {
+      "returncode": 0,
+      "installed_version_returned": "1.0.0",
+      "errors": [
+        "Marketplace devsolux-harness failed to load: cache-miss"
+      ],
+      "native_skill_loading_tested": false
+    },
+    "codex": {
+      "returncode": 1,
+      "error": "Configured local marketplace root no longer contains a supported manifest.",
+      "native_skill_loading_tested": false
+    },
+    "cache_bytes_readable_and_unchanged_for_both": true,
+    "fully_source_independent_native_listing_passed": false
+  },
+  "local_file_git_followup": {
+    "status": "not_attempted_no_documented_support_established",
+    "claude": "The official marketplace source table maps Git to SSH or HTTP(S) URL forms and maps local directories to in-place directory sources; it does not list file://.",
+    "codex": "Captured native help and official command reference list HTTP(S)/SSH Git URLs, shorthand, or local root directories; they do not list file://.",
+    "speculative_configuration_or_public_remote_used": false
+  },
+  "sources": [
+    "https://code.claude.com/docs/en/plugins/cli-reference",
+    "https://code.claude.com/docs/en/plugins/marketplace-reference",
+    "https://learn.chatgpt.com/docs/cli/reference"
+  ],
+  "approval_review_rejections": [],
+  "limitations": [
+    "These were reversible installations into disposable private configurations using local marketplace paths. No user account or system-wide installation was changed.",
+    "The eight-file installed caches are independent copies with exact SHA256 equality to the clean export before and after the configured fixture source paths disappeared. This establishes payload integrity, not native Skill or model execution.",
+    "Local marketplace registrations remain tied to their configured source folders. With those folders missing, Claude returned the installed item plus a marketplace-load-failed/cache-miss error; Codex plugin list exited 1 for the missing marketplace manifest. Fully source-independent native listing/loading did not pass this local-source scenario.",
+    "A possible local file-Git follow-up was checked against official command documentation and captured native help. Their supported Git forms are HTTP(S)/SSH, and file:// was not documented. No speculative file-Git invocation, source-format override, public remote, or Git fixture commit was performed.",
+    "Public Git marketplace installation, published repository/tag resolution, native Skill discovery/invocation, setup execution, CLAUDE.md/AGENTS.md harness loading, authenticated model workflows, provider accounting, hard spend enforcement, and real product OS containment remain separate untested or unimplemented gates.",
+    "No model prompt, auth command, credential variable, executable hook, MCP server, or automatic setup invocation was used. The catalog authPolicy=ON_INSTALL field was returned as metadata; no authentication flow was observed.",
+    "All vendor invocations ran with stripped environments, new private HOME/XDG/client directories, empty working directories, DEVNULL input, and a 30-second timeout. A tested inherited Linux seccomp guard killed AF_INET, AF_INET6, AF_PACKET, or AF_XDP socket/socketpair creation; it did not trigger in any vendor command. This development-test guard is not the product sandbox or evidence of product containment.",
+    "At fixture creation, the build tree held 163 intended source files, five incidental Python verification cache files, and three built-release files (two distributions and SHA256SUMS). The private copies initially matched all 171 current files. Source inventory excludes the caches and built artifacts, and neither plugin cache contains them. Fixture contents stayed unchanged; only their disposable directory names changed.",
+    "Private vendor binaries, configuration directories, installed caches, source fixture copies, and the development-test helper are outside the Harness source tree and are not release payloads."
+  ]
+}

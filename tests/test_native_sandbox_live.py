@@ -1,0 +1,99 @@
+"""Live Linux acceptance of the native launch: real Bubblewrap, real forwarder and gateway.
+
+Runs only with HARNESS_LIVE_SANDBOX=1, a passing sandbox probe, and a root-owned
+stand-in CLI named by HARNESS_FAKE_NATIVE_CLI (tests/support/fake_native_cli.py
+installed under /usr/local/bin). It never contacts a real provider: the gateway's
+upstream is a loopback fake. A skip here is not acceptance.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from harness.project import gateway, native, runner
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from support.fake_provider import FakeProvider  # noqa: E402
+
+ENABLED = os.environ.get("HARNESS_LIVE_SANDBOX") == "1"
+CLI = os.environ.get("HARNESS_FAKE_NATIVE_CLI", "")
+CREDENTIAL = "sk-live-sandbox-test-credential-0000"
+
+
+@unittest.skipUnless(ENABLED and CLI, "set HARNESS_LIVE_SANDBOX=1 and HARNESS_FAKE_NATIVE_CLI")
+class LiveNativeSandboxTests(unittest.TestCase):
+    def setUp(self):
+        status = runner.probe_sandbox()
+        if not status.available:
+            self.fail(f"Live sandbox acceptance requested but unavailable: {status.reason}")
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.workspace = Path(os.path.realpath(temporary.name)) / "workspace"
+        self.workspace.mkdir(mode=0o700)
+        (self.workspace / "README.md").write_text("approved input\n")
+        self.provider = FakeProvider()
+        self.provider.__enter__()
+        self.addCleanup(self.provider.__exit__, None, None, None)
+
+    def test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible(self):
+        with tempfile.TemporaryDirectory(prefix="hgw-", dir="/tmp") as socket_dir:
+            os.chmod(socket_dir, 0o700)
+            limits = gateway.GatewayLimits(5, 10_000, 1.0, 1.0, 1.0)
+            with (
+                patch.dict(os.environ, {"OPENAI_API_KEY": CREDENTIAL}),
+                gateway.ProviderGateway(
+                    "openai",
+                    CREDENTIAL,
+                    limits,
+                    Path(socket_dir) / "g.sock",
+                    upstream=self.provider.base_url,
+                    model="fake",
+                    allow_loopback_http_upstream=True,
+                ) as relay,
+            ):
+                token = relay.issue("live")
+                environment = {
+                    **native.host_environment("codex", token),
+                    "HARNESS_FAKE_MODEL": "fake",
+                    "HARNESS_HOST_HOME": str(Path.home()),
+                }
+                result = runner.run_native(
+                    [CLI, "exec", "--json", "-"],
+                    self.workspace,
+                    runner.native_session_policy(60),
+                    gateway_socket=relay.socket_path,
+                    env=environment,
+                    max_output=1024 * 1024,
+                    stdin="go",
+                )
+                relay.revoke(token)
+                usage = relay.usage()
+        self.assertTrue(result.ok, result.stderr)
+        events = self.workspace.parent / "events.jsonl"
+        events.write_text(result.stdout)
+        normalized = native.normalize_codex(result.stdout, events)
+        self.assertTrue(normalized.complete)
+        report = json.loads(normalized.final_message)
+        self.assertEqual(report["gateway_status"], 200)
+        self.assertFalse(report["external_network"], "a non-gateway network route exists")
+        self.assertFalse(report["credential_visible"], "the credential reached the sandbox")
+        self.assertEqual(report["home"], "/home/harness")
+        self.assertFalse(report["host_home_visible"], "the host home is mounted")
+        self.assertEqual(report["cwd"], "/workspace")
+        self.assertTrue(report["workspace_writable"])
+        self.assertTrue((self.workspace / "written-by-sandbox.txt").is_file())
+        self.assertEqual(usage["requests"], 1)
+        self.assertEqual(
+            {r["headers"]["authorization"] for r in self.provider.requests},
+            {"Bearer " + CREDENTIAL},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
