@@ -107,6 +107,10 @@ remain blocked; no public release or tag is claimed.
 - The example's evaluate, inspect, diff, adopt, re-evaluate and rollback flow from
   its README is now a test (the example's own check runs on each staged copy), and
   a real-sandbox variant runs where Bubblewrap is available.
+- CI never ran the shipped example's real-sandbox test: `offline` has no
+  Bubblewrap and `linux-confinement` ran only the runner and live native tests. A
+  new `linux-confinement` step runs `ShippedExampleTests` inside Bubblewrap and
+  fails if the real-sandbox test is skipped.
 - New `make github-workflow` starts one hosted CI run with
   `gh workflow run ci.yml --ref main`; it prints the `origin/main` commit the run
   tests and notes when local `main` differs. No other target calls it.

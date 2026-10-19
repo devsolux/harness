@@ -1,7 +1,7 @@
 name: Harness verification
 
 # Manual runs only (Actions → Harness verification → Run workflow, or
-# `gh workflow run ci.yml --ref main`). Nothing here publishes, tags or releases.
+# `make github-workflow`). Nothing here publishes, tags or releases.
 on:
   workflow_dispatch:
     inputs:
@@ -98,6 +98,18 @@ jobs:
         run: |
           python -c 'import json,sys; from harness.project.runner import probe_sandbox; status=probe_sandbox(); print(json.dumps(status.to_dict())); sys.exit(0 if status.available else 1)'
           python -m unittest discover -s tests -p test_project_runner.py -v
+      # examples/instruction-policy through `harness evaluate` inside Bubblewrap (no model
+      # calls). The test skips without a sandbox, so a skip fails this step.
+      - name: Shipped example evaluated in the real sandbox
+        run: |
+          status=0
+          python -m unittest discover -s tests -p test_project_cli.py -k ShippedExampleTests -v > example.log 2>&1 || status=$?
+          cat example.log
+          test "$status" -eq 0
+          if grep -q 'skipped' example.log; then
+            echo "::error::The shipped example's real-sandbox test was skipped"
+            exit 1
+          fi
       # The trusted-executable check needs the CLI's directory and every ancestor to be
       # root-owned without group/world write. The runner's /usr/local/bin chain failed it
       # (run 39259464608), so the stand-in goes to a dedicated directory below /usr/lib;
