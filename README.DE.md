@@ -69,6 +69,7 @@ Der Forschungskern verantwortet Vorschlag, Probe, Komposition und experimentelle
 - **Python 3.12** unter Linux. Andere Versionen und Plattformen werden nicht produktiv unterstützt.
 - Ein installiertes, versionsgleiches Harness-Wheel.
 - Für `evaluate` und natives `refine`: ein **Nicht-Root-Linux-Konto** mit funktionierender **Bubblewrap**-Sandbox, die `harness doctor` besteht. Fehlende Isolation schlägt geschlossen fehl; es gibt keinen unsicheren Fallback.
+- Unter **macOS** (Apple Silicon oder Intel) oder auf einem Linux-Host ohne Bubblewrap: das **Linux-Workspace-Image** (`make docker-build`, danach `harness-docker` statt `harness`). Es führt die unveränderte Laufzeit mit Bubblewrap auf Ubuntu 24.04 in Docker aus; der Container ersetzt den Linux-Host, er ist keine Sandbox. Siehe [INSTALL.md](docs/INSTALL.md#run-on-macos-or-without-bubblewrap-the-linux-workspace-image).
 - Für natives `refine`: eine **root-eigene Systeminstallation** der Host-CLI unter `/usr` oder `/opt` (benutzerschreibbare Installationen wie `~/.local/bin` werden abgelehnt), ein Provider-**API-Key**, den Sie im eigenen Terminal exportieren, und ein geprüfter `native`-Konfigurationsabschnitt. Abo-Logins werden für die native Optimierung nicht unterstützt.
 - Die Plugin-Installation installiert **weder** die Python-Laufzeit noch die Host-CLI noch Credentials.
 
@@ -86,6 +87,36 @@ python3.12 -m venv .venv
 ```
 
 `doctor` ist schreibgeschützt und liefert einen Exit-Status ungleich null, wenn native Voraussetzungen fehlen. Die Demo macht keine Modellaufrufe und ändert das aufrufende Projekt nicht. Die Laufzeit hat keine verpflichtenden Python-Abhängigkeiten von Drittanbietern.
+
+## Schnellstart unter macOS: das Linux-Workspace-Image
+
+`evaluate`, natives `refine` und die Übernahme benötigen die Linux-Sandbox, deshalb
+lehnt das installierte `harness` sie unter macOS ab. Aus einem Checkout mit laufendem
+Docker Desktop:
+
+```bash
+make docker-build
+make docker-doctor
+harness-docker doctor --json
+```
+
+`docker-build` baut `harness:1.0.0` (und ein `-dev`-Image für die Testsuite) aus dem
+Wheel, das `make dist` gerade erzeugt hat: Ubuntu 24.04 für die Architektur des Hosts
+(arm64 oder amd64), System-Bubblewrap und `prlimit` sowie root-eigene Installationen
+von Claude Code 2.1.292 und Codex CLI 0.163.0, die die Prüfungen der Laufzeit auf
+vertrauenswürdige Executables bestehen. `harness-docker` (wird mit dem Wheel
+installiert) führt den unveränderten `harness`-Befehl in diesem Image aus: Es bindet
+Projekt, Aufgabe, Konfiguration und Kandidaten unter ihren echten absoluten Pfaden ein
+(schreibgeschützt, sofern der Befehl nicht übernimmt oder wiederherstellt), hält den
+Laufzustand im benannten Volume `harness-state`, übergibt Provider-Credentials nur
+per Variablenname und nur an `doctor` und `refine` und gibt dem Container außer für
+ein modellaufrufendes `refine` kein Netzwerk. Stellen Sie jedem Befehl der folgenden
+Abschnitte `harness-docker` statt `harness` voran; `diff`, `adopt`, `rollback` und
+`recover` brauchen zusätzlich `--mount /absolutes/projekt` vor dem Befehl (`:ro`
+genügt für `diff`), weil ihr Laufprotokoll und nicht die Kommandozeile das Projekt
+benennt. Der Container ersetzt
+den Linux-Host: Bubblewrap darin bleibt die Sandbox, und der Docker-Daemon ist auf
+dem Host root-äquivalent. Details und Fehlerbehebung: [INSTALL.md](docs/INSTALL.md).
 
 ## Arbeit mit einem Projekt
 
@@ -190,13 +221,14 @@ make setup
 make check
 make test
 make test-host
+make docker-build docker-test
 make dist verify-dist
 make release-status
 ```
 
-`setup` erzeugt `.venv` mit Python 3.12 und den gepinnten Werkzeugen; `check` führt Syntax-, Schema-, Routen-, Link-, Szenario-, Ruff- und Pyright-Prüfungen aus; `test` startet die Kerngruppe in einer isolierten sauberen Quellkopie; `test-host` führt die kostenfreien Treueprüfungen mit den echten CLIs aus; `dist` und `verify-dist` bauen und prüfen Wheel und Sdist.
+`setup` erzeugt `.venv` mit Python 3.12 und den gepinnten Werkzeugen; `check` führt Syntax-, Schema-, Routen-, Link-, Szenario-, Ruff- und Pyright-Prüfungen aus; `test` startet die Kerngruppe in einer isolierten sauberen Quellkopie; `test-host` führt die kostenfreien Treueprüfungen mit den echten CLIs aus; `dist` und `verify-dist` bauen und prüfen Wheel und Sdist; `docker-build` und `docker-test` bauen das Linux-Workspace-Image aus diesem Wheel und führen darin jede Testgruppe aus, einschließlich der nur unter Linux lauffähigen Sandbox-Tests und des Live-Starts einer nativen Sitzung.
 
-**Erfasst auf dem Entwicklungshost dieser Lieferung (macOS, Python 3.12.15):** Kerngruppe 193 ausgeführt, 189 bestanden, 4 umgebungsbedingt übersprungen; Host-Treue 4/4 mit Claude Code 2.1.282 und Codex 0.163.0-alpha.10.2; Rendering 2/2; `make test-all` 199 ausgeführt, 195 bestanden, 4 nur unter Linux ausführbare übersprungen; `make check` 16/16; 85 % Abdeckung der Produktschicht. Exakte Befehle und Grenzen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
+**Erfasst auf dem Entwicklungshost dieser Lieferung (macOS arm64, Python 3.12.15):** Kerngruppe 213 ausgeführt, 209 bestanden, 4 umgebungsbedingt übersprungen; Host-Treue 4/4 mit Claude Code 2.1.282 und Codex 0.163.0-alpha.10.2; Rendering 2/2; `make test-all` 219 ausgeführt, 215 bestanden, 4 nur unter Linux ausführbare übersprungen; `make check` 16/16; 85 % Abdeckung der Produktschicht (frühere Revision). Im Linux-Workspace-Image (Docker Desktop, arm64, Claude Code 2.1.292 und Codex 0.163.0): `make docker-test` 220 ausgeführt, 220 bestanden, 0 übersprungen, einschließlich der Bubblewrap-Tests und des Live-Starts einer nativen Sitzung; `harness-docker evaluate` des mitgelieferten Beispiels meldet `improved`. Exakte Befehle und Grenzen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
 
 **Nicht verifiziert:** Live-Abnahme auf einem unterstützten Nicht-Root-Linux-Host außerhalb der CI, authentifizierter Provider-Verkehr, öffentliche Marketplace-Installation und vollständige Herkunft der Upstream-Quellen. Dies sind Release-Blocker, keine Erfolge.
 

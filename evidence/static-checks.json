@@ -4,11 +4,11 @@
     "checks": {
       "python_syntax": {
         "status": "passed",
-        "detail": "81 Python files compile"
+        "detail": "83 Python files compile"
       },
       "json_documents": {
         "status": "passed",
-        "detail": "18 JSON documents parse with unique keys"
+        "detail": "19 JSON documents parse with unique keys"
       },
       "plugin_manifests": {
         "status": "passed",
@@ -28,7 +28,7 @@
       },
       "links": {
         "status": "passed",
-        "detail": "77 relative documentation links resolve"
+        "detail": "84 relative documentation links resolve"
       },
       "release_identity": {
         "status": "passed",
@@ -48,7 +48,7 @@
       },
       "evidence_paths": {
         "status": "passed",
-        "detail": "14 evidence files name no home, temporary or scratch path"
+        "detail": "15 evidence files name no home, temporary or scratch path"
       },
       "shell": {
         "status": "passed",

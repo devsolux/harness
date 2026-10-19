@@ -94,6 +94,41 @@ kernel vulnerabilities, privileged administrators, or a malicious process
 already acting with the state owner's complete privileges. Real negative
 isolation tests must pass on each release platform; a skipped test is a blocker.
 
+## The Linux workspace image (Docker)
+
+Hosts without a Linux sandbox (macOS, Linux without Bubblewrap) run the unchanged
+runtime through `harness-docker` in the image `docker/Dockerfile` defines. The
+container is a **host substitute, not an additional boundary**: the probe, the trusted
+executable checks, the mounts and the resource limits above are enforced by the
+runtime inside it exactly as on a bare Linux host, and Bubblewrap inside the container
+remains the only execution boundary. What the container changes:
+
+- The runtime process runs without Docker's default seccomp filter
+  (`--security-opt seccomp=unconfined`) and with the masked `/proc` paths unmasked
+  (`--security-opt systempaths=unconfined`), because an unprivileged Bubblewrap cannot
+  otherwise create its namespaces or mount its private `/proc`. Capabilities are
+  dropped (`--cap-drop ALL`) and new privileges refused; `--privileged` is never used.
+  This is the same trust the runtime has on a plain Linux account.
+- The Docker daemon is root-equivalent on the host (on macOS inside Docker Desktop's
+  VM). Anyone who can run `docker` can read every mount and the credential passed to a
+  model-calling `refine` while that container exists; `docker inspect` shows a
+  container's environment. The wrapper therefore passes credentials by variable name
+  only, only to `doctor` and `refine`, and removes the container when the command ends.
+- The project is mounted read-only at its real path; `diff` receives it read-only and
+  `adopt`, `rollback` and `recover` read-write through an explicit `--mount`; task,
+  configuration and candidate directories are read-only; the state root is a named
+  volume owned by the container user (bind-mounted host files appear root-owned on
+  Docker Desktop, so a host state directory there fails the ownership checks closed).
+- The container has no network (`--network none`) except for
+  `refine --allow-model-calls`, whose gateway must reach the provider; sessions inside
+  it are still network-denied by Bubblewrap.
+- Both host CLIs are root-owned system installs pinned by version and verified at build
+  time (Anthropic's signed apt repository with a fingerprint check; the Codex release
+  tarball's SHA-256). The run identity still records each CLI's path, version and digest.
+
+The image provides no evidence for the release gates: a container is not a supported
+non-root Linux host, and `make docker-test` results are recorded as such.
+
 ## Native host sessions
 
 A native session uses the offline profile with exactly these differences:
@@ -226,7 +261,10 @@ secrets and publishes nothing; it only retains unpublished candidate
 distributions as a 14-day run artifact. `make check` enforces the trigger,
 permission, pinning and no-publishing rules. The live native test uses a
 stand-in CLI and a loopback fake provider, so CI never holds a provider
-credential or makes a model call.
+credential or makes a model call. The `linux-workspace-image` job builds the Docker
+image from the vendors' pinned, verified packages and runs the suite inside it under
+the same non-privileged flags, with an AppArmor profile that only grants the
+container user namespaces; it pushes no image and reads no secret.
 There is no automatic expiry, background deletion, cloud
 sharing, or trusted experience import. Owner-requested removal of an entire
 project state namespace removes its records and rollback capability; never remove

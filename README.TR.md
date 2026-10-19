@@ -69,6 +69,7 @@ Araştırma çekirdeği öneri, deneme, birleştirme ve deneysel seçimden sorum
 - Linux üzerinde **Python 3.12**. Diğer sürümler ve platformlar üretimde desteklenmez.
 - Kurulu, sürümü eşleşen bir Harness wheel'i.
 - `evaluate` ve yerel `refine` için: `harness doctor` kontrolünden geçen çalışan bir **Bubblewrap** sandbox'ına sahip **root olmayan bir Linux hesabı**. Eksik yalıtım güvenli biçimde başarısız olur; güvensiz bir geri dönüş yoktur.
+- **macOS** (Apple Silicon veya Intel) üzerinde ya da Bubblewrap bulunmayan bir Linux ana makinesinde: **Linux çalışma alanı imajı** (`make docker-build`, ardından `harness` yerine `harness-docker`). Değiştirilmemiş çalışma zamanını Docker içinde Ubuntu 24.04 üzerinde Bubblewrap ile çalıştırır; konteyner Linux ana makinesinin yerine geçer, bir sandbox değildir. Bkz. [INSTALL.md](docs/INSTALL.md#run-on-macos-or-without-bubblewrap-the-linux-workspace-image).
 - Yerel `refine` için: ana makine CLI'sının `/usr` veya `/opt` altında **root'a ait sistem kurulumu** (`~/.local/bin` gibi kullanıcının yazabildiği kurulumlar reddedilir), kendi terminalinizde dışa aktardığınız bir sağlayıcı **API anahtarı** ve incelenmiş bir `native` yapılandırma bölümü. Abonelik oturumları yerel iyileştirme için desteklenmez.
 - Eklenti kurulumu Python çalışma zamanını, ana makine CLI'sını veya kimlik bilgilerini **kurmaz**.
 
@@ -86,6 +87,35 @@ python3.12 -m venv .venv
 ```
 
 `doctor` salt okunurdur ve yerel önkoşullar eksik olduğunda sıfırdan farklı bir durum döndürür. Demo model çağrısı yapmaz ve çağıran projeyi değiştirmez. Çalışma zamanının zorunlu üçüncü taraf Python bağımlılığı yoktur.
+
+## macOS'ta hızlı başlangıç: Linux çalışma alanı imajı
+
+`evaluate`, yerel `refine` ve uygulama Linux sandbox'ına ihtiyaç duyar; bu nedenle
+kurulu `harness` bunları macOS'ta reddeder. Docker Desktop çalışırken bir checkout
+içinden:
+
+```bash
+make docker-build
+make docker-doctor
+harness-docker doctor --json
+```
+
+`docker-build`, `make dist`'in az önce ürettiği wheel'den `harness:1.0.0` imajını (ve
+test paketi için bir `-dev` imajı) oluşturur: ana makinenin mimarisi (arm64 veya amd64)
+için Ubuntu 24.04, sistem Bubblewrap'i ve `prlimit` ile çalışma zamanının güvenilir
+yürütülebilir denetimlerinden geçen, root'a ait Claude Code 2.1.292 ve Codex CLI
+0.163.0 kurulumları. `harness-docker` (wheel ile kurulur) değiştirilmemiş `harness`
+komutunu bu imajın içinde çalıştırır: projeyi, görevi, yapılandırmayı ve adayı gerçek
+mutlak yollarında bağlar (komut uygulama veya geri yükleme yapmıyorsa salt okunur),
+çalışma durumunu `harness-state` adlı birimde tutar, sağlayıcı kimlik bilgilerini
+yalnızca değişken adıyla ve yalnızca `doctor` ile `refine` komutlarına aktarır ve
+model çağıran bir `refine` dışında konteynere ağ vermez. Aşağıdaki bölümlerdeki her
+komutun başına `harness` yerine `harness-docker` yazın; `diff`, `adopt`, `rollback`
+ve `recover` ayrıca komuttan önce `--mount /mutlak/proje` gerektirir (`diff` için
+`:ro` yeterlidir), çünkü projeyi komut satırı değil çalıştırma kaydı adlandırır. Konteyner Linux ana makinesinin
+yerine geçer: içindeki Bubblewrap sandbox olmaya devam eder ve Docker arka plan
+programı ana makinede root ile eşdeğerdir. Ayrıntılar ve sorun giderme:
+[INSTALL.md](docs/INSTALL.md).
 
 ## Bir projeyle çalışma
 
@@ -190,13 +220,14 @@ make setup
 make check
 make test
 make test-host
+make docker-build docker-test
 make dist verify-dist
 make release-status
 ```
 
-`setup`, Python 3.12 ve sabitlenmiş araçlarla `.venv` oluşturur; `check` sözdizimi, şema, rota, bağlantı, senaryo, Ruff ve Pyright kontrollerini çalıştırır; `test` çekirdek grubu yalıtılmış temiz bir kaynak kopyasında çalıştırır; `test-host` gerçek CLI'larla ücretsiz sadakat denemelerini çalıştırır; `dist` ve `verify-dist` wheel ile sdist'i oluşturur ve doğrular.
+`setup`, Python 3.12 ve sabitlenmiş araçlarla `.venv` oluşturur; `check` sözdizimi, şema, rota, bağlantı, senaryo, Ruff ve Pyright kontrollerini çalıştırır; `test` çekirdek grubu yalıtılmış temiz bir kaynak kopyasında çalıştırır; `test-host` gerçek CLI'larla ücretsiz sadakat denemelerini çalıştırır; `dist` ve `verify-dist` wheel ile sdist'i oluşturur ve doğrular; `docker-build` ve `docker-test` bu wheel'den Linux çalışma alanı imajını oluşturur ve yalnızca Linux'ta çalışabilen sandbox testleri ile canlı yerel başlatma dahil her test grubunu imajın içinde çalıştırır.
 
-**Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS, Python 3.12.15):** çekirdek grup 193 çalıştırıldı, 189 geçti, 4 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 4/4; görüntüleme 2/2; `make test-all` 199 çalıştırıldı, 195 geçti, yalnızca Linux'ta çalışabilen 4 test atlandı; `make check` 16/16; ürün katmanında %85 kapsama. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
+**Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS arm64, Python 3.12.15):** çekirdek grup 213 çalıştırıldı, 209 geçti, 4 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 4/4; görüntüleme 2/2; `make test-all` 219 çalıştırıldı, 215 geçti, yalnızca Linux'ta çalışabilen 4 test atlandı; `make check` 16/16; ürün katmanında %85 kapsama (önceki revizyon). Linux çalışma alanı imajının içinde (Docker Desktop, arm64, Claude Code 2.1.292 ve Codex 0.163.0): `make docker-test` 220 çalıştırıldı, 220 geçti, 0 atlandı; Bubblewrap testleri ve canlı yerel başlatma dahil; gönderilen örneğin `harness-docker evaluate` sonucu `improved`. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
 
 **Doğrulanmadı:** CI dışında desteklenen root olmayan bir Linux ana makinesinde canlı kabul, kimliği doğrulanmış sağlayıcı trafiği, herkese açık marketplace kurulumu ve yukarı akış kaynaklarının tam kökeni. Bunlar başarı değil, sürüm engelleridir.
 

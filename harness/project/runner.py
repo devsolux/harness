@@ -732,6 +732,64 @@ def probe_sandbox(*, timeout: float = 5) -> SandboxStatus:
     return SandboxStatus(True, "Network, PID and mount isolation probe passed.", bwrap)
 
 
+_CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")
+_CGROUP_TOKENS = ("docker", "containerd", "podman", "libpod", "kubepods")
+# Known Bubblewrap failures and the exact, narrow remedy for each. Advice only: no
+# message here changes what the probe accepts.
+_SANDBOX_ADVICE = (
+    (
+        "Can't mount proc",
+        "The container masks /proc paths, so Bubblewrap cannot mount its private /proc. "
+        "Start the container with --security-opt systempaths=unconfined (harness-docker "
+        "and the make docker-* targets do).",
+    ),
+    (
+        "No permissions to create new namespace",
+        "A seccomp profile blocks the namespace syscalls an unprivileged Bubblewrap needs. "
+        "Inside Docker, start the container with --security-opt seccomp=unconfined; the "
+        "kernel must still allow unprivileged user namespaces.",
+    ),
+    (
+        "pivot_root",
+        "A seccomp profile blocks pivot_root; adding CAP_SYS_ADMIN does not help and is "
+        "not needed. Inside Docker, start the container with --security-opt "
+        "seccomp=unconfined.",
+    ),
+    (
+        "RTM_NEWADDR",
+        "AppArmor restricts unprivileged user namespaces on this host (Ubuntu 23.10 and "
+        "later). Grant them to the system bwrap with the profile in INSTALL.md, or run a "
+        "container with --security-opt apparmor=PROFILE where PROFILE allows userns.",
+    ),
+)
+
+
+def container_context() -> dict:
+    """Whether this process appears to run inside a container, and the evidence (read-only)."""
+    evidence = [marker for marker in _CONTAINER_MARKERS if Path(marker).exists()]
+    try:
+        cgroup = Path("/proc/1/cgroup").read_text(encoding="utf-8", errors="replace")[:65536]
+    except OSError:
+        cgroup = ""
+    if any(token in cgroup for token in _CGROUP_TOKENS):
+        evidence.append("/proc/1/cgroup")
+    return {"detected": bool(evidence), "evidence": evidence}
+
+
+def sandbox_advice(status: SandboxStatus) -> list[str]:
+    """Why a failed probe failed and what would make it pass; never a fallback."""
+    if status.available:
+        return []
+    advice = [text for needle, text in _SANDBOX_ADVICE if needle in status.reason]
+    if sys.platform != "linux":
+        advice.append(
+            "This host has no Linux sandbox. Run the same command through the Linux "
+            "workspace image: harness-docker COMMAND ... (built from the checkout with "
+            "make docker-build; see INSTALL.md)."
+        )
+    return advice
+
+
 def run_isolated(
     argv: Sequence[str],
     workspace: Path,

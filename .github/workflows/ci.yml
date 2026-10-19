@@ -122,6 +122,87 @@ jobs:
           HARNESS_LIVE_SANDBOX=1 HARNESS_FAKE_NATIVE_CLI=/usr/lib/harness-ci/harness-fake-native-cli \
             python -m unittest discover -s tests -p test_native_sandbox_live.py -v
 
+  # The Linux workspace image on linux/amd64: the same Dockerfile, flags and in-image
+  # test run macOS users get with make docker-build / docker-test, here on the amd64
+  # runner. Docker pulls the base image and the vendors' pinned CLI packages; nothing
+  # is pushed, and no secret is read.
+  linux-workspace-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - name: Install exact development tools
+        run: python -m pip install -r requirements-dev.txt
+      # Ubuntu 23.10+ restricts unprivileged user namespaces for containers too: the
+      # docker-default profile denies the mounts Bubblewrap needs, and apparmor=unconfined
+      # is denied user namespaces. A named profile that is otherwise unconfined but grants
+      # userns (the shape linux-confinement loads for /usr/bin/bwrap) is applied to the
+      # container with --security-opt apparmor=harness-docker through DOCKER_RUN_EXTRA.
+      - name: Allow user namespaces for the workspace container (AppArmor)
+        id: apparmor
+        run: |
+          restrict=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)
+          if [ "$restrict" = 1 ]; then
+            printf '%s\n' \
+              'abi <abi/4.0>,' \
+              'include <tunables/global>' \
+              '' \
+              'profile harness-docker flags=(unconfined) {' \
+              '  userns,' \
+              '}' | sudo tee /etc/apparmor.d/harness-docker >/dev/null
+            sudo apparmor_parser -r /etc/apparmor.d/harness-docker
+            echo "extra=--security-opt apparmor=harness-docker" >> "$GITHUB_OUTPUT"
+            echo "AppArmor userns profile harness-docker loaded for the container"
+          else
+            echo "extra=" >> "$GITHUB_OUTPUT"
+            echo "Unprivileged user namespaces are not restricted by AppArmor"
+          fi
+      - name: Build the Linux workspace image for linux/amd64 (make docker-build)
+        run: |
+          docker version --format 'client {{.Client.Version}} server {{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}'
+          make docker-build PYTHON=python
+      - name: Sandbox probe and trusted host CLIs inside the image (make docker-doctor)
+        env:
+          DOCKER_RUN_EXTRA: ${{ steps.apparmor.outputs.extra }}
+        run: |
+          make -s docker-doctor PYTHON=python DOCKER_RUN_EXTRA="$DOCKER_RUN_EXTRA" > doctor.json || true
+          cat doctor.json
+          python - <<'EOF'
+          import json, sys
+          with open("doctor.json", encoding="utf-8") as handle:
+              report = json.load(handle)
+          hosts = report["hosts"]
+          print({name: hosts[name]["version"] for name in hosts}, report["sandbox"]["reason"])
+          ok = report["sandbox"]["available"] and all(
+              hosts[name]["trusted_install"] and hosts[name]["version"] for name in ("claude", "codex")
+          )
+          sys.exit(0 if ok else 1)
+          EOF
+      # Every group inside the dev image, including the Bubblewrap negative tests and
+      # the live native launch. A skip or a failure fails this step.
+      - name: Every test group inside the image (make docker-test)
+        env:
+          DOCKER_RUN_EXTRA: ${{ steps.apparmor.outputs.extra }}
+        run: |
+          status=0
+          make docker-test PYTHON=python DOCKER_RUN_EXTRA="$DOCKER_RUN_EXTRA" > docker-test.log 2>&1 || status=$?
+          tail -n 80 docker-test.log
+          cat evidence/docker-workspace.json
+          test "$status" -eq 0
+          python -c 'import json, sys; d = json.load(open("evidence/docker-workspace.json")); sys.exit(0 if d["status"] == "passed" and not d["skipped"] else 1)'
+      - name: Retain the in-image test summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harness-docker-workspace-amd64
+          path: evidence/docker-workspace.json
+          retention-days: 14
+          if-no-files-found: error
+
   release-evidence:
     if: inputs.require_release_ready
     needs: [offline, linux-confinement]

@@ -512,3 +512,63 @@ class ShippedExampleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DoctorContainerTests(unittest.TestCase):
+    """The doctor names the container it runs in and the exact flag a failed probe needs."""
+
+    def doctor(self) -> tuple[int, dict]:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = cli.main(["doctor", "--json"])
+        return status, json.loads(output.getvalue())
+
+    def test_failed_probe_inside_a_container_reports_context_and_advice(self):
+        from harness.project import runner
+
+        failure = SandboxStatus(
+            False, "Sandbox probe failed: bwrap: Can't mount proc on /newroot/proc: Operation not permitted"
+        )
+        with (
+            patch.object(runner, "probe_sandbox", return_value=failure),
+            patch.object(
+                runner, "container_context", return_value={"detected": True, "evidence": ["/.dockerenv"]}
+            ),
+        ):
+            status, result = self.doctor()
+        self.assertNotEqual(status, 0)
+        self.assertEqual(result["container"], {"detected": True, "evidence": ["/.dockerenv"]})
+        self.assertFalse(result["sandbox"]["available"])
+        self.assertTrue(any("systempaths=unconfined" in line for line in result["sandbox"]["advice"]))
+        self.assertFalse(result["native_execution_enabled"])
+
+    def test_non_linux_host_is_pointed_at_the_workspace_image(self):
+        from harness.project import runner
+
+        failure = SandboxStatus(False, "Only Linux has an implemented project runner.")
+        with (
+            patch.object(runner, "probe_sandbox", return_value=failure),
+            patch.object(runner.sys, "platform", "darwin"),
+        ):
+            status, result = self.doctor()
+        self.assertEqual(status, 3)
+        self.assertFalse(result["runtime_supported"])
+        self.assertIn("harness-docker", result["blockers"][0])
+        self.assertTrue(any("harness-docker" in line for line in result["sandbox"]["advice"]))
+
+    def test_advice_is_empty_for_a_passing_probe_and_maps_known_failures(self):
+        from harness.project import runner
+
+        self.assertEqual(runner.sandbox_advice(SandboxStatus(True, "passed")), [])
+        with patch.object(runner.sys, "platform", "linux"):
+            for reason, flag in (
+                ("bwrap: No permissions to create new namespace", "seccomp=unconfined"),
+                ("bwrap: pivot_root: Operation not permitted", "seccomp=unconfined"),
+                ("bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted", "apparmor"),
+            ):
+                advice = runner.sandbox_advice(SandboxStatus(False, reason))
+                self.assertTrue(any(flag in line for line in advice), reason)
+            self.assertEqual(runner.sandbox_advice(SandboxStatus(False, "unknown failure")), [])
+        context = runner.container_context()
+        self.assertIsInstance(context["detected"], bool)
+        self.assertIsInstance(context["evidence"], list)

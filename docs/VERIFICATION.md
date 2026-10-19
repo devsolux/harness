@@ -2,8 +2,8 @@
 
 **Release decision: BLOCKED.** The results below verify the implemented native
 path, the offline foundation and real host-CLI fidelity on the development host,
-and hosted CI ran the real Bubblewrap tests and the live native launch (stand-in
-CLI) on ubuntu-24.04. They do not include acceptance on a supported non-root
+and hosted CI ran the real Bubblewrap tests, the shipped example's evaluation
+inside Bubblewrap and the live native launch (stand-in CLI) on ubuntu-24.04. They do not include acceptance on a supported non-root
 Linux host outside CI or an authenticated provider run. The machine-readable record is [release-status.json](../release-status.json);
 [RELEASE.md](RELEASE.md) lists the remaining acceptance work.
 
@@ -13,17 +13,23 @@ macOS 27.0.1 arm64, Python **3.12.15** (pinned tools from `requirements-dev.txt`
 non-root account, no Bubblewrap. Claude Code **2.1.282** and Codex CLI
 **0.163.0-alpha.10.2** were installed in the user's home (not trusted for the
 product sandbox, which correctly refuses them). Recorded on 2026-10-19.
-Hosted CI ran on GitHub's ubuntu-24.04 x86_64 image (see Hosted CI below).
+Hosted CI ran on GitHub's ubuntu-24.04 x86_64 image (see Hosted CI below). The
+Linux workspace image ran on the same Mac through Docker Desktop 29.8.2 (server
+29.8.2, kernel 7.0.14-linuxkit, aarch64), see below.
 
 ## Commands and results
 
 | Command | Result |
 | --- | --- |
 | `make check` | 16/16 checks passed: syntax, JSON, plugin schema/payload, Skills, 27 documented command routes, links, release identity, 47 asset hashes, pin references, scenarios (demos, example dry run and `init`), evidence paths, shell, workflow (`workflow_dispatch` only), ruff, pyright (0 errors). |
-| `make test` (core group, isolated clean copy) | 193 run, **189 passed**, 0 failures, 0 errors, 4 skipped. |
+| `make test` (core group, isolated clean copy) | 213 run, **209 passed**, 0 failures, 0 errors, 4 skipped. |
 | `make test-host` | 4 run, **4 passed** (real Claude Code and Codex). |
 | `make test-rendering` | 2 run, **2 passed** (openpyxl 3.1.5, python-pptx 1.0.2). |
-| `make test-all` (after `make setup-render`) | 199 run, **195 passed**, 0 failures, 0 errors, 4 skipped (the same Linux-only skips). |
+| `make test-all` (after `make setup-render`) | 219 run, **215 passed**, 0 failures, 0 errors, 4 skipped (the same Linux-only skips). |
+| `make docker-build` | Built `harness:1.0.0` and `harness:1.0.0-dev` for linux/arm64 from the `dist/` wheel: Ubuntu 24.04 (digest-pinned), bubblewrap 0.9.0, Claude Code 2.1.292-1 (signed apt repository, fingerprint checked), Codex CLI 0.163.0 (SHA-256-pinned tarball). Nothing published. |
+| `make docker-doctor` | Inside the image: `runtime_supported` true, sandbox probe **passed**, `/usr/bin/claude` and `/opt/codex/bin/codex` trusted and reporting `2.1.292 (Claude Code)` and `codex-cli 0.163.0` from inside Bubblewrap, `native_execution_enabled` true (a credential and `--allow-model-calls` are still required for any model call). |
+| `make docker-test` | Every group inside the dev image: 220 run, **220 passed**, 0 failures, 0 errors, **0 skipped** ([docker-workspace.json](../evidence/docker-workspace.json)). |
+| `harness-docker evaluate` / `inspect` / `diff` on `examples/instruction-policy` | From macOS through the wrapper: `improved`, eligible; `inspect` read the run back from the named state volume; `diff --candidate candidate` returned the approval digest (8 diff lines). No model call, no project write. |
 | Coverage of `harness/project` | **85%** overall (coverage 7.10.7 in a scratch environment); lowest `runner.py` 75%, whose gaps are the live Linux Bubblewrap launch/probe paths. Measured on an earlier revision, before the `refine --dry-run` temporary-path fix and the static preflight revision; not re-measured. |
 | `make probe-hosts` | All fidelity checks passed for both hosts ([host-fidelity.json](../evidence/host-fidelity.json)). |
 | `make dist verify-dist` | See [distribution.json](../evidence/distribution.json). |
@@ -32,7 +38,8 @@ The four core skips are environment-dependent and are **not** passes:
 the live native sandbox test (requires `HARNESS_LIVE_SANDBOX=1` on Linux), the
 Linux-only root-refusal test, the real Bubblewrap negative-test class and the
 shipped example's real-sandbox evaluation (no sandbox on macOS). Exact names are
-in [test-results.json](../evidence/test-results.json).
+in [test-results.json](../evidence/test-results.json). All four ran and passed
+inside the Linux workspace image (below).
 
 ## What the tests establish
 
@@ -64,7 +71,7 @@ in [test-results.json](../evidence/test-results.json).
   project's `README.md` and files below `tests/` (protected), follows no symlink,
   and names absent placeholders in `missing_paths`; `make check` asserts that it
   reproduces the example's inputs. The real-sandbox run of the example is skipped
-  here and has not yet run in hosted CI.
+  here; it passed inside Bubblewrap in hosted CI run 39287361487.
 - **Validation integrity.** Protected inputs are restored and added files in
   their directories removed; a control test shows the same tampering would
   otherwise fake an improvement. Claude sessions that exceed the tool profile are
@@ -95,25 +102,80 @@ validation.
 Claude Code keeps retrying an upstream 401, so the gateway stops the run itself;
 both CLIs stop after one non-retryable 400.
 
+## Linux workspace image (Docker Desktop on the development host)
+
+The image defined by `docker/Dockerfile` runs the unchanged runtime on Ubuntu 24.04
+with system Bubblewrap inside Docker. Containers are started with
+`--rm --init --pull never --cap-drop ALL --security-opt no-new-privileges --security-opt seccomp=unconfined --security-opt systempaths=unconfined --pids-limit 4096`
+(the set the probe matrix below established) and run as the non-root account
+`operator` (the invoking user's UID/GID). Recorded on 2026-10-19 with Docker Desktop
+29.8.2 (kernel 7.0.14-linuxkit, aarch64, Docker's builtin seccomp profile, no AppArmor).
+
+- **Probe matrix** (plain `ubuntu:24.04` with bubblewrap 0.9.0, as uid 1000, the
+  repository's own `probe_sandbox()`): default options and `systempaths=unconfined`
+  alone fail with `No permissions to create new namespace`; `systempaths=unconfined`
+  with `CAP_SYS_ADMIN` fails with `pivot_root: Operation not permitted`;
+  `systempaths=unconfined` with `seccomp=unconfined` passes, also with
+  `no-new-privileges` and all capabilities dropped. `--privileged` was not tried.
+- **Bind-mount ownership**: host files appear root-owned inside the container on
+  Docker Desktop; files created inside appear owned by the container user. The state
+  root therefore lives in a named volume, which the image initializes as `operator`,
+  mode 0700.
+- **`make docker-test`**: 220 run, 220 passed, 0 skipped. This is the first run of the
+  complete suite without environment skips: the Bubblewrap negative tests, the root
+  refusal, the shipped example evaluated in Bubblewrap, real-CLI fidelity with the
+  image's Claude Code 2.1.292 and Codex 0.163.0, rendering, and the live native
+  launch through the gateway with the root-owned stand-in CLI. A first run failed two
+  tests because the container account was also called `harness`, so its home
+  coincided with the sandbox's private `/home/harness`; the account was renamed
+  `operator` and the run repeated.
+- **Real CLIs inside Bubblewrap**: `harness doctor` inside the image ran
+  `claude --version` and `codex --version` under the native session profile and both
+  reported their versions. Native rollouts of the real CLIs inside Bubblewrap were not
+  run (they need a credential and `--allow-model-calls`).
+- **Product path from macOS**: `harness-docker evaluate` of the shipped example
+  reported `improved` and eligible, `inspect` read the run back, `diff` returned the
+  approval digest. Adoption was not exercised through the wrapper.
+
+What this does not establish: a container is not a supported non-root Linux host, so
+it closes none of the release gates; the amd64 image was not built or run on this
+host (the manual CI job `linux-workspace-image` builds and tests it on an ubuntu-24.04
+runner; no run of that job was recorded when this was written); Linux hosts running
+the image, Podman and other engines were not tried; `make docker-test` results are
+recorded in `evidence/docker-workspace.json` as what they are.
+
 ## Hosted CI
 
-Manual run [39274083864](https://github.com/devsolux/harness/actions/runs/39274083864)
-(`workflow_dispatch`, commit `ee516dd`, ubuntu-24.04 image 20261012.334.1,
-runner 2.337.0) passed; details are in `evidence/hosted-ci.json`.
+Manual run [39287361487](https://github.com/devsolux/harness/actions/runs/39287361487)
+(`workflow_dispatch` via `make github-workflow`, commit `fccc1b6`, ubuntu-24.04
+image 20261012.334.1, runner 2.337.0) passed; details are in
+`evidence/hosted-ci.json`.
 
-- `offline`: `make check` 15/15 (27 documented routes); `make test` 188 run,
-  185 passed, 3 skipped (the live and real-sandbox tests run in
-  `linux-confinement`; Claude Code is not installed); release status check;
-  clean build and installed-wheel verification with an identical sdist rebuild.
+- `offline`: `make check` 16/16 (27 documented routes, 14 evidence files without
+  machine-local paths); `make test` 193 run, 189 passed, 4 skipped (the live and
+  real-sandbox tests, including the example's, run in `linux-confinement`; Claude
+  Code is not installed); release status check; clean build and installed-wheel
+  verification with an identical sdist rebuild.
 - `linux-confinement`: Bubblewrap 0.9.0-1ubuntu0.3 with a `/usr/bin/bwrap`-only
   AppArmor user-namespace profile. The sandbox probe, all 24
-  `test_project_runner` tests (including this revision's check-preflight and
-  sandbox-visibility tests) and the live native launch through the gateway
-  (stand-in CLI in root-owned `/usr/lib/harness-ci`, loopback provider, zero
-  cost) passed.
+  `test_project_runner` tests, the new shipped-example step and the live native
+  launch through the gateway (stand-in CLI in root-owned `/usr/lib/harness-ci`,
+  loopback provider, zero cost) passed. The example step ran both
+  `ShippedExampleTests` with no skip: `harness evaluate` on
+  `examples/instruction-policy` inside Bubblewrap reported `improved` (baseline 0,
+  candidate 1 of 1 checks) with no model call.
 
-The earlier manual run 39262223263 (commit `e1b63de`) passed the same jobs with
-the previous counts (180 core tests, 22 runner tests). Two runs before it failed
+The workflow now also defines `linux-workspace-image` (ubuntu-24.04, amd64): it builds
+the Linux workspace image with `make docker-build`, loads an AppArmor profile that
+grants the container user namespaces when the runner restricts them, checks
+`make docker-doctor` (sandbox probe and both trusted CLIs inside Bubblewrap) and runs
+`make docker-test`, failing on any skip, and retains `evidence/docker-workspace.json`
+as a run artifact. It has not been dispatched yet; its first result belongs here and
+in `evidence/hosted-ci.json`.
+
+The earlier manual run 39274083864 (commit `ee516dd`) passed with 188 core tests
+and without the example step; run 39262223263 (commit `e1b63de`) passed the same
+jobs with 180 core tests and 22 runner tests. Two runs before them failed
 and led to the fixes: 39258216072 (AppArmor restricted unprivileged user
 namespaces, so the sandbox probe failed) and 39259464608 (the runner's
 `/usr/local/bin` is world-writable, `root:root 777`, so the live test failed
@@ -121,8 +183,10 @@ closed on the stand-in CLI's directory).
 
 ## Not verified
 
-Live acceptance on a supported non-root Linux host outside CI; the real Codex
-CLI and Claude Code inside the sandbox; Codex inner-sandbox nesting;
+Live acceptance on a supported non-root Linux host outside CI; native rollouts of
+the real Codex CLI and Claude Code inside the sandbox (only their version probes ran
+there, in the Linux workspace image); the amd64 workspace image; Codex inner-sandbox
+nesting;
 authenticated provider traffic and real prices; model-quality improvement on
 real tasks; public marketplace installation; upstream provenance. Earlier Linux
 evidence (`sandbox-validation.json`,
@@ -136,8 +200,9 @@ describes the previous build and is kept as history.
 | `evidence/test-results.json` | Core, host and rendering group counts, skips and environment for this build. |
 | `evidence/unit-tests.txt` | Core group log for this build. |
 | `evidence/static-checks.json` | `make check` results and plugin drift check. |
-| `evidence/hosted-ci.json` | Hosted CI run 39274083864: per-job results, test counts, runner and tool versions, the earlier passing run and the two failed runs. |
+| `evidence/hosted-ci.json` | Hosted CI run 39287361487: per-job results, test counts, the shipped example's real-sandbox step, runner and tool versions, the two earlier passing runs and the two failed runs. |
 | `evidence/host-fidelity.json` | Real-CLI fidelity and plugin Skill-loading probes. |
+| `evidence/docker-workspace.json` | `make docker-test` inside the Linux workspace image on this host: every group, 220 run, 220 passed, 0 skipped (the `run_tests.py` summary; the image and flags are described above). |
 | `evidence/distribution.json` | Wheel/sdist verification for this build. |
 | `evidence/sandbox-validation.json` | Previous build: Linux sandbox attempt blocked by private `/proc` mount restriction. |
 | `evidence/host-cli-validation.json`, `evidence/host-plugin-installation.json` | Previous build: Linux metadata and install checks (Claude 2.1.303, Codex 0.163.0). |

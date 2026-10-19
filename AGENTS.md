@@ -55,6 +55,13 @@ instructions and a document disagree, fix the document in the same change.
 - The supported runtime target is non-root Linux with Bubblewrap. On macOS, sandboxed
   commands refuse by design; never weaken a gate to make them run.
 - `make doctor` reports capabilities without installing anything.
+- With Docker available, `make docker-build` builds the Linux workspace image (Ubuntu
+  24.04, Bubblewrap, root-owned host CLIs, the `dist/` wheel) locally and
+  `make docker-test` runs every test group inside it, including the Linux-only
+  sandbox tests; `harness-docker` runs product commands there. The container is a Linux
+  host substitute, never a sandbox or release evidence; it is never pushed, and never
+  started with `--privileged`. Move the pins in `docker/Dockerfile`, `docs/INSTALL.md`
+  and `CHANGELOG.md` together.
 
 ## Everyday commands
 
@@ -64,6 +71,8 @@ instructions and a document disagree, fix the document in the same change.
 | `make test` | Core tests in an isolated clean source copy. |
 | `make test-all` | Every group (real-CLI fidelity and rendering run when available). |
 | `make test-host` / `make probe-hosts` | Zero-cost real Claude Code / Codex fidelity (loopback provider). |
+| `make docker-build` / `make docker-doctor` | Build the Linux workspace image locally from the `dist/` wheel; run the doctor inside it. |
+| `make docker-test` / `make docker-shell` | Every test group inside the image (writes `evidence/docker-workspace.json`); an interactive shell there. |
 | `make build` / `make verify-build` | Refresh / verify generated plugin fields. |
 | `make dist` / `make verify-dist` | Clean wheel + sdist outside the checkout; installed-wheel verification. |
 | `make outdated` | Compare upstream research pins with the latest commits (read-only). |

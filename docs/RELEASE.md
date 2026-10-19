@@ -50,8 +50,8 @@ controls only the separately isolated research commands.
 | Environment | Current scope |
 | --- | --- |
 | Linux, Python 3.12, non-root, working Bubblewrap/prlimit namespaces | Required target for `evaluate` and native `refine`. Hosted CI (ubuntu-24.04, x86_64) passed the Bubblewrap tests and the live native launch with a stand-in CLI; Ubuntu 23.10+ needs the `bwrap` AppArmor profile from INSTALL.md. Acceptance on a supported host outside CI is pending. |
-| macOS (development) | Offline runtime, tests, and real-CLI fidelity probes outside Bubblewrap; `evaluate`/`refine` refuse (no sandbox). |
-| CPU architecture | Pure-Python `py3-none-any` wheel without architecture checks. Verified on Linux x86_64 (hosted CI) and macOS arm64 (offline). Linux arm64 and other architectures are unverified and also depend on Bubblewrap and host-CLI builds. |
+| macOS (development) | Offline runtime, tests, and real-CLI fidelity probes outside Bubblewrap; `evaluate`/`refine` refuse natively (no sandbox). Through the Linux workspace image (`make docker-build`, `harness-docker`) the unchanged runtime runs with Bubblewrap on Ubuntu 24.04 inside Docker Desktop; verified on the arm64 development host (VERIFICATION.md). A container is not a supported release host and closes no gate. |
+| CPU architecture | Pure-Python `py3-none-any` wheel without architecture checks. Verified on Linux x86_64 (hosted CI) and macOS arm64 (offline). Linux arm64 and other architectures are unverified on bare hosts and also depend on Bubblewrap and host-CLI builds. The Linux workspace image builds for linux/arm64 and linux/amd64; the arm64 image was verified through Docker Desktop on the development host; the amd64 image is built and tested by the manual CI job `linux-workspace-image`, whose first run is not yet recorded. |
 | Claude Code 2.1.282, Codex CLI 0.163.0-alpha.10.2 | Argv, instruction/Skill loading and gateway transport verified with a loopback provider. Other versions need re-verification (`make test-host`). |
 | Python 3.13+, Windows, desktop/cloud/mobile surfaces | No support claim. |
 

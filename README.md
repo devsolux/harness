@@ -69,6 +69,7 @@ The original research core owns proposal, probing, composition and experimental 
 - **Python 3.12** on Linux. Other versions and platforms are not production-supported.
 - An installed, version-matched Harness wheel.
 - For `evaluate` and native `refine`: a **non-root Linux account** with a working **Bubblewrap** sandbox that passes `harness doctor`. Missing isolation fails closed; there is no unsafe fallback.
+- On **macOS** (Apple silicon or Intel) or a Linux host without Bubblewrap: the **Linux workspace image** (`make docker-build`, then `harness-docker` in place of `harness`). It runs the unchanged runtime with Bubblewrap on Ubuntu 24.04 inside Docker; the container is a Linux host substitute, not a sandbox. See [INSTALL.md](docs/INSTALL.md#run-on-macos-or-without-bubblewrap-the-linux-workspace-image).
 - For native `refine`: a **root-owned system install** of the host CLI below `/usr` or `/opt` (user-writable installs such as `~/.local/bin` are refused), a provider **API key** you export in your own terminal, and a reviewed `native` configuration section. Subscription logins are not supported for native refinement.
 - Plugin installation does **not** install the Python runtime, the host CLI or credentials.
 
@@ -86,6 +87,33 @@ python3.12 -m venv .venv
 ```
 
 `doctor` is read-only and returns a nonzero status when native prerequisites are missing. The demo makes no model calls and does not modify the invoking project. The runtime has no mandatory third-party Python dependencies.
+
+## Quick start on macOS: the Linux workspace image
+
+`evaluate`, native `refine` and adoption need the Linux sandbox, so on macOS the
+installed `harness` refuses them. From a checkout with Docker Desktop running:
+
+```bash
+make docker-build
+make docker-doctor
+harness-docker doctor --json
+```
+
+`docker-build` builds `harness:1.0.0` (and a `-dev` image for the test suite) from
+the wheel `make dist` just produced: Ubuntu 24.04 for the host's own architecture
+(arm64 or amd64), system Bubblewrap and `prlimit`, and root-owned installs of Claude
+Code 2.1.292 and Codex CLI 0.163.0 that pass the runtime's trusted-executable checks.
+`harness-docker` (installed with the wheel) runs the unchanged `harness` command inside
+that image: it mounts the project, task, configuration and candidate at their real
+absolute paths (read-only unless the command adopts or restores), keeps run state in
+the named volume `harness-state`, passes provider credentials by variable name only
+to `doctor` and `refine`, and gives the container no network except for a
+model-calling `refine`. Prefix every command in the sections below with
+`harness-docker` instead of `harness`; `diff`, `adopt`, `rollback` and `recover`
+additionally need `--mount /absolute/project` before the command (`:ro` suffices for
+`diff`), because their run record, not the command line, names the project. The container is a Linux host substitute:
+Bubblewrap inside it remains the sandbox, and the Docker daemon is root-equivalent on
+the host. Details and troubleshooting: [INSTALL.md](docs/INSTALL.md).
 
 ## Working with a project
 
@@ -190,13 +218,14 @@ make setup
 make check
 make test
 make test-host
+make docker-build docker-test
 make dist verify-dist
 make release-status
 ```
 
-`setup` creates `.venv` with Python 3.12 and the pinned tools; `check` runs syntax, schema, route, link, scenario, ruff and pyright checks; `test` runs the core group in an isolated clean source copy; `test-host` runs the zero-cost real-CLI fidelity probes; `dist` and `verify-dist` build and verify the wheel and sdist.
+`setup` creates `.venv` with Python 3.12 and the pinned tools; `check` runs syntax, schema, route, link, scenario, ruff and pyright checks; `test` runs the core group in an isolated clean source copy; `test-host` runs the zero-cost real-CLI fidelity probes; `dist` and `verify-dist` build and verify the wheel and sdist; `docker-build` and `docker-test` build the Linux workspace image from that wheel and run every test group inside it, including the Linux-only sandbox tests and the live native launch.
 
-**Recorded on this delivery's development host (macOS, Python 3.12.15):** core group 193 run, 189 passed, 4 environment skips; host fidelity 4/4 with Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; rendering 2/2; `make test-all` 199 run, 195 passed, 4 Linux-only skips; `make check` 16/16; 85% coverage of the product layer. See [VERIFICATION.md](docs/VERIFICATION.md) for exact commands and limits.
+**Recorded on this delivery's development host (macOS arm64, Python 3.12.15):** core group 213 run, 209 passed, 4 environment skips; host fidelity 4/4 with Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; rendering 2/2; `make test-all` 219 run, 215 passed, 4 Linux-only skips; `make check` 16/16; 85% coverage of the product layer (earlier revision). Inside the Linux workspace image (Docker Desktop, arm64, Claude Code 2.1.292 and Codex 0.163.0): `make docker-test` 220 run, 220 passed, 0 skips, including the Bubblewrap tests and the live native launch, and `harness-docker evaluate` of the shipped example reports `improved`. See [VERIFICATION.md](docs/VERIFICATION.md) for exact commands and limits.
 
 **Not verified:** live acceptance on a supported non-root Linux host outside CI, authenticated provider traffic, public marketplace installation and complete upstream provenance. These are release blockers, not successes.
 

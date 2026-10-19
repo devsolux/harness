@@ -14,6 +14,7 @@
 | `project/gateway.py` | The only provider route: per-session tokens, credential injection, route/model allowlist, hard request cap, metered token and estimated-cost limits. | Cost is an estimate from configured prices, not a billing cap. |
 | `project/state.py` | Own private immutable identity, evidence comparison, local authentication seals and artifact integrity. | Cached records cannot receive a new execution budget. |
 | `project/promotion.py` | Load verified eligibility, compute the diff, serialize adoption, stage/write/compensate, restore recorded changes. | Requires the exact reviewed digest and unchanged approved inputs. |
+| `project/docker_cli.py` | `harness-docker`: run the unchanged CLI inside the Linux workspace image with identical-path mounts, credential names only, the network policy and fixed non-privileged container flags. | Executes only the container engine; never pulls, builds, falls back or adds `--privileged`. |
 
 ## Data flow
 
@@ -148,3 +149,8 @@ into `harness/_assets`. The source repository keeps one canonical `third_party/`
 tree; it does not duplicate the engine in the plugin. Runtime research dependency
 checkouts and run outputs use explicit/XDG paths, while installed assets remain
 read-only. Optional research commands are separate from product workflows.
+
+`docker/Dockerfile` builds the Linux workspace image for the host's architecture
+(linux/arm64 or linux/amd64) from the `make dist` wheel: Ubuntu 24.04 by digest,
+system Bubblewrap and `prlimit`, and root-owned, version-pinned Claude Code and Codex
+CLI installs. `make docker-build` builds it locally; it is never published.

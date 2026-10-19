@@ -25,6 +25,7 @@ bridge = ["litellm[proxy]==1.95.0", "fastapi==0.139.2", "google-auth==2.56.3"]
 
 [project.scripts]
 harness = "harness.project.cli:main"
+harness-docker = "harness.project.docker_cli:main"
 harness-research = "harness.cli.run_sweep:main"
 harness-judge = "harness.cli.judge:main"
 harness-report = "harness.cli.report:main"

@@ -29,6 +29,40 @@ remain blocked; no public release or tag is claimed.
   including real Bubblewrap tests and the live native launch on ubuntu-24.04;
   recorded in `evidence/hosted-ci.json` (`hosted_ci` gate passed).
 
+### Linux workspace image (this revision)
+
+- `docker/Dockerfile` and `.dockerignore`: Ubuntu 24.04 (manifest digest pinned) with
+  system Bubblewrap and `prlimit`, Claude Code `2.1.292-1` from Anthropic's signed apt
+  repository (key fingerprint checked at build time), Codex CLI `0.163.0` from the
+  release tarballs (SHA-256 pinned for arm64 and amd64) below `/opt/codex`, and the
+  `make dist` wheel; a `dev` stage adds the pinned tools, the rendering extra and the
+  root-owned stand-in CLI. Built locally for the host's architecture by
+  `make docker-build`; never published.
+- `harness-docker` console script (`harness/project/docker_cli.py`): runs the unchanged
+  CLI inside the image with identical-path mounts (project read-only; `diff`,
+  `adopt`, `rollback` and `recover` take it from `--mount`, read-write for the last
+  three), a named state volume, credentials by
+  variable name only for `doctor` and `refine`, `--network none` except a model-calling
+  `refine`, fixed non-privileged flags (`--cap-drop ALL`, `no-new-privileges`,
+  `seccomp=unconfined`, `systempaths=unconfined`), and `--show`.
+- `harness doctor`: `container` detection and `sandbox.advice` mapping known Bubblewrap
+  failures to the exact container flag; non-Linux hosts are pointed at `harness-docker`.
+- Make targets `docker-build`, `docker-doctor`, `docker-test` (every group inside the
+  image, summary in `evidence/docker-workspace.json`) and `docker-shell`; `docker/` and
+  `.dockerignore` join the positive source inventory.
+- Recorded on the macOS arm64 development host with Docker Desktop 29.8.2:
+  `make docker-test` 220 run, 220 passed, 0 skipped (the complete suite without
+  environment skips, including the Bubblewrap negative tests and the live native
+  launch); `harness doctor` inside the image reports both real CLIs trusted and
+  versioned from inside Bubblewrap; `harness-docker evaluate`, `inspect` and `diff` of
+  the shipped example work from macOS. Not release evidence: a container is not a
+  supported non-root Linux host, and no gate changed.
+- CI job `linux-workspace-image` (manual dispatch, ubuntu-24.04): builds the image for
+  linux/amd64, applies an AppArmor profile granting the container user namespaces,
+  checks `make docker-doctor` and runs `make docker-test` (any skip fails), retaining
+  `evidence/docker-workspace.json` as an artifact. `DOCKER_RUN_EXTRA` carries such
+  host-specific `docker run` additions for the `make docker-*` targets. Not yet run.
+
 ### Preflight and operating guidance (this revision)
 
 - `refine --dry-run` and `harness doctor --config` preview the approved checks

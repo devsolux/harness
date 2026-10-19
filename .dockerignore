@@ -1,0 +1,8 @@
+# Build-context allowlist for docker/Dockerfile: the image copies only the wheel,
+# the pinned development requirements and the stand-in native CLI. The checkout,
+# .git, virtual environments, state and everything else never enter the context.
+*
+!dist/harness-*-py3-none-any.whl
+!requirements-dev.txt
+!requirements-render.txt
+!tests/support/fake_native_cli.py

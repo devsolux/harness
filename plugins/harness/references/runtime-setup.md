@@ -40,6 +40,28 @@ uv tool install --python 3.12 'git+https://github.com/devsolux/harness.git@v1.0.
 Never replace a missing release with `main`, an arbitrary branch, or an
 unverified wheel. If version `1.0.0` is unavailable, report that prerequisite.
 
+## Hosts without a Linux sandbox
+
+On macOS, or on Linux without Bubblewrap, `harness doctor` reports `Only Linux has an
+implemented project runner`, and `evaluate`, native `refine` and adoption refuse. The
+supported path is the Linux workspace image: the user builds it once from the Harness
+checkout with `make docker-build` (Docker Desktop or Docker Engine 20.10 or later;
+nothing is pulled or published), and the wheel's `harness-docker` then runs the
+unchanged `harness` command inside it:
+
+```bash
+harness-docker doctor --json
+harness-docker --mount PROJECT_PATH:ro diff RUN_ID --candidate CANDIDATE_ID
+harness-docker --mount PROJECT_PATH adopt RUN_ID --candidate CANDIDATE_ID
+```
+
+Prefix every command with `harness-docker`; `diff`, `adopt`, `rollback` and `recover`
+need `--mount PROJECT_PATH` first (`:ro` suffices for `diff`), because their record,
+not the command line, names the project. The container is a Linux host substitute whose daemon is root-equivalent, not
+an extra sandbox; Bubblewrap inside it remains the boundary. Never pass
+`--privileged`, and report a failed probe inside the image (`sandbox.advice`) as a
+condition to fix, never one to bypass.
+
 ## Read the result accurately
 
 - Runtime absent or wrong version: stop execution and prepare the exact

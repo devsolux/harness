@@ -24,7 +24,13 @@ instructions take precedence over workflow preferences.
 3. Inspect the doctor's actual results. A detected CLI or credential variable
    is not proof of successful authentication, sandbox confinement, or native
    host compatibility. Do not print credentials, inspect token stores, or copy
-   provider secrets into the project, configuration, or chat.
+   provider secrets into the project, configuration, or chat. If the doctor
+   reports `Only Linux has an implemented project runner` (macOS, or Linux without
+   Bubblewrap), the supported path is the Linux workspace image described in
+   [runtime setup](../../references/runtime-setup.md): once the user has built it
+   from the Harness checkout with `make docker-build`, run every `harness` command
+   below through `harness-docker` instead; `diff`, `adopt`, `rollback` and `recover`
+   need `--mount PROJECT_PATH` before the command (`:ro` suffices for `diff`). Never pass `--privileged`.
 4. Run `harness demo --mode parallel --k 1 --json` as the offline smoke test.
    It uses temporary state and makes no model calls or project changes.
    Report failures as failures; a passing demo proves only its offline path.

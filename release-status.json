@@ -80,7 +80,7 @@
       "id": "hosted_ci",
       "status": "passed",
       "evidence": "evidence/hosted-ci.json",
-      "reason": "Manual run 39274083864 (workflow_dispatch, commit ee516dd, ubuntu-24.04 image 20261012.334.1) passed: offline (make check 15/15; make test 188 run, 185 passed, 3 skipped; clean build and installed-wheel verification) and linux-confinement (sandbox probe, 24 runner tests and the live native launch with a stand-in CLI and loopback provider). The earlier passing run 39262223263 and the failed runs 39258216072 and 39259464608 are recorded in the evidence."
+      "reason": "Manual run 39287361487 (workflow_dispatch via make github-workflow, commit fccc1b6, ubuntu-24.04 image 20261012.334.1) passed: offline (make check 16/16; make test 193 run, 189 passed, 4 skipped; clean build and installed-wheel verification) and linux-confinement (sandbox probe, 24 runner tests, the shipped example evaluated inside Bubblewrap with no model calls, and the live native launch with a stand-in CLI and loopback provider). The earlier passing runs 39274083864 and 39262223263 and the failed runs 39258216072 and 39259464608 are recorded in the evidence."
     },
     {
       "id": "public_release",

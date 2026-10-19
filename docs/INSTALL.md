@@ -28,7 +28,8 @@ the missing provenance; public distribution remains gated on that review.
 | Existing-candidate evaluation | Approved candidate and checks, enforced sandbox | Refuses unavailable isolation |
 | Native refinement | Non-root Linux sandbox, root-owned host CLI, provider API key, reviewed `native` section, `--allow-model-calls` | Implemented; live Linux/authenticated acceptance pending |
 | Claude Code/Codex plugin installation | Compatible, separately installed host CLI | Skill loading observed on Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; public Git marketplace unverified |
-| macOS, Windows, other desktop or cloud surfaces | Separate capability and platform verification | No production support claim |
+| macOS (Apple silicon or Intel), Linux without Bubblewrap | Docker and the Linux workspace image (`make docker-build`, `harness-docker`) | The unchanged Linux runtime inside the image; not a release host |
+| Windows, other desktop or cloud surfaces | Separate capability and platform verification | No production support claim |
 
 ## Install the runtime from a verified artifact
 
@@ -66,6 +67,137 @@ uv tool install --python 3.12 'git+https://github.com/devsolux/harness.git@v1.0.
 A verified wheel hash or full release commit provides stronger pinning than a
 tag alone. A missing release must not silently become an installation from
 `main`.
+
+## Run on macOS or without Bubblewrap: the Linux workspace image
+
+`evaluate`, native `refine`, `adopt`, `rollback` and `recover` need the Linux
+sandbox, so the installed `harness` refuses them on macOS and on Linux hosts without
+Bubblewrap (`harness doctor` reports `Only Linux has an implemented project runner`
+and points here). The supported path on such hosts is the **Linux workspace image**:
+the unchanged runtime, system Bubblewrap and `prlimit`, and root-owned host CLIs on
+Ubuntu 24.04, run through Docker. The container is a Linux host substitute, not a
+sandbox: Bubblewrap inside it remains the execution boundary, every runtime check is
+unchanged, and the Docker daemon (Docker Desktop's VM on macOS) is root-equivalent on
+the host. A container is not a supported release host and closes no release gate.
+
+### Build the image
+
+Requirements: Docker Desktop (macOS, Apple silicon or Intel) or Docker Engine 20.10 or
+later (for `--security-opt systempaths`), and a Harness checkout after `make setup`.
+
+```bash
+make docker-build
+make docker-doctor
+```
+
+`docker-build` first runs `make dist`, then builds two local images for the host's own
+architecture from `docker/Dockerfile` with the `dist/` wheel: `harness:1.0.0` and
+`harness:1.0.0-dev` (the pinned development tools, the rendering extra and the
+root-owned stand-in CLI for the live native test). Nothing is pushed. The image pins:
+
+| Input | Pin | Verification at build time |
+| --- | --- | --- |
+| Base image | `ubuntu:24.04` by manifest-list digest (resolves to linux/amd64 or linux/arm64) | Docker verifies the digest |
+| Claude Code | apt package `claude-code=2.1.292-1` from Anthropic's signed stable repository, installed at `/usr/bin/claude` | The repository key's fingerprint must equal `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE` before apt trusts it |
+| Codex CLI | release `rust-v0.163.0`, `codex-{x86_64,aarch64}-unknown-linux-musl.tar.gz`, installed at `/opt/codex/bin/codex` | The SHA-256 of each tarball is pinned in the Dockerfile and checked with `sha256sum -c` |
+| Harness | the wheel `make dist` just built, in `/opt/harness/venv` | Built from the positive-inventory clean export |
+
+Move these pins together (the Dockerfile `ARG`s, this table, CHANGELOG.md) and re-run
+`make docker-test`, whose host-fidelity group re-verifies both CLIs. The container
+account `operator` is created with the invoking user's UID and GID (`DOCKER_UID`,
+`DOCKER_GID`; default 1000), so bind mounts on Linux hosts are owned by it; Harness
+refuses root. It is not called `harness` because `/home/harness` is the private home
+every sandboxed session gets, and the host home must stay distinguishable from it. `DOCKER_PLATFORM=linux/amd64` cross-builds the other architecture;
+running an emulated image is not supported, because Bubblewrap needs the native kernel.
+
+### Run commands through `harness-docker`
+
+The wheel installs `harness-docker` next to `harness`. Put it in front of the unchanged
+command line:
+
+```bash
+harness-docker doctor --json
+harness-docker init --project /absolute/project --json
+harness-docker refine --project /absolute/project --task-file /absolute/work/task.md --config /absolute/work/harness-config.json --mode parallel --k 1 --dry-run --json
+harness-docker evaluate --project /absolute/project --task-file /absolute/work/task.md --config /absolute/work/harness-config.json --candidate-dir /absolute/work/candidate --json
+harness-docker inspect RUN_ID --json
+harness-docker --mount /absolute/project:ro diff RUN_ID --candidate CANDIDATE_ID
+harness-docker --mount /absolute/project adopt RUN_ID --candidate CANDIDATE_ID
+```
+
+The wrapper validates the harness arguments with the runtime's own parser, rewrites
+relative paths to canonical absolute ones, and starts one container per command with
+`--rm --init --pull never --cap-drop ALL --security-opt no-new-privileges --security-opt seccomp=unconfined --security-opt systempaths=unconfined --pids-limit 4096`
+(the Makefile's `docker-*` targets use the same flags). The two `unconfined` options
+are what an unprivileged Bubblewrap needs inside Docker and nothing more: Docker masks
+`/proc` paths, so bwrap cannot mount its private `/proc` (the EPERM already recorded in
+`evidence/sandbox-validation.json`), and Docker's default seccomp profile blocks the
+namespace syscalls (`CAP_SYS_ADMIN` instead does not help; it fails at `pivot_root`).
+The runtime process therefore runs without a seccomp filter, as on a bare Linux host;
+the sessions it starts are still confined by Bubblewrap. `--privileged` is never used,
+and `HARNESS_DOCKER_RUN_ARGS` refuses it.
+
+| What | How it reaches the container |
+| --- | --- |
+| `--project` | Bind-mounted read-only at the same absolute path; `diff`, `adopt`, `rollback` and `recover` take it from `--mount` instead (read-write for the last three) |
+| `--task-file`, `--config`, `--candidate-dir` | Their directories, read-only, at the same paths |
+| `--output` | Its directory, read-write |
+| Run state | The named volume `harness-state` at the container's default state root (`--state-volume NAME`, `HARNESS_DOCKER_STATE_VOLUME`); `--state-dir DIR` or `HARNESS_STATE_DIR` mounts that host directory read-write instead |
+| Credentials | `-e NAME` for `OPENAI_API_KEY`, `CODEX_API_KEY`, `ANTHROPIC_API_KEY` and `HARNESS_<NAME>_API_KEY` variables set in your shell, only for `doctor` and `refine`; the value never appears in the command line |
+| Network | `--network none`, except `refine --allow-model-calls`, whose gateway must reach the provider; sessions stay network-denied by Bubblewrap |
+| Terminal | `-i`, plus `-t` when stdin is a terminal, so the typed adoption digest works |
+
+`diff`, `adopt`, `rollback` and `recover` read the project path from the run or
+adoption record, so pass `--mount /absolute/project` before the command (`--mount
+/absolute/project:ro` for `diff`); `inspect` needs no project. `harness-docker --show ...` prints the exact `docker run` command
+without running it. `--image`, `--engine` (any docker-compatible CLI; only Docker is
+verified) and the variables `HARNESS_DOCKER_IMAGE`, `HARNESS_DOCKER_ENGINE` and
+`HARNESS_DOCKER_RUN_ARGS` override the defaults. The exit status is the inner
+`harness` exit status; a missing engine or image is exit 3 (`unsupported_environment`),
+and the wrapper never pulls an image.
+
+On Docker Desktop, bind-mounted host files appear root-owned inside the container.
+Harness only needs to read the project, so that is fine, but its state root must be
+owned by the running user, which is why the state lives in a named volume by default;
+a pre-existing host `--state-dir` is refused there by the ownership checks. Back the
+volume up with
+`docker run --rm -v harness-state:/state -v "$PWD":/backup ubuntu:24.04 tar -C /state -czf /backup/harness-state.tgz .`
+and keep it with the adopted project, because rollback needs the state root's
+`.integrity-key` and the adoption directory.
+
+### Test everything inside the image
+
+```bash
+make docker-test
+make docker-shell
+```
+
+`docker-test` mounts the checkout read-only, exports the same clean source copy
+`make test` uses, and runs every group inside the dev image: the core group with the
+Linux-only sandbox tests and the shipped example evaluated in Bubblewrap, real-CLI
+fidelity with the image's Claude Code and Codex, rendering, and the live native launch
+through the gateway with the root-owned stand-in CLI (`HARNESS_LIVE_SANDBOX=1`). The
+summary is written to `evidence/docker-workspace.json`.
+
+### Troubleshooting
+
+- `harness-docker doctor --json` (or `make docker-doctor`) reports `container.detected`
+  and, for a failed probe, `sandbox.advice` with the exact flag that is missing:
+  `Can't mount proc` means `systempaths=unconfined` is missing; `No permissions to
+  create new namespace` or `pivot_root: Operation not permitted` means
+  `seccomp=unconfined` is missing.
+- Docker Desktop's Enhanced Container Isolation (a Business setting) can block these
+  options; the probe then fails closed. Do not use `--privileged`.
+- On an Ubuntu 23.10+ Linux *host*, AppArmor restricts unprivileged user namespaces for
+  containers too: the `docker-default` profile denies the mounts Bubblewrap needs, and
+  `apparmor=unconfined` is denied user namespaces. Load a named profile that is
+  otherwise unconfined but grants `userns` (the hosted CI job `linux-workspace-image`
+  in `.github/workflows/ci.yml` shows the exact profile) and pass it with
+  `HARNESS_DOCKER_RUN_ARGS='--security-opt apparmor=PROFILE'` for the wrapper or
+  `DOCKER_RUN_EXTRA='--security-opt apparmor=PROFILE'` for the `make docker-*`
+  targets. On a Linux host, prefer installing Bubblewrap natively.
+- Podman and other engines are untested; `--engine podman` exists, but rootless Podman
+  needs `--security-opt unmask=ALL` instead of `systempaths=unconfined`.
 
 ## Test the plugin from this checkout
 

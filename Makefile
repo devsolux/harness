@@ -29,7 +29,8 @@ GIT_REMOTE_SSH ?= git@github.com:$(GITHUB_FULL).git
 .PHONY: help setup setup-pdf setup-render doctor check lint test test-rendering test-host test-all \
 	build verify-build package source skill dist verify-dist provenance release-status \
 	release-ready outdated probe-hosts stage-marketplace release clean \
-	repo-access install-claude install-codex update-claude update-codex install-claude-local install-codex-local validate-host
+	repo-access install-claude install-codex update-claude update-codex install-claude-local install-codex-local validate-host \
+	docker-build docker-doctor docker-test docker-shell
 
 help:
 	@printf '%s\n' \
@@ -63,6 +64,12 @@ help:
 	  '  stage-marketplace  Copy a self-contained marketplace to $$(LOCAL_MARKETPLACE)' \
 	  '  install-claude-local / install-codex-local  Install from the staged local marketplace' \
 	  '  validate-host   Run strict Claude CLI validation; absence is an error' \
+	  '' \
+	  'Linux workspace image (Docker; for macOS and hosts without Bubblewrap):' \
+	  '  docker-build    Build harness:$(VERSION) and harness:$(VERSION)-dev locally from the dist/ wheel' \
+	  '  docker-doctor   Run harness doctor --json inside the image (sandbox probe included)' \
+	  '  docker-test     Every test group inside the image, incl. the Linux-only and live native sandbox tests' \
+	  '  docker-shell    Interactive shell in the dev image with this checkout read-only at /src' \
 	  '' \
 	  'Private GitHub repository maintenance (explicit, never run by other targets):' \
 	  '  github-auth       gh auth login + gh auth setup-git (credential helper for installs)' \
@@ -203,6 +210,56 @@ install-codex-local: stage-marketplace
 validate-host: verify-build
 	claude plugin validate --strict .
 	claude plugin validate --strict plugins/$(PLUGIN)
+
+# -----------------------------------------------------------------------------
+# Linux workspace image — the unchanged runtime on Ubuntu 24.04 for hosts without
+# Bubblewrap (macOS arm64/x86_64, Linux without bwrap). Built locally, never pushed.
+# -----------------------------------------------------------------------------
+
+DOCKER ?= docker
+DOCKER_IMAGE ?= harness:$(VERSION)
+DOCKER_DEV_IMAGE ?= harness:$(VERSION)-dev
+# Cross-building another architecture: DOCKER_PLATFORM=linux/amd64 (or linux/arm64).
+# Running an emulated image is not supported; Bubblewrap needs the native kernel ABI.
+DOCKER_PLATFORM ?=
+DOCKER_UID ?= $(shell id -u)
+DOCKER_GID ?= $(shell id -g)
+# What an unprivileged Bubblewrap needs inside Docker (verified; see docs/INSTALL.md):
+# an unmasked /proc for its private proc mount and no seccomp filter on the namespace
+# syscalls. Capabilities stay dropped and new privileges are refused. Never --privileged.
+DOCKER_RUN_FLAGS := --rm --init --pull never --cap-drop ALL \
+	--security-opt no-new-privileges --security-opt seccomp=unconfined \
+	--security-opt systempaths=unconfined --pids-limit 4096
+# Host-specific additions, e.g. an AppArmor profile that grants user namespaces on an
+# Ubuntu 23.10+ host: DOCKER_RUN_EXTRA='--security-opt apparmor=harness-docker'
+# (the hosted CI job does this). Never --privileged.
+DOCKER_RUN_EXTRA ?=
+DOCKER_BUILD_ARGS := $(if $(DOCKER_PLATFORM),--platform $(DOCKER_PLATFORM),) \
+	--build-arg HARNESS_VERSION=$(VERSION) \
+	--build-arg HARNESS_UID=$(DOCKER_UID) --build-arg HARNESS_GID=$(DOCKER_GID)
+
+# The image installs the wheel that dist just built, so the two cannot drift.
+docker-build: dist
+	$(DOCKER) build $(DOCKER_BUILD_ARGS) --target runtime -t $(DOCKER_IMAGE) -f docker/Dockerfile .
+	$(DOCKER) build $(DOCKER_BUILD_ARGS) --target dev -t $(DOCKER_DEV_IMAGE) -f docker/Dockerfile .
+	@echo "Built $(DOCKER_IMAGE) and $(DOCKER_DEV_IMAGE) locally. Nothing was published."
+
+docker-doctor:
+	$(DOCKER) run $(DOCKER_RUN_FLAGS) $(DOCKER_RUN_EXTRA) --network none $(DOCKER_IMAGE) harness doctor --json
+
+# Every group in an isolated clean copy inside the image: the Linux-only sandbox tests,
+# the shipped example in Bubblewrap, real-CLI fidelity with the image's CLIs, rendering,
+# and the live native launch with the root-owned stand-in CLI. The checkout is mounted
+# read-only; evidence/ is the only writable path (docker-workspace.json).
+docker-test:
+	$(DOCKER) run $(DOCKER_RUN_FLAGS) $(DOCKER_RUN_EXTRA) --network none \
+		-e HARNESS_LIVE_SANDBOX=1 -e HARNESS_FAKE_NATIVE_CLI=/usr/lib/harness-ci/harness-fake-native-cli \
+		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/evidence:/src/evidence" -w /src \
+		$(DOCKER_DEV_IMAGE) /opt/harness/venv/bin/python scripts/run_tests.py --group all \
+		--evidence /src/evidence/docker-workspace.json
+
+docker-shell:
+	$(DOCKER) run $(DOCKER_RUN_FLAGS) $(DOCKER_RUN_EXTRA) -it -v "$(CURDIR):/src:ro" -w /src $(DOCKER_DEV_IMAGE) bash
 
 # -----------------------------------------------------------------------------
 # GitHub — CLI auth, local repo init, private repo creation, pull/push

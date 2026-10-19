@@ -31,6 +31,7 @@ SOURCE_FILES = (
     "release-status.json",
     ".gitignore",
     ".gitattributes",
+    ".dockerignore",
 )
 SOURCE_DIRECTORIES = (
     "harness",
@@ -45,6 +46,7 @@ SOURCE_DIRECTORIES = (
     ".agents",
     ".github",
     "evidence",
+    "docker",
 )
 REMOVED_PATHS = frozenset(
     {

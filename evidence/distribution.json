@@ -1,7 +1,7 @@
 {
   "artifacts": {
-    "dist/harness-1.0.0-py3-none-any.whl": "5b27b24a04e005254340ea90ab7555e8c0da703e6f45cc5b80a1adbe4571c015",
-    "dist/harness-1.0.0.tar.gz": "aef03ba7773741269b75b85305f9203981a52ac5d1863e3b5176a67e4829aace"
+    "dist/harness-1.0.0-py3-none-any.whl": "221882b48b21cc222eaa83e203f7451ef9dcac364f10cfc1e990e49ba1e9ed52",
+    "dist/harness-1.0.0.tar.gz": "a5bd75c3046ee829485c2daf0d4f871b9a5988f73de90b485869d408730f870d"
   },
   "demo_parallel": {
     "command": "demo",
@@ -37,10 +37,15 @@
     "exit_code": 3,
     "result": {
       "blockers": [
+        "Only Linux with Python 3.12 has an implemented project runner. On macOS or another host, run the same commands through the Linux workspace image with harness-docker (see INSTALL.md).",
         "Live native acceptance (authenticated Codex and Claude end-to-end runs on a supported non-root Linux host) has not been recorded for this build.",
         "Native model execution additionally needs a reviewed native configuration, a provider credential in the terminal and `refine --allow-model-calls`."
       ],
       "command": "doctor",
+      "container": {
+        "detected": false,
+        "evidence": []
+      },
       "hosts": {
         "claude": {
           "binary": null,
@@ -74,6 +79,9 @@
       "research_assets_available": true,
       "runtime_supported": false,
       "sandbox": {
+        "advice": [
+          "This host has no Linux sandbox. Run the same command through the Linux workspace image: harness-docker COMMAND ... (built from the checkout with make docker-build; see INSTALL.md)."
+        ],
         "available": false,
         "binary": null,
         "mechanism": "bubblewrap",

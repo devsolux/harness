@@ -1,0 +1,15 @@
+{
+  "group": "all",
+  "status": "passed",
+  "tests_run": 220,
+  "passed": 220,
+  "failures": [],
+  "errors": [],
+  "skipped": [],
+  "seconds": 59.031,
+  "exported_source_files": 193,
+  "python": "3.12.3",
+  "platform": "Linux-7.0.14-linuxkit-aarch64-with-glibc2.39",
+  "uid": 501,
+  "recorded_at": "2026-10-19T19:27:57.710897+00:00"
+}

@@ -1,13 +1,13 @@
 {
-  "build": "1.0.0 native-execution revision with project-aware init and the shipped-example lifecycle test",
-  "runtime_source_sha256": "0a9c43410a992823b279660c939f8e2d28e4f5dc732880ac74a2ae9d2829e9e2",
-  "command": "python scripts/run_tests.py --group {core,host,rendering}",
+  "build": "1.0.0 Linux workspace image revision (harness-docker, container-aware doctor)",
+  "runtime_source_sha256": "b973fdaeef4b12513be70dd72f63136e2c707e9fd610e24f8725087b20e8aea7",
+  "command": "python scripts/run_tests.py --group {core,host,rendering,all} --evidence ...",
   "groups": {
     "core": {
       "group": "core",
       "status": "passed",
-      "tests_run": 193,
-      "passed": 189,
+      "tests_run": 213,
+      "passed": 209,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -28,12 +28,12 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 31.159,
-      "exported_source_files": 188,
+      "seconds": 31.383,
+      "exported_source_files": 193,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T15:29:32.557170+00:00"
+      "recorded_at": "2026-10-19T19:36:10.677121+00:00"
     },
     "host": {
       "group": "host",
@@ -43,12 +43,12 @@
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 9.764,
-      "exported_source_files": 188,
+      "seconds": 9.652,
+      "exported_source_files": 193,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T15:29:42.421110+00:00"
+      "recorded_at": "2026-10-19T19:33:20.231305+00:00"
     },
     "rendering": {
       "group": "rendering",
@@ -58,18 +58,18 @@
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 0.248,
-      "exported_source_files": 188,
+      "seconds": 0.25,
+      "exported_source_files": 193,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T15:29:42.894047+00:00"
+      "recorded_at": "2026-10-19T19:33:20.700614+00:00"
     },
     "all": {
       "group": "all",
       "status": "passed",
-      "tests_run": 199,
-      "passed": 195,
+      "tests_run": 219,
+      "passed": 215,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -90,24 +90,37 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 42.179,
-      "exported_source_files": 188,
+      "seconds": 40.299,
+      "exported_source_files": 193,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T15:30:25.204096+00:00"
+      "recorded_at": "2026-10-19T19:36:51.101569+00:00"
     }
   },
-  "note": "Skipped tests are not passes. Host group used real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 against a loopback provider.",
+  "note": "Skipped tests are not passes. Host group used the development host's real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 against a loopback provider. The four core/all skips are the Linux-only sandbox tests; every one of them ran and passed inside the Linux workspace image (docker_workspace).",
   "make_test_all": {
     "command": "python scripts/run_tests.py --group all (the make test-all recipe)",
     "python": ".venv (make setup-render)",
-    "tests_run": 199,
-    "passed": 195,
+    "tests_run": 219,
+    "passed": 215,
     "skipped": 4,
     "failures": 0,
     "errors": 0,
-    "note": "All four groups re-run after the project-aware init fix, the shipped-example lifecycle tests and the evidence-path check."
+    "note": "All four groups re-run after adding harness-docker, the container-aware doctor and their tests."
+  },
+  "docker_workspace": {
+    "command": "make docker-test (python scripts/run_tests.py --group all inside harness:1.0.0-dev with HARNESS_LIVE_SANDBOX=1)",
+    "evidence": "evidence/docker-workspace.json",
+    "engine": "Docker Desktop 29.8.2, kernel 7.0.14-linuxkit, aarch64, builtin seccomp profile, no AppArmor",
+    "image": "harness:1.0.0-dev from docker/Dockerfile: Ubuntu 24.04 (digest-pinned), bubblewrap 0.9.0, Claude Code 2.1.292-1, Codex CLI 0.163.0, the dist/ wheel",
+    "run_flags": "--rm --init --pull never --cap-drop ALL --security-opt no-new-privileges --security-opt seccomp=unconfined --security-opt systempaths=unconfined --pids-limit 4096 --network none",
+    "tests_run": 220,
+    "passed": 220,
+    "skipped": 0,
+    "failures": 0,
+    "errors": 0,
+    "note": "The complete suite without environment skips, including the Bubblewrap negative tests, the shipped example in Bubblewrap, real-CLI fidelity with the image's CLIs and the live native launch. A container is not a supported non-root Linux host; this closes no release gate."
   },
   "coverage": {
     "tool": "coverage 7.10.7 (scratch environment, not a pinned project tool)",
@@ -116,6 +129,6 @@
     "lowest": {
       "harness/project/runner.py": 75
     },
-    "note": "Measured on an earlier revision, before the refine --dry-run temporary-path fix, the static preflight revision and the project-aware init revision; not re-measured. runner.py gaps are the live Linux Bubblewrap launch/probe paths, which cannot execute on macOS."
+    "note": "Measured on an earlier revision, before the refine --dry-run temporary-path fix, the static preflight revision, the project-aware init revision and the Linux workspace image revision; not re-measured. runner.py gaps are the live Linux Bubblewrap launch/probe paths, which cannot execute on macOS outside the workspace image."
   }
 }

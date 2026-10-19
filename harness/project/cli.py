@@ -372,6 +372,7 @@ def _doctor(expected_version: str, config_path: Path | None = None) -> tuple[dic
     from .. import config
 
     sandbox = runner.probe_sandbox()
+    container = runner.container_context()
     selected = RunConfig.load(config_path) if config_path is not None else None
     hosts = {
         host: runner.host_info(
@@ -401,7 +402,8 @@ def _doctor(expected_version: str, config_path: Path | None = None) -> tuple[dic
         "runtime_supported": runtime_ok,
         "version_matches": expected_version == __version__,
         "hosts": hosts,
-        "sandbox": sandbox.to_dict(),
+        "container": container,
+        "sandbox": {**sandbox.to_dict(), "advice": runner.sandbox_advice(sandbox)},
         "offline_demo_available": True,
         "research_assets_available": config.THIRD_PARTY.is_dir(),
         "native_execution_implemented": True,
@@ -414,6 +416,13 @@ def _doctor(expected_version: str, config_path: Path | None = None) -> tuple[dic
             "provider credential in the terminal and `refine --allow-model-calls`.",
         ],
     }
+    if not runtime_ok:
+        result["blockers"].insert(
+            0,
+            "Only Linux with Python 3.12 has an implemented project runner. On macOS or another "
+            "host, run the same commands through the Linux workspace image with harness-docker "
+            "(see INSTALL.md).",
+        )
     if selected is not None:
         readiness = _native_readiness(selected)
         checks = _check_readiness(selected, None)
