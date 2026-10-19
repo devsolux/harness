@@ -39,7 +39,8 @@ private temporary work root outside the project:
    (nonzero cost cap and token prices; `max_sessions` and `max_model_calls` at
    least the forecast minimum); credential destination is the provider's own host
    unless `--allow-upstream` names it; the credential variable is set; the host CLI
-   is a root-owned system install and reports a version inside the sandbox. Its
+   is a root-owned system install (its directory chain has no group or world
+   write) and reports a version inside the sandbox. Its
    path, version and SHA-256 enter the run identity (`native_host`).
 2. **Run identity.** The sealed manifest binds project, snapshot, task, config
    (including `native` and `protected_paths`), runtime source digest and host.

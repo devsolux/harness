@@ -1,9 +1,10 @@
 # Harness release decision
 
 **Decision: do not publish or advertise this artifact as production ready.**
-The requested name/version are applied consistently. This is an implemented
-offline foundation with explicit missing native functionality, not a completed
-two-host refinement release. `release-status.json` is the machine-readable gate
+The requested name/version are applied consistently. Native Codex and
+Claude Code refinement is implemented and hosted CI passes, but live acceptance
+on a supported host with an authenticated provider is still missing, so this is
+not a completed two-host refinement release. `release-status.json` is the machine-readable gate
 record. `scripts/check_release.py --require-ready` must fail while any mandatory
 gate remains unresolved. Editing the record is not a substitute for evidence.
 
@@ -48,15 +49,18 @@ controls only the separately isolated research commands.
 
 | Environment | Current scope |
 | --- | --- |
-| Linux, Python 3.12, non-root, working Bubblewrap/prlimit namespaces | Required target for `evaluate` and native `refine`; live acceptance pending. |
+| Linux, Python 3.12, non-root, working Bubblewrap/prlimit namespaces | Required target for `evaluate` and native `refine`. Hosted CI (ubuntu-24.04, x86_64) passed the Bubblewrap tests and the live native launch with a stand-in CLI; Ubuntu 23.10+ needs the `bwrap` AppArmor profile from INSTALL.md. Acceptance on a supported host outside CI is pending. |
 | macOS (development) | Offline runtime, tests, and real-CLI fidelity probes outside Bubblewrap; `evaluate`/`refine` refuse (no sandbox). |
+| CPU architecture | Pure-Python `py3-none-any` wheel without architecture checks. Verified on Linux x86_64 (hosted CI) and macOS arm64 (offline). Linux arm64 and other architectures are unverified and also depend on Bubblewrap and host-CLI builds. |
 | Claude Code 2.1.282, Codex CLI 0.163.0-alpha.10.2 | Argv, instruction/Skill loading and gateway transport verified with a loopback provider. Other versions need re-verification (`make test-host`). |
 | Python 3.13+, Windows, desktop/cloud/mobile surfaces | No support claim. |
 
 The earlier Linux evidence is retained: root execution was refused as designed,
 and an unprivileged attempt was blocked by the host's private `/proc` mount
 restriction (`evidence/sandbox-validation.json`). That restriction was not
-bypassed and is still why live confinement acceptance is open.
+bypassed. Hosted CI has since passed the confinement tests on ubuntu-24.04
+(`evidence/hosted-ci.json`); live confinement acceptance stays open until a
+supported non-root host outside CI passes them.
 
 ## Reproduce the local build
 
@@ -90,6 +94,11 @@ verify exact artifact checksums, and review the gate evidence. Create and protec
 the `v1.0.0` tag only from those approved bytes. Authenticate any published checksum
 or signature through the maintainer's trusted release channel. The four desired
 public install commands remain proposed until that process succeeds.
+
+Agents never tag, release or publish (see [AGENTS.md](../AGENTS.md)). Source
+changes reach GitHub only through `make github-push`, which refuses a branch
+other than `main` (`GITHUB_COMMIT_FILE` supplies a multi-line message), and the
+workflow runs only when dispatched (`gh workflow run ci.yml --ref main`).
 
 ## Official reference snapshots
 

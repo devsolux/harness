@@ -50,6 +50,15 @@ namespaces, cleans the environment, and disables global Git configuration/hooks.
 No outbound network is exposed. Merely copying a project or using a Git worktree
 does not replace these capability boundaries.
 
+Harness never changes host security settings. On Ubuntu 23.10 and later, AppArmor
+restricts unprivileged user namespaces, so the probe fails closed until an
+administrator allows them for Bubblewrap. Grant them to `/usr/bin/bwrap` alone
+with a dedicated profile ([INSTALL.md](INSTALL.md)) rather than setting
+`kernel.apparmor_restrict_unprivileged_userns=0` for every program. The profile
+leaves `bwrap` otherwise unconfined, as it was, and only lets it create its
+namespaces; the sandbox still drops capabilities and disables nested user
+namespaces. The hosted CI job applies the same profile.
+
 Wall time includes materialization and sandbox startup, stdout/stderr are bounded,
 and cancellation/timeouts terminate the supervised process group. PID namespace
 teardown handles children that detach from that group. Invalid UTF-8 cannot expand
@@ -94,7 +103,10 @@ A native session uses the offline profile with exactly these differences:
   CPU time up to 8x wall time. Wall time stays the hard bound. A watchdog stops a
   session whose workspace exceeds 256 MiB; there is no aggregate cgroup quota.
 - The host executable must be a root-owned, non-writable system install below
-  `/usr` or `/opt`; user-writable installs are refused rather than mounted.
+  `/usr` or `/opt`, and its directory and every ancestor must be root-owned
+  without group or world write; anything else is refused rather than mounted.
+  A world-writable directory such as `/usr/local/bin` on GitHub's ubuntu-24.04
+  image (`root:root 777`) is refused for that reason.
 
 Codex runs with its own `workspace-write` sandbox and `network_access=false` as
 defense in depth. Whether Codex's inner sandbox can initialize inside the outer
@@ -188,6 +200,16 @@ evidence is removed. Retain the state-root `.integrity-key` and the complete
 adoption directory: `transaction.json`, `journal.json`, `backups/` and `staged/`.
 Use the matching supported runtime and state schema. Keeping only backup bytes
 or a transaction folder without the root key cannot restore a transaction.
+
+## Continuous integration
+
+The workflow (`.github/workflows/ci.yml`) runs only when dispatched manually,
+grants `contents: read`, pins every action to a commit SHA, reads no repository
+secrets and publishes nothing; it only retains unpublished candidate
+distributions as a 14-day run artifact. `make check` enforces the trigger,
+permission, pinning and no-publishing rules. The live native test uses a
+stand-in CLI and a loopback fake provider, so CI never holds a provider
+credential or makes a model call.
 There is no automatic expiry, background deletion, cloud
 sharing, or trusted experience import. Owner-requested removal of an entire
 project state namespace removes its records and rollback capability; never remove

@@ -1,9 +1,10 @@
 # Harness verification
 
 **Release decision: BLOCKED.** The results below verify the implemented native
-path, the offline foundation and real host-CLI fidelity on the development host.
-They do not include live Bubblewrap acceptance on Linux or an authenticated
-provider run. The machine-readable record is [release-status.json](../release-status.json);
+path, the offline foundation and real host-CLI fidelity on the development host,
+and hosted CI ran the real Bubblewrap tests and the live native launch (stand-in
+CLI) on ubuntu-24.04. They do not include acceptance on a supported non-root
+Linux host outside CI or an authenticated provider run. The machine-readable record is [release-status.json](../release-status.json);
 [RELEASE.md](RELEASE.md) lists the remaining acceptance work.
 
 ## Environment
@@ -12,17 +13,18 @@ macOS 27.0.1 arm64, Python **3.12.15** (pinned tools from `requirements-dev.txt`
 non-root account, no Bubblewrap. Claude Code **2.1.282** and Codex CLI
 **0.163.0-alpha.10.2** were installed in the user's home (not trusted for the
 product sandbox, which correctly refuses them). Recorded on 2026-10-19.
+Hosted CI ran on GitHub's ubuntu-24.04 x86_64 image (see Hosted CI below).
 
 ## Commands and results
 
 | Command | Result |
 | --- | --- |
-| `make check` | 14/14 checks passed: syntax, JSON, plugin schema/payload, Skills, 27 documented command routes, links, release identity, 47 asset hashes, scenarios, shell, workflow, ruff, pyright (0 errors). |
-| `make test` (core group, isolated clean copy) | 179 run, **176 passed**, 0 failures, 0 errors, 3 skipped. |
+| `make check` | 15/15 checks passed: syntax, JSON, plugin schema/payload, Skills, 27 documented command routes, links, release identity, 47 asset hashes, pin references, scenarios, shell, workflow (`workflow_dispatch` only), ruff, pyright (0 errors). |
+| `make test` (core group, isolated clean copy) | 180 run, **177 passed**, 0 failures, 0 errors, 3 skipped. |
 | `make test-host` | 4 run, **4 passed** (real Claude Code and Codex). |
 | `make test-rendering` | 2 run, **2 passed** (openpyxl 3.1.5, python-pptx 1.0.2). |
-| `make test-all` (after `make setup-render`) | 185 run, **182 passed**, 0 failures, 0 errors, 3 skipped (the same Linux-only skips). Repeated twice with identical results. |
-| Coverage of `harness/project` | **85%** overall (coverage 7.10.7 in a scratch environment); lowest `runner.py` 75%, whose gaps are the live Linux Bubblewrap launch/probe paths. |
+| `make test-all` (after `make setup-render`) | 186 run, **183 passed**, 0 failures, 0 errors, 3 skipped (the same Linux-only skips). Repeated twice with identical results. |
+| Coverage of `harness/project` | **85%** overall (coverage 7.10.7 in a scratch environment); lowest `runner.py` 75%, whose gaps are the live Linux Bubblewrap launch/probe paths. Measured before the one-line `refine --dry-run` temporary-path fix; not re-measured. |
 | `make probe-hosts` | All fidelity checks passed for both hosts ([host-fidelity.json](../evidence/host-fidelity.json)). |
 | `make dist verify-dist` | See [distribution.json](../evidence/distribution.json). |
 

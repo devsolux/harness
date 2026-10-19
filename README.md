@@ -196,7 +196,7 @@ make release-status
 
 `setup` creates `.venv` with Python 3.12 and the pinned tools; `check` runs syntax, schema, route, link, scenario, ruff and pyright checks; `test` runs the core group in an isolated clean source copy; `test-host` runs the zero-cost real-CLI fidelity probes; `dist` and `verify-dist` build and verify the wheel and sdist.
 
-**Recorded on this delivery's development host (macOS, Python 3.12.15):** core group 179 run, 176 passed, 3 environment skips; host fidelity 4/4 with Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; rendering 2/2; `make test-all` 185 run, 182 passed, 3 Linux-only skips; `make check` 14/14; 85% coverage of the product layer. See [VERIFICATION.md](docs/VERIFICATION.md) for exact commands and limits.
+**Recorded on this delivery's development host (macOS, Python 3.12.15):** core group 180 run, 177 passed, 3 environment skips; host fidelity 4/4 with Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; rendering 2/2; `make test-all` 186 run, 183 passed, 3 Linux-only skips; `make check` 15/15; 85% coverage of the product layer. See [VERIFICATION.md](docs/VERIFICATION.md) for exact commands and limits.
 
 **Not verified:** live acceptance on a supported non-root Linux host outside CI, authenticated provider traffic, public marketplace installation and complete upstream provenance. These are release blockers, not successes.
 

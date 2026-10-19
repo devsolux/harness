@@ -196,7 +196,7 @@ make release-status
 
 `setup`, Python 3.12 ve sabitlenmiş araçlarla `.venv` oluşturur; `check` sözdizimi, şema, rota, bağlantı, senaryo, Ruff ve Pyright kontrollerini çalıştırır; `test` çekirdek grubu yalıtılmış temiz bir kaynak kopyasında çalıştırır; `test-host` gerçek CLI'larla ücretsiz sadakat denemelerini çalıştırır; `dist` ve `verify-dist` wheel ile sdist'i oluşturur ve doğrular.
 
-**Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS, Python 3.12.15):** çekirdek grup 179 çalıştırıldı, 176 geçti, 3 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 4/4; görüntüleme 2/2; `make test-all` 185 çalıştırıldı, 182 geçti, yalnızca Linux'ta çalışabilen 3 test atlandı; `make check` 14/14; ürün katmanında %85 kapsama. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
+**Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS, Python 3.12.15):** çekirdek grup 180 çalıştırıldı, 177 geçti, 3 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 4/4; görüntüleme 2/2; `make test-all` 186 çalıştırıldı, 183 geçti, yalnızca Linux'ta çalışabilen 3 test atlandı; `make check` 15/15; ürün katmanında %85 kapsama. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
 
 **Doğrulanmadı:** CI dışında desteklenen root olmayan bir Linux ana makinesinde canlı kabul, kimliği doğrulanmış sağlayıcı trafiği, herkese açık marketplace kurulumu ve yukarı akış kaynaklarının tam kökeni. Bunlar başarı değil, sürüm engelleridir.
 

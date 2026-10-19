@@ -196,7 +196,7 @@ make release-status
 
 `setup` erzeugt `.venv` mit Python 3.12 und den gepinnten Werkzeugen; `check` führt Syntax-, Schema-, Routen-, Link-, Szenario-, Ruff- und Pyright-Prüfungen aus; `test` startet die Kerngruppe in einer isolierten sauberen Quellkopie; `test-host` führt die kostenfreien Treueprüfungen mit den echten CLIs aus; `dist` und `verify-dist` bauen und prüfen Wheel und Sdist.
 
-**Erfasst auf dem Entwicklungshost dieser Lieferung (macOS, Python 3.12.15):** Kerngruppe 179 ausgeführt, 176 bestanden, 3 umgebungsbedingt übersprungen; Host-Treue 4/4 mit Claude Code 2.1.282 und Codex 0.163.0-alpha.10.2; Rendering 2/2; `make test-all` 185 ausgeführt, 182 bestanden, 3 nur unter Linux ausführbare übersprungen; `make check` 14/14; 85 % Abdeckung der Produktschicht. Exakte Befehle und Grenzen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
+**Erfasst auf dem Entwicklungshost dieser Lieferung (macOS, Python 3.12.15):** Kerngruppe 180 ausgeführt, 177 bestanden, 3 umgebungsbedingt übersprungen; Host-Treue 4/4 mit Claude Code 2.1.282 und Codex 0.163.0-alpha.10.2; Rendering 2/2; `make test-all` 186 ausgeführt, 183 bestanden, 3 nur unter Linux ausführbare übersprungen; `make check` 15/15; 85 % Abdeckung der Produktschicht. Exakte Befehle und Grenzen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
 
 **Nicht verifiziert:** Live-Abnahme auf einem unterstützten Nicht-Root-Linux-Host außerhalb der CI, authentifizierter Provider-Verkehr, öffentliche Marketplace-Installation und vollständige Herkunft der Upstream-Quellen. Dies sind Release-Blocker, keine Erfolge.
 
