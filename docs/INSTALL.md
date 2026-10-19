@@ -197,7 +197,10 @@ Native refinement needs, on a **non-root Linux** account:
 2. A **root-owned system install** of the host CLI below `/usr` or `/opt`, for
    example an administrator's `npm install -g` into `/usr/local`. Harness refuses
    user-writable installs such as `~/.local/bin`, because the CLI's own bytes run
-   with the sandbox's rights.
+   with the sandbox's rights. The CLI's directory and every parent directory must
+   also be root-owned without group or world write; otherwise native `refine`
+   refuses it ("Toolchain mounts and their ancestors must be root-owned directories
+   without public writes"). Check with `stat -c '%U:%G %a %n'` on each directory.
 3. A provider **API key** (Codex: `OPENAI_API_KEY` or `CODEX_API_KEY`; Claude:
    `ANTHROPIC_API_KEY`; or `HARNESS_<NAME>_API_KEY`) exported in your terminal for
    the command. ChatGPT/Claude.ai subscription logins, Bedrock and Vertex are not

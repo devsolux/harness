@@ -32,7 +32,7 @@
       "id": "real_linux_confinement",
       "status": "blocked",
       "evidence": "evidence/sandbox-validation.json",
-      "reason": "No supported Linux sandbox was available to this delivery. The previous unprivileged Linux attempt was blocked by the host's private /proc mount restriction (EPERM). The CI linux-confinement job now also runs the live native launch test; it has not executed."
+      "reason": "Hosted ubuntu-24.04 run 39259464608 passed the sandbox probe and all 22 test_project_runner tests with real Bubblewrap (AppArmor userns profile for /usr/bin/bwrap). The live native launch test has not passed yet, and no supported non-root Linux host outside CI was validated. The previous unprivileged Linux attempt was blocked by the host's private /proc mount restriction (EPERM)."
     },
     {
       "id": "native_provider_transport",
@@ -80,7 +80,7 @@
       "id": "hosted_ci",
       "status": "pending",
       "evidence": ".github/workflows/ci.yml",
-      "reason": "First hosted run (push, run 39258216072, commit ff5bccd): offline passed; linux-confinement failed at the sandbox probe because the ubuntu-24.04 runner's AppArmor restricts unprivileged user namespaces. The workflow now runs on workflow_dispatch only and loads a /usr/bin/bwrap-only AppArmor profile; it has not been re-run."
+      "reason": "Run 39258216072 (push, ff5bccd): offline passed; linux-confinement failed at the sandbox probe (ubuntu-24.04 AppArmor restricts unprivileged user namespaces). Run 39259464608 (workflow_dispatch, 2584d7d) with a /usr/bin/bwrap-only AppArmor profile: offline passed; linux-confinement passed the probe and 22 runner tests, then the live native test failed closed on the stand-in CLI's /usr/local/bin directory chain. The stand-in now installs under /usr/lib/harness-ci; not re-run."
     },
     {
       "id": "public_release",

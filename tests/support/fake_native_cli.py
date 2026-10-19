@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """A stand-in native CLI for live Linux sandbox acceptance (no model, no credential).
 
-CI installs it root-owned (for example as /usr/local/bin/harness-fake-native-cli) so
+CI installs it root-owned (as /usr/lib/harness-ci/harness-fake-native-cli) so
 ``runner.run_native`` admits it as a trusted host executable. Inside the real
 Bubblewrap launch it reports what it can observe and emits one Codex-style JSONL
 result: whether the gateway forwarder answers, whether any other network route

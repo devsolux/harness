@@ -2,7 +2,8 @@
 
 Runs only with HARNESS_LIVE_SANDBOX=1, a passing sandbox probe, and a root-owned
 stand-in CLI named by HARNESS_FAKE_NATIVE_CLI (tests/support/fake_native_cli.py
-installed under /usr/local/bin). It never contacts a real provider: the gateway's
+installed in a root-owned directory such as /usr/lib/harness-ci, whose ancestors are
+root-owned without group/world write). It never contacts a real provider: the gateway's
 upstream is a loopback fake. A skip here is not acceptance.
 """
 

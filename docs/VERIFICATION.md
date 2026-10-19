@@ -89,7 +89,14 @@ provenance. The first hosted run (push-triggered run 39258216072 on commit
 the ubuntu-24.04 runner's AppArmor restricts unprivileged user namespaces
 (`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`). The workflow
 now loads a `/usr/bin/bwrap`-only AppArmor profile and runs on
-`workflow_dispatch` only; it has not been re-run yet. Earlier Linux evidence (`sandbox-validation.json`,
+`workflow_dispatch` only. The dispatched run 39259464608 on commit `2584d7d`
+passed `offline` (`make check` 15/15; `make test` 180 run, 177 passed, 3
+skipped; clean build and installed-wheel verification) and, in
+`linux-confinement`, the sandbox probe and all 22 `test_project_runner` tests
+with real Bubblewrap. The live native test then failed closed: the stand-in CLI's
+`/usr/local/bin` directory chain did not pass the root-owned, no-public-write
+check. CI now installs it under `/usr/lib/harness-ci`; that has not run yet.
+Earlier Linux evidence (`sandbox-validation.json`,
 `host-cli-validation.json`, `host-plugin-installation.json`, `baseline-tests.txt`)
 describes the previous build and is kept as history.
 

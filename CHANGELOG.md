@@ -54,6 +54,10 @@ remain blocked; no public release or tag is claimed.
   (`Failed RTM_NEWADDR: Operation not permitted`). The job now loads an AppArmor
   profile that grants user namespaces to `/usr/bin/bwrap` only; `docs/INSTALL.md`
   documents the same host setup.
+- CI's live native test installed the stand-in CLI in `/usr/local/bin`, whose
+  directory chain on the hosted runner fails the trusted-executable check (root-owned,
+  no group/world write), so the test failed closed. It now uses a dedicated
+  root-owned `/usr/lib/harness-ci` and logs the ownership of both chains.
 - CI hard-coded the version in distribution paths and the artifact name; it now
   reads it from `pyproject.toml`, and runs `make check` and `make test` instead of
   a partial lint and an in-checkout test discovery.

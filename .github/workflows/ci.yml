@@ -98,10 +98,16 @@ jobs:
         run: |
           python -c 'import json,sys; from harness.project.runner import probe_sandbox; status=probe_sandbox(); print(json.dumps(status.to_dict())); sys.exit(0 if status.available else 1)'
           python -m unittest discover -s tests -p test_project_runner.py -v
+      # The trusted-executable check needs the CLI's directory and every ancestor to be
+      # root-owned without group/world write. The runner's /usr/local/bin chain failed it
+      # (run 39259464608), so the stand-in goes to a dedicated directory below /usr/lib;
+      # the stat line records the ownership of both chains in the log.
       - name: Live native launch through the gateway (stand-in CLI, loopback provider)
         run: |
-          sudo install -m 0755 -o root -g root tests/support/fake_native_cli.py /usr/local/bin/harness-fake-native-cli
-          HARNESS_LIVE_SANDBOX=1 HARNESS_FAKE_NATIVE_CLI=/usr/local/bin/harness-fake-native-cli \
+          stat -c '%U:%G %a %n' /usr/local/bin /usr/local /usr/lib /usr /
+          sudo install -d -m 0755 -o root -g root /usr/lib/harness-ci
+          sudo install -m 0755 -o root -g root tests/support/fake_native_cli.py /usr/lib/harness-ci/harness-fake-native-cli
+          HARNESS_LIVE_SANDBOX=1 HARNESS_FAKE_NATIVE_CLI=/usr/lib/harness-ci/harness-fake-native-cli \
             python -m unittest discover -s tests -p test_native_sandbox_live.py -v
 
   release-evidence:
