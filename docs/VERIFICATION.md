@@ -87,22 +87,27 @@ both CLIs stop after one non-retryable 400.
 
 ## Hosted CI
 
-Manual run [39262223263](https://github.com/devsolux/harness/actions/runs/39262223263)
-(`workflow_dispatch`, commit `e1b63de`, ubuntu-24.04 image 20261012.601)
-passed; details are in `evidence/hosted-ci.json`.
+Manual run [39274083864](https://github.com/devsolux/harness/actions/runs/39274083864)
+(`workflow_dispatch`, commit `ee516dd`, ubuntu-24.04 image 20261012.334.1,
+runner 2.337.0) passed; details are in `evidence/hosted-ci.json`.
 
-- `offline`: `make check` 15/15; `make test` 180 run, 177 passed, 3 skipped (the
-  live and real-sandbox tests run in `linux-confinement`; Claude Code is not
-  installed); clean build and installed-wheel verification.
-- `linux-confinement`: Bubblewrap 0.9.0 with a `/usr/bin/bwrap`-only AppArmor
-  user-namespace profile. The sandbox probe, all 22 `test_project_runner` tests
-  and the live native launch through the gateway (stand-in CLI, loopback
-  provider, zero cost) passed.
+- `offline`: `make check` 15/15 (27 documented routes); `make test` 188 run,
+  185 passed, 3 skipped (the live and real-sandbox tests run in
+  `linux-confinement`; Claude Code is not installed); release status check;
+  clean build and installed-wheel verification with an identical sdist rebuild.
+- `linux-confinement`: Bubblewrap 0.9.0-1ubuntu0.3 with a `/usr/bin/bwrap`-only
+  AppArmor user-namespace profile. The sandbox probe, all 24
+  `test_project_runner` tests (including this revision's check-preflight and
+  sandbox-visibility tests) and the live native launch through the gateway
+  (stand-in CLI in root-owned `/usr/lib/harness-ci`, loopback provider, zero
+  cost) passed.
 
-Two earlier runs failed and led to the fixes: 39258216072 (AppArmor restricted
-unprivileged user namespaces, so the sandbox probe failed) and 39259464608 (the
-runner's `/usr/local/bin` is world-writable, `root:root 777`, so the live test
-failed closed on the stand-in CLI's directory).
+The earlier manual run 39262223263 (commit `e1b63de`) passed the same jobs with
+the previous counts (180 core tests, 22 runner tests). Two runs before it failed
+and led to the fixes: 39258216072 (AppArmor restricted unprivileged user
+namespaces, so the sandbox probe failed) and 39259464608 (the runner's
+`/usr/local/bin` is world-writable, `root:root 777`, so the live test failed
+closed on the stand-in CLI's directory).
 
 ## Not verified
 
@@ -121,7 +126,7 @@ describes the previous build and is kept as history.
 | `evidence/test-results.json` | Core, host and rendering group counts, skips and environment for this build. |
 | `evidence/unit-tests.txt` | Core group log for this build. |
 | `evidence/static-checks.json` | `make check` results and plugin drift check. |
-| `evidence/hosted-ci.json` | Hosted CI run 39262223263: per-job results, test counts, runner and tool versions, earlier failed runs. |
+| `evidence/hosted-ci.json` | Hosted CI run 39274083864: per-job results, test counts, runner and tool versions, the earlier passing run and the two failed runs. |
 | `evidence/host-fidelity.json` | Real-CLI fidelity and plugin Skill-loading probes. |
 | `evidence/distribution.json` | Wheel/sdist verification for this build. |
 | `evidence/sandbox-validation.json` | Previous build: Linux sandbox attempt blocked by private `/proc` mount restriction. |

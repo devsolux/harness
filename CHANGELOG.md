@@ -49,6 +49,9 @@ remain blocked; no public release or tag is claimed.
   evidence, adoption order, exit codes) and names the sandbox-mounted install
   locations. Its `npm install -g` into `/usr/local` example was wrong because
   `/usr/local` is never mounted.
+- Hosted CI run 39274083864 (`workflow_dispatch`, `ee516dd`) passed both jobs
+  with this revision: 188 core tests, 24 runner tests inside real Bubblewrap
+  and the live native launch; recorded in `evidence/hosted-ci.json`.
 
 ### Dependencies
 

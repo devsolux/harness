@@ -2,21 +2,22 @@
   "workflow": "Harness verification",
   "workflow_file": ".github/workflows/ci.yml",
   "repository": "devsolux/harness (private)",
-  "run_id": 39262223263,
-  "run_url": "https://github.com/devsolux/harness/actions/runs/39262223263",
+  "run_id": 39274083864,
+  "run_url": "https://github.com/devsolux/harness/actions/runs/39274083864",
   "run_attempt": 1,
   "event": "workflow_dispatch",
   "inputs": {
     "require_release_ready": false
   },
   "branch": "main",
-  "commit": "e1b63de841c1fcc13fba1fb9cae504191e83760c",
-  "started_at": "2026-10-19T13:40:57Z",
-  "completed_at": "2026-10-19T13:42:02Z",
+  "commit": "ee516dd6d8b924e09fd39f78776e267544078545",
+  "started_at": "2026-10-19T15:00:24Z",
+  "completed_at": "2026-10-19T15:01:26Z",
   "conclusion": "success",
   "runner": {
     "label": "ubuntu-24.04",
-    "image_version": "20261012.601",
+    "image_version": "20261012.334.1",
+    "image_provisioner_version": "20261012.601",
     "runner_version": "2.337.0",
     "platform": "Linux-6.17.0-1022-azure-x86_64-with-glibc2.39",
     "python": "3.12.15"
@@ -29,17 +30,18 @@
   "jobs": {
     "offline": {
       "conclusion": "success",
-      "started_at": "2026-10-19T13:41:01Z",
-      "completed_at": "2026-10-19T13:42:01Z",
-      "make_check": "PASSED 15/15",
+      "started_at": "2026-10-19T15:00:28Z",
+      "completed_at": "2026-10-19T15:01:24Z",
+      "make_check": "PASSED 15/15 (27 documented harness commands, 77 relative links)",
       "make_test": {
         "group": "core",
         "status": "passed",
-        "tests_run": 180,
-        "passed": 177,
+        "tests_run": 188,
+        "passed": 185,
         "failures": 0,
         "errors": 0,
-        "exported_source_files": 187,
+        "exported_source_files": 188,
+        "seconds": 30.693,
         "skipped": [
           [
             "test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible",
@@ -55,35 +57,39 @@
           ]
         ]
       },
-      "release_status_check": "exit 0; release_ready false; gates outstanding",
+      "release_status_check": "exit 0; release_ready false; problems none; gates outstanding",
       "distribution_verification": {
         "outside_checkout_install": "passed",
         "sdist_membership": "passed",
         "sdist_rebuild_payload": "identical",
-        "wheel_resource_integrity": "passed"
+        "sdist_rebuild_wheel_sha256_identical": true,
+        "wheel_resource_integrity": "passed",
+        "assets_verified": 47,
+        "import_environment_unchanged": true
       },
       "artifact": {
         "name": "harness-1.0.0-unreleased-python312",
-        "size_bytes": 835544,
+        "size_bytes": 850924,
         "retention_days": 14,
         "published": false
       }
     },
     "linux-confinement": {
       "conclusion": "success",
-      "started_at": "2026-10-19T13:41:01Z",
-      "completed_at": "2026-10-19T13:41:20Z",
+      "started_at": "2026-10-19T15:00:28Z",
+      "completed_at": "2026-10-19T15:00:47Z",
       "bubblewrap": "0.9.0-1ubuntu0.3 (Ubuntu package)",
-      "apparmor": "kernel.apparmor_restrict_unprivileged_userns=1; a userns-only profile was loaded for /usr/bin/bwrap",
+      "apparmor": "the step loads a userns-only AppArmor profile for /usr/bin/bwrap when kernel.apparmor_restrict_unprivileged_userns is 1; the sandbox probe passed afterwards",
       "sandbox_probe": {
         "available": true,
         "reason": "Network, PID and mount isolation probe passed.",
         "binary": "/usr/bin/bwrap"
       },
       "test_project_runner": {
-        "tests_run": 22,
-        "passed": 22,
-        "skipped": 0
+        "tests_run": 24,
+        "passed": 24,
+        "skipped": 0,
+        "note": "22 previous tests plus the check-preflight and sandbox-visibility tests of this revision"
       },
       "live_native_launch": {
         "test": "test_native_sandbox_live.LiveNativeSandboxTests.test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible",
@@ -105,6 +111,13 @@
     }
   },
   "earlier_runs": [
+    {
+      "run_id": 39262223263,
+      "event": "workflow_dispatch",
+      "commit": "e1b63de841c1fcc13fba1fb9cae504191e83760c",
+      "conclusion": "success",
+      "summary": "offline (make check 15/15; make test 180 run, 177 passed, 3 skipped; clean build and installed-wheel verification) and linux-confinement (sandbox probe, 22 runner tests, live native launch with the stand-in CLI) passed on ubuntu-24.04"
+    },
     {
       "run_id": 39258216072,
       "event": "push",
