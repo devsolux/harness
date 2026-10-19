@@ -69,6 +69,7 @@ help:
 	  '  github-bootstrap  git init, first commit, create the PRIVATE repo and push' \
 	  '  github-pull       Fast-forward main from origin when it is safe' \
 	  '  github-push       On main only: verify the generated plugin, commit everything and push main' \
+	  '  github-workflow   Start one hosted CI run of origin/main (gh workflow run; uses Actions minutes)' \
 	  '  github-verify     Show remotes and branches'
 
 setup:
@@ -208,7 +209,8 @@ validate-host: verify-build
 # -----------------------------------------------------------------------------
 
 .PHONY: git-check github-check github-auth git-init git-main github-initial-commit \
-	github-repo-create github-remote-ssh github-verify github-pull github-push github-bootstrap
+	github-repo-create github-remote-ssh github-verify github-pull github-push github-workflow \
+	github-bootstrap
 
 git-check:
 	@command -v git >/dev/null 2>&1 || { echo "error: git is required"; exit 1; }
@@ -372,6 +374,25 @@ github-push: github-check verify-build
 		fi; \
 	fi
 	git push -u origin main
+
+# Start one hosted CI run (workflow_dispatch) of origin's main. It uses the account's
+# Actions minutes: run it only on an explicit request; no other target calls it. The run
+# tests the pushed commit, so push first with github-push.
+github-workflow: github-check
+	@git remote get-url origin >/dev/null 2>&1 || { echo "error: no origin remote (run: make github-repo-create or github-remote-ssh)"; exit 1; }
+	@REMOTE=$$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1); \
+	if [ -z "$$REMOTE" ]; then \
+		echo "error: origin has no main branch or cannot be read (run: make github-push or make github-auth)"; \
+		exit 1; \
+	fi; \
+	LOCAL=$$(git rev-parse --verify --quiet refs/heads/main || true); \
+	if [ "$$LOCAL" != "$$REMOTE" ]; then \
+		echo "note: local main ($${LOCAL:-none}) differs from origin/main; CI tests origin/main $$REMOTE"; \
+	else \
+		echo "CI tests origin/main $$REMOTE"; \
+	fi
+	gh workflow run ci.yml --ref main
+	@echo "Started ci.yml on main. Follow it with: gh run list --workflow ci.yml --limit 1"
 
 # Full flow (sequential — safe with make -j): verify → init → main → commit → gh create → verify
 github-bootstrap:

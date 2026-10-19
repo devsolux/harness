@@ -107,6 +107,9 @@ remain blocked; no public release or tag is claimed.
 - The example's evaluate, inspect, diff, adopt, re-evaluate and rollback flow from
   its README is now a test (the example's own check runs on each staged copy), and
   a real-sandbox variant runs where Bubblewrap is available.
+- New `make github-workflow` starts one hosted CI run with
+  `gh workflow run ci.yml --ref main`; it prints the `origin/main` commit the run
+  tests and notes when local `main` differs. No other target calls it.
 - Re-running `make install-claude-local` after a same-version rebuild left Claude
   Code 2.1.282's cached plugin at the previous payload; INSTALL.md and the Makefile
   now say to uninstall the plugin first.

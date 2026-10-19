@@ -36,7 +36,7 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
    plus rollback preserving unrelated files. Confirm Codex's inner sandbox
    initializes (or fails closed) inside the outer namespace.
 3. **Provenance and publication.** Re-run the workflow on the release commit
-   (manual `workflow_dispatch` only: `gh workflow run ci.yml --ref main`), complete
+   (manual `workflow_dispatch` only: `make github-workflow`), complete
    the source-rights review, tag and publish only approved bytes, and verify the
    public marketplace installs on clean hosts.
 
@@ -98,7 +98,8 @@ public install commands remain proposed until that process succeeds.
 Agents never tag, release or publish (see [AGENTS.md](../AGENTS.md)). Source
 changes reach GitHub only through `make github-push`, which refuses a branch
 other than `main` (`GITHUB_COMMIT_FILE` supplies a multi-line message), and the
-workflow runs only when dispatched (`gh workflow run ci.yml --ref main`).
+workflow runs only when dispatched with `make github-workflow`, which runs
+`gh workflow run ci.yml --ref main` against the pushed `origin/main`.
 
 ## Official reference snapshots
 

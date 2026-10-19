@@ -40,8 +40,9 @@ instructions and a document disagree, fix the document in the same change.
   variables for its first commit (default "Initial commit").
 - CI (`.github/workflows/ci.yml`) runs on `workflow_dispatch` only, never on push
   or pull requests (`make check` enforces it). Start a run with
-  `gh workflow run ci.yml --ref main` only when the user asks: it uses the
-  account's Actions minutes. Keep every action pinned to a full commit SHA of its
+  `make github-workflow` (`gh workflow run ci.yml --ref main`) only when the user
+  asks: it uses the account's Actions minutes and tests the pushed `origin/main`,
+  so push first. Keep every action pinned to a full commit SHA of its
   latest release, with the version in a trailing comment.
 - If the checkout is not a git repository or has no `origin`, stop and ask.
   `make github-bootstrap` creates a GitHub repository and runs only on the user's
@@ -68,6 +69,7 @@ instructions and a document disagree, fix the document in the same change.
 | `make outdated` | Compare upstream research pins with the latest commits (read-only). |
 | `make release-status` | Outstanding release gates. Never edit gates to make this pass. |
 | `make github-pull` / `make github-push` | Fast-forward `main` / commit everything and push `main`; push only when the user asks. |
+| `make github-workflow` | Start one hosted CI run of `origin/main`; only when the user asks (uses Actions minutes). |
 
 ## Safety rules (non-negotiable)
 
