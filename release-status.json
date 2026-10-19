@@ -80,7 +80,7 @@
       "id": "hosted_ci",
       "status": "pending",
       "evidence": ".github/workflows/ci.yml",
-      "reason": "Workflow, including the live native launch step, is supplied but has not executed on a hosted runner."
+      "reason": "First hosted run (push, run 39258216072, commit ff5bccd): offline passed; linux-confinement failed at the sandbox probe because the ubuntu-24.04 runner's AppArmor restricts unprivileged user namespaces. The workflow now runs on workflow_dispatch only and loads a /usr/bin/bwrap-only AppArmor profile; it has not been re-run."
     },
     {
       "id": "public_release",

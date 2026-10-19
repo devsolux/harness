@@ -38,6 +38,11 @@ instructions and a document disagree, fix the document in the same change.
   the checkout with `make github-push GITHUB_COMMIT_FILE=/path/to/message.txt`. The
   default message is a timestamp; `make github-bootstrap` honours the same
   variables for its first commit (default "Initial commit").
+- CI (`.github/workflows/ci.yml`) runs on `workflow_dispatch` only, never on push
+  or pull requests (`make check` enforces it). Start a run with
+  `gh workflow run ci.yml --ref main` only when the user asks: it uses the
+  account's Actions minutes. Keep every action pinned to a full commit SHA of its
+  latest release, with the version in a trailing comment.
 - If the checkout is not a git repository or has no `origin`, stop and ask.
   `make github-bootstrap` creates a GitHub repository and runs only on the user's
   explicit request.

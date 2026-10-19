@@ -84,7 +84,12 @@ both CLIs stop after one non-retryable 400.
 Live Bubblewrap acceptance and the live native test on Linux; Codex inner-sandbox
 nesting; authenticated provider traffic and real prices; model-quality
 improvement on real tasks; hosted CI; public marketplace installation; upstream
-provenance. Earlier Linux evidence (`sandbox-validation.json`,
+provenance. The first hosted run (push-triggered run 39258216072 on commit
+`ff5bccd`) passed `offline` and failed `linux-confinement` at the sandbox probe:
+the ubuntu-24.04 runner's AppArmor restricts unprivileged user namespaces
+(`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`). The workflow
+now loads a `/usr/bin/bwrap`-only AppArmor profile and runs on
+`workflow_dispatch` only; it has not been re-run yet. Earlier Linux evidence (`sandbox-validation.json`,
 `host-cli-validation.json`, `host-plugin-installation.json`, `baseline-tests.txt`)
 describes the previous build and is kept as history.
 

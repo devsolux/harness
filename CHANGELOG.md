@@ -49,6 +49,17 @@ remain blocked; no public release or tag is claimed.
   symlink, such as macOS's default `/var/folders/...` TMPDIR ("Adapter staging
   must not traverse symlinks"); the preview now uses the canonical path like every
   other temporary root.
+- CI `linux-confinement` failed on its first hosted run: the ubuntu-24.04 runner's
+  AppArmor restricts unprivileged user namespaces, so the Bubblewrap probe failed
+  (`Failed RTM_NEWADDR: Operation not permitted`). The job now loads an AppArmor
+  profile that grants user namespaces to `/usr/bin/bwrap` only; `docs/INSTALL.md`
+  documents the same host setup.
+- CI hard-coded the version in distribution paths and the artifact name; it now
+  reads it from `pyproject.toml`, and runs `make check` and `make test` instead of
+  a partial lint and an in-checkout test discovery.
+- CI runs on `workflow_dispatch` only (no push or pull-request runs);
+  `make check` rejects any other trigger. Actions stay pinned to the latest
+  releases: checkout v7.0.1, setup-python v7.0.0, upload-artifact v7.0.2.
 - `make github-push` pushed local `main` from any checked-out branch; it now
   refuses a branch other than `main`, like `make github-pull`.
 - `make github-push` and `make github-bootstrap` accept `GITHUB_COMMIT_FILE` for

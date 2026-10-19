@@ -1,8 +1,8 @@
 name: Harness verification
 
+# Manual runs only (Actions → Harness verification → Run workflow, or
+# `gh workflow run ci.yml --ref main`). Nothing here publishes, tags or releases.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
     inputs:
       require_release_ready:
@@ -31,24 +31,28 @@ jobs:
           python-version: '3.12'
       - name: Install exact development tools
         run: python -m pip install -r requirements-dev.txt
-      - name: Lint and type check
-        run: |
-          ruff check harness tests scripts setup.py
-          pyright --pythonpath "$(command -v python)"
-      - name: Deterministic, transaction, and plugin contracts
-        run: python -m unittest discover -s tests -v
-      - name: Asset provenance and recorded release status
-        run: |
-          python scripts/check_provenance.py
-          python scripts/check_release.py
+      - name: Static checks, provenance, pins, ruff and pyright (make check)
+        run: make check PYTHON=python
+      - name: Core tests in an isolated clean source copy (make test)
+        run: make test PYTHON=python
+      - name: Recorded release status
+        run: python scripts/check_release.py
+      - name: Read the project version
+        id: version
+        run: echo "version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n 1)" >> "$GITHUB_OUTPUT"
       - name: Clean build and installed-wheel verification
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           python scripts/build_release.py --output "$RUNNER_TEMP/harness-build"
-          python scripts/verify_distribution.py --wheel "$RUNNER_TEMP/harness-build/harness/dist/harness-1.0.0-py3-none-any.whl" --sdist "$RUNNER_TEMP/harness-build/harness/dist/harness-1.0.0.tar.gz" --rebuild-sdist
+          python scripts/verify_distribution.py \
+            --wheel "$RUNNER_TEMP/harness-build/harness/dist/harness-$VERSION-py3-none-any.whl" \
+            --sdist "$RUNNER_TEMP/harness-build/harness/dist/harness-$VERSION.tar.gz" \
+            --rebuild-sdist
       - name: Retain unpublished candidate distributions
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: harness-1.0.0-unreleased-python312
+          name: harness-${{ steps.version.outputs.version }}-unreleased-python312
           path: |
             ${{ runner.temp }}/harness-build/harness/dist/
             ${{ runner.temp }}/harness-build/harness/SHA256SUMS
@@ -69,6 +73,27 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bubblewrap util-linux
+      # Ubuntu 23.10+ restricts unprivileged user namespaces through AppArmor, and bwrap
+      # then fails with "loopback: Failed RTM_NEWADDR: Operation not permitted". Grant
+      # user namespaces to the system bwrap only instead of lifting the restriction for
+      # every program (the profile shape Ubuntu ships for Chrome and other sandboxing
+      # applications).
+      - name: Allow user namespaces for /usr/bin/bwrap only (AppArmor)
+        run: |
+          restrict=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)
+          if [ "$restrict" = 1 ]; then
+            printf '%s\n' \
+              'abi <abi/4.0>,' \
+              'include <tunables/global>' \
+              '' \
+              'profile harness-bwrap /usr/bin/bwrap flags=(unconfined) {' \
+              '  userns,' \
+              '}' | sudo tee /etc/apparmor.d/harness-bwrap >/dev/null
+            sudo apparmor_parser -r /etc/apparmor.d/harness-bwrap
+            echo "AppArmor userns profile loaded for /usr/bin/bwrap"
+          else
+            echo "Unprivileged user namespaces are not restricted by AppArmor"
+          fi
       - name: Require actual isolation before running negative tests
         run: |
           python -c 'import json,sys; from harness.project.runner import probe_sandbox; status=probe_sandbox(); print(json.dumps(status.to_dict())); sys.exit(0 if status.available else 1)'
@@ -80,7 +105,7 @@ jobs:
             python -m unittest discover -s tests -p test_native_sandbox_live.py -v
 
   release-evidence:
-    if: github.event_name == 'workflow_dispatch' && inputs.require_release_ready
+    if: inputs.require_release_ready
     needs: [offline, linux-confinement]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

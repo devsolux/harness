@@ -52,7 +52,7 @@
       },
       "workflow": {
         "status": "passed",
-        "detail": "7 pinned actions, read-only permissions, no publishing"
+        "detail": "7 pinned actions, workflow_dispatch only, read-only permissions, no publishing"
       },
       "ruff": {
         "status": "passed",

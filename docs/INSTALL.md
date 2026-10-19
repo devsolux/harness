@@ -180,6 +180,20 @@ Native refinement needs, on a **non-root Linux** account:
 
 1. A passing sandbox: `harness doctor --json` must report the sandbox available
    (system Bubblewrap and `prlimit`, working user/mount/PID/network namespaces).
+   On Ubuntu 23.10 and later (including 24.04), AppArmor restricts unprivileged
+   user namespaces (`kernel.apparmor_restrict_unprivileged_userns = 1`) and the
+   probe reports `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`.
+   An administrator can grant user namespaces to the system `bwrap` alone instead
+   of lifting the restriction for every program, then re-run `harness doctor`:
+
+   ```bash
+   printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' '' \
+     'profile harness-bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' \
+     | sudo tee /etc/apparmor.d/harness-bwrap >/dev/null
+   sudo apparmor_parser -r /etc/apparmor.d/harness-bwrap
+   ```
+
+   The CI workflow applies the same profile on its Ubuntu 24.04 runner.
 2. A **root-owned system install** of the host CLI below `/usr` or `/opt`, for
    example an administrator's `npm install -g` into `/usr/local`. Harness refuses
    user-writable installs such as `~/.local/bin`, because the CLI's own bytes run

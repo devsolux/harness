@@ -31,7 +31,8 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
    eligibility decision, an unchanged live project before adoption, and adoption
    plus rollback preserving unrelated files. Confirm Codex's inner sandbox
    initializes (or fails closed) inside the outer namespace.
-3. **Hosted CI, provenance, publication.** Run the workflow on GitHub, complete
+3. **Hosted CI, provenance, publication.** Run the workflow on GitHub (manual
+   `workflow_dispatch` only: `gh workflow run ci.yml --ref main`), complete
    the source-rights review, tag and publish only approved bytes, and verify the
    public marketplace installs on clean hosts.
 

@@ -372,13 +372,18 @@ def check_workflow() -> str:
     text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     if "permissions:\n  contents: read" not in text:
         raise CheckFailure("CI must grant only contents: read")
+    # Hosted runs are started by hand only: no push, pull_request, schedule or other event.
+    block = re.search(r"^on:[ \t]*\n((?:[ \t]+.*\n|[ \t]*\n)*)", text, re.M)
+    triggers = re.findall(r"^  ([A-Za-z_]+)\s*:", block.group(1), re.M) if block else []
+    if triggers != ["workflow_dispatch"]:
+        raise CheckFailure(f"CI must run only on workflow_dispatch, found: {triggers or 'none'}")
     uses = re.findall(r"uses:\s*([^\s]+)", text)
     unpinned = [use for use in uses if not re.search(r"@[0-9a-f]{40}$", use)]
     if unpinned:
         raise CheckFailure(f"CI actions must be pinned to commit SHAs: {unpinned}")
     if re.search(r"\b(secrets\.|npm publish|twine upload|gh release)", text):
         raise CheckFailure("CI must not publish or read repository secrets")
-    return f"{len(uses)} pinned actions, read-only permissions, no publishing"
+    return f"{len(uses)} pinned actions, workflow_dispatch only, read-only permissions, no publishing"
 
 
 CHECKS: dict[str, tuple[Callable[[], str], bool]] = {
