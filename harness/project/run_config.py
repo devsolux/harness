@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import stat
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 
@@ -524,6 +525,65 @@ def native_template(host: str, model: str, executable: str) -> dict:
     )
     RunConfig.parse(data)
     return data
+
+
+MAX_DISCOVERED_TESTS = 500
+
+
+def _regular_file(path: Path) -> bool:
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
+def _test_files(project: Path, host: str) -> list[str] | None:
+    """Regular files below ``tests/``, without following any symlink; ``None`` past the bound."""
+    top = project / "tests"
+    try:
+        if not stat.S_ISDIR(os.lstat(top).st_mode):
+            return []
+    except OSError:
+        return []
+    found = []
+    for directory, folders, files in os.walk(top, followlinks=False):
+        folders[:] = sorted(
+            name for name in folders if name != "__pycache__" and not name.startswith(".")
+        )
+        for name in sorted(files):
+            path = Path(directory) / name
+            if name.startswith(".") or name.endswith((".pyc", ".pyo")) or not _regular_file(path):
+                continue
+            relative = path.relative_to(project).as_posix()
+            try:
+                relative = relative_path(relative)
+            except HarnessError:
+                continue
+            if not _source_allowed(host, relative) or os.lstat(path).st_size > MAX_FILE_BYTES:
+                continue
+            found.append(relative)
+            if len(found) > MAX_DISCOVERED_TESTS:
+                return None
+    return sorted(found)
+
+
+def project_template(project: Path, data: dict) -> tuple[dict, list[str], list[str] | None]:
+    """Replace a template's placeholder inputs with files that exist in ``project``.
+
+    The inputs become the top-level README.md, when present, and every regular file below
+    ``tests/``, the template check's discovery root; those test files are also protected,
+    so a rollout cannot pass by editing them. Nothing is read or followed through a
+    symlink. The result is still a proposal: source files the checks import must be added
+    by the operator. Returns the configuration, the input paths absent from the project
+    and the discovered test files (``None`` when ``tests/`` exceeds the discovery bound).
+    """
+    tests = _test_files(project, data["target_host"])
+    if tests:
+        readme = ["README.md"] if _regular_file(project / "README.md") else []
+        data = {**data, "input_paths": readme + tests, "protected_paths": tests}
+    missing = [name for name in data["input_paths"] if not _regular_file(project / name)]
+    RunConfig.parse(data)
+    return data, missing, tests
 
 
 def runtime_source_digest() -> str:

@@ -326,12 +326,41 @@ def check_scenarios() -> str:
             str(example / "config.json"),
             "--dry-run",
         )
-    if status or result.get("model_calls") != 0 or result.get("project_writes") != 0:
-        raise CheckFailure(f"Example dry run failed: {result}")
+        if status or result.get("model_calls") != 0 or result.get("project_writes") != 0:
+            raise CheckFailure(f"Example dry run failed: {result}")
+        status, proposal = invoke("init", "--project", str(project))
+        shipped = json.loads((example / "config.json").read_text(encoding="utf-8"))
+        proposed = proposal.get("configuration", {})
+        if status or proposal.get("missing_paths") or any(
+            proposed.get(field) != shipped[field] for field in ("input_paths", "protected_paths")
+        ):
+            raise CheckFailure(f"init does not propose the example's inputs: {proposal}")
     for host in ("codex", "claude"):
         RunConfig.parse(template(host))
         RunConfig.parse(native_template(host, "model", f"/usr/bin/{host}"))
-    return "both demo modes, the example dry run and every template pass"
+    return "both demo modes, the example dry run and init, and every template pass"
+
+
+# Machine-local paths: a home directory other than the sandbox's /home/harness, a macOS
+# temporary folder, a named entry below /tmp, or an authoring scratch directory.
+_LOCAL_PATH = re.compile(
+    r"/Users/[^/\s\"'\\]+|/home/(?!harness\b)[^/\s\"'\\]+|/root/|(?:/private)?/var/folders/"
+    r"|/tmp/[^\s\"'\\]+|/workspace/scratch/"
+)
+
+
+def check_evidence_paths() -> str:
+    files = sorted([*_files(ROOT / "evidence", ".json"), *_files(ROOT / "evidence", ".txt")])
+    leaks = []
+    for path in files:
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            leaks.extend(
+                f"{path.relative_to(ROOT)}:{number}: {match}"
+                for match in _LOCAL_PATH.findall(line)
+            )
+    if leaks:
+        raise CheckFailure("Evidence names machine-local paths: " + "; ".join(leaks[:10]))
+    return f"{len(files)} evidence files name no home, temporary or scratch path"
 
 
 def _tool(name: str) -> str | None:
@@ -398,6 +427,7 @@ CHECKS: dict[str, tuple[Callable[[], str], bool]] = {
     "provenance": (check_provenance, False),
     "pins": (check_pins, False),
     "scenarios": (check_scenarios, False),
+    "evidence_paths": (check_evidence_paths, False),
     "shell": (check_shell, False),
     "workflow": (check_workflow, False),
     "ruff": (check_ruff, True),

@@ -44,7 +44,11 @@
       },
       "scenarios": {
         "status": "passed",
-        "detail": "both demo modes, the example dry run and every template pass"
+        "detail": "both demo modes, the example dry run and init, and every template pass"
+      },
+      "evidence_paths": {
+        "status": "passed",
+        "detail": "14 evidence files name no home, temporary or scratch path"
       },
       "shell": {
         "status": "passed",

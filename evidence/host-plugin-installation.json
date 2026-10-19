@@ -29,7 +29,7 @@
     }
   ],
   "source": {
-    "clean_export_path": "/workspace/scratch/f57bd452f916/build-final/harness",
+    "clean_export_path": "<temporary>/build-final/harness",
     "intended_source_file_count": 163,
     "intended_source_inventory_sha256": "4d178c3415b23eb072a4ec865cadbfe55beb302a83a36705dd8155b079eea592",
     "incidental_verification_cache_files_excluded_from_source_inventory": [

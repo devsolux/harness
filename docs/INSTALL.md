@@ -93,7 +93,12 @@ behavior with disposable host homes ([host-fidelity.json](../evidence/host-fidel
 | Claude Code `--plugin-dir` on a detached copy | All three Skills loaded | n/a |
 
 So keep the staged marketplace in place, and re-run `make stage-marketplace`
-after rebuilding. Validate manifests with:
+after rebuilding. A rebuild that keeps version 1.0.0 does not refresh Claude
+Code's copy: on 2.1.282, `make install-claude-local` reports the plugin as
+already installed, `claude plugin update` reports it at the latest version, and
+`~/.claude/plugins/cache/devsolux-harness/harness/1.0.0` keeps the previous
+payload. Run `claude plugin uninstall harness@devsolux-harness` and then
+`make install-claude-local` to install the new payload. Validate manifests with:
 
 ```bash
 claude plugin validate ./plugins/harness --strict
@@ -139,6 +144,14 @@ an explicit output path:
 ```bash
 harness init --project /absolute/path/to/project --output /absolute/path/to/harness-config.json --json
 ```
+
+`init` proposes the project's top-level `README.md` and every regular file below
+`tests/` (the template check's discovery root) as `input_paths`, and the test
+files also as `protected_paths`. It follows no symlink and skips hidden
+directories, `__pycache__` and credential-shaped names. When a project has no
+such files, the result keeps the template's placeholders and names each absent
+input in `missing_paths`; a dry run refuses those until you replace them. The
+proposal never includes the source files your checks import: add them.
 
 Use a reviewed task file and configure the exact editable harness paths,
 source inputs, acceptance commands, and resource limits. Keep configuration,

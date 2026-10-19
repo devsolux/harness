@@ -97,6 +97,22 @@ remain blocked; no public release or tag is claimed.
   multi-line commit messages (make 3.81 breaks on a newline in
   `GITHUB_COMMIT_MSG`); the bootstrap commit also honours `GITHUB_COMMIT_MSG`
   instead of always using "Initial commit".
+- `harness init` proposed `README.md` and `tests/test_harness.py` whatever the
+  project held, so a written configuration failed the next documented step
+  (`refine --dry-run`: "Approved input is missing: tests/test_harness.py"), for
+  example on `examples/instruction-policy`. It now proposes the top-level
+  `README.md` and the regular files below `tests/` (also as `protected_paths`),
+  follows no symlink, and lists every absent proposed input in `missing_paths`.
+  `make check` asserts that `init` reproduces the example's inputs.
+- The example's evaluate, inspect, diff, adopt, re-evaluate and rollback flow from
+  its README is now a test (the example's own check runs on each staged copy), and
+  a real-sandbox variant runs where Bubblewrap is available.
+- Re-running `make install-claude-local` after a same-version rebuild left Claude
+  Code 2.1.282's cached plugin at the previous payload; INSTALL.md and the Makefile
+  now say to uninstall the plugin first.
+- Four shipped evidence files named authoring temp and scratch paths; they are
+  replaced by `<temporary>`, and a new `evidence_paths` check in `make check`
+  rejects home, temporary and scratch paths in `evidence/`.
 
 ### Added
 

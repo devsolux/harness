@@ -97,7 +97,7 @@ harness init --project /absolute/project --host codex --native-model MODEL \
   --output /absolute/work/harness-config.json
 ```
 
-İlk komut çevrimdışı bir yapılandırmayı **yazdırır**; ikincisi incelenebilir bir `native` bölümüyle yeni bir dosya yazar ve mevcut bir dosyanın üzerine asla yazmaz. Görevi, tam `input_paths`, `editable_paths` ve `protected_paths` listelerini, kabul komutlarını, tekrarları ve her bütçe alanını inceleyin. Sağlayıcının **güncel token fiyatlarını** ve sıfırdan büyük bir `budget.max_estimated_cost_usd` değerini girmelisiniz; bunlar sıfır olduğu sürece yerel yürütme reddedilir.
+İlk komut çevrimdışı bir yapılandırmayı **yazdırır**; ikincisi incelenebilir bir `native` bölümüyle yeni bir dosya yazar ve mevcut bir dosyanın üzerine asla yazmaz. Her ikisi de üst düzeydeki `README.md` dosyasını ve `tests/` altındaki her dosyayı girdi olarak önerir (test dosyalarını ayrıca `protected_paths` olarak, sembolik bağlantıları izlemeden) ve var olmayan her önerilen girdiyi `missing_paths` içinde listeler; denetimlerinizin içe aktardığı her kaynak dosyayı ekleyin. Görevi, tam `input_paths`, `editable_paths` ve `protected_paths` listelerini, kabul komutlarını, tekrarları ve her bütçe alanını inceleyin. Sağlayıcının **güncel token fiyatlarını** ve sıfırdan büyük bir `budget.max_estimated_cost_usd` değerini girmelisiniz; bunlar sıfır olduğu sürece yerel yürütme reddedilir.
 
 | Alan | Anlamı |
 | --- | --- |
@@ -196,7 +196,7 @@ make release-status
 
 `setup`, Python 3.12 ve sabitlenmiş araçlarla `.venv` oluşturur; `check` sözdizimi, şema, rota, bağlantı, senaryo, Ruff ve Pyright kontrollerini çalıştırır; `test` çekirdek grubu yalıtılmış temiz bir kaynak kopyasında çalıştırır; `test-host` gerçek CLI'larla ücretsiz sadakat denemelerini çalıştırır; `dist` ve `verify-dist` wheel ile sdist'i oluşturur ve doğrular.
 
-**Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS, Python 3.12.15):** çekirdek grup 188 çalıştırıldı, 185 geçti, 3 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 4/4; görüntüleme 2/2; `make test-all` 194 çalıştırıldı, 191 geçti, yalnızca Linux'ta çalışabilen 3 test atlandı; `make check` 15/15; ürün katmanında %85 kapsama. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
+**Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS, Python 3.12.15):** çekirdek grup 193 çalıştırıldı, 189 geçti, 4 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 4/4; görüntüleme 2/2; `make test-all` 199 çalıştırıldı, 195 geçti, yalnızca Linux'ta çalışabilen 4 test atlandı; `make check` 16/16; ürün katmanında %85 kapsama. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
 
 **Doğrulanmadı:** CI dışında desteklenen root olmayan bir Linux ana makinesinde canlı kabul, kimliği doğrulanmış sağlayıcı trafiği, herkese açık marketplace kurulumu ve yukarı akış kaynaklarının tam kökeni. Bunlar başarı değil, sürüm engelleridir.
 

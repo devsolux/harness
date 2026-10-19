@@ -1,19 +1,23 @@
 {
-  "build": "1.0.0 native-execution revision with static preflight",
-  "runtime_source_sha256": "aaa83d3a01a3c63a33e7db129abb698feaacdf69246bfa98ea956ddad0e3c403",
+  "build": "1.0.0 native-execution revision with project-aware init and the shipped-example lifecycle test",
+  "runtime_source_sha256": "0a9c43410a992823b279660c939f8e2d28e4f5dc732880ac74a2ae9d2829e9e2",
   "command": "python scripts/run_tests.py --group {core,host,rendering}",
   "groups": {
     "core": {
       "group": "core",
       "status": "passed",
-      "tests_run": 188,
-      "passed": 185,
+      "tests_run": 193,
+      "passed": 189,
       "failures": [],
       "errors": [],
       "skipped": [
         [
           "test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible (test_native_sandbox_live.LiveNativeSandboxTests.test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible)",
           "set HARNESS_LIVE_SANDBOX=1 and HARNESS_FAKE_NATIVE_CLI"
+        ],
+        [
+          "test_example_evaluates_in_the_real_sandbox (test_project_cli.ShippedExampleTests.test_example_evaluates_in_the_real_sandbox)",
+          "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ],
         [
           "test_root_is_rejected_before_execution (test_project_runner.PolicyAndLaunchTests.test_root_is_rejected_before_execution)",
@@ -24,12 +28,12 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 34.789,
+      "seconds": 31.159,
       "exported_source_files": 188,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T14:55:15.214041+00:00"
+      "recorded_at": "2026-10-19T15:29:32.557170+00:00"
     },
     "host": {
       "group": "host",
@@ -39,12 +43,12 @@
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 10.168,
+      "seconds": 9.764,
       "exported_source_files": 188,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T14:55:25.537796+00:00"
+      "recorded_at": "2026-10-19T15:29:42.421110+00:00"
     },
     "rendering": {
       "group": "rendering",
@@ -54,24 +58,28 @@
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 0.534,
+      "seconds": 0.248,
       "exported_source_files": 188,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T14:55:26.642413+00:00"
+      "recorded_at": "2026-10-19T15:29:42.894047+00:00"
     },
     "all": {
       "group": "all",
       "status": "passed",
-      "tests_run": 194,
-      "passed": 191,
+      "tests_run": 199,
+      "passed": 195,
       "failures": [],
       "errors": [],
       "skipped": [
         [
           "test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible (test_native_sandbox_live.LiveNativeSandboxTests.test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible)",
           "set HARNESS_LIVE_SANDBOX=1 and HARNESS_FAKE_NATIVE_CLI"
+        ],
+        [
+          "test_example_evaluates_in_the_real_sandbox (test_project_cli.ShippedExampleTests.test_example_evaluates_in_the_real_sandbox)",
+          "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ],
         [
           "test_root_is_rejected_before_execution (test_project_runner.PolicyAndLaunchTests.test_root_is_rejected_before_execution)",
@@ -82,24 +90,24 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 40.771,
+      "seconds": 42.179,
       "exported_source_files": 188,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T14:56:07.586544+00:00"
+      "recorded_at": "2026-10-19T15:30:25.204096+00:00"
     }
   },
   "note": "Skipped tests are not passes. Host group used real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 against a loopback provider.",
   "make_test_all": {
     "command": "python scripts/run_tests.py --group all (the make test-all recipe)",
     "python": ".venv (make setup-render)",
-    "tests_run": 194,
-    "passed": 191,
-    "skipped": 3,
+    "tests_run": 199,
+    "passed": 195,
+    "skipped": 4,
     "failures": 0,
     "errors": 0,
-    "note": "All four groups re-run after the static preflight revision (check readiness and limits, sizing advice, task credential-shape refusal, sandbox-visible host CLI)."
+    "note": "All four groups re-run after the project-aware init fix, the shipped-example lifecycle tests and the evidence-path check."
   },
   "coverage": {
     "tool": "coverage 7.10.7 (scratch environment, not a pinned project tool)",
@@ -108,6 +116,6 @@
     "lowest": {
       "harness/project/runner.py": 75
     },
-    "note": "Measured on an earlier revision, before the refine --dry-run temporary-path fix and the static preflight revision; not re-measured. runner.py gaps are the live Linux Bubblewrap launch/probe paths, which cannot execute on macOS."
+    "note": "Measured on an earlier revision, before the refine --dry-run temporary-path fix, the static preflight revision and the project-aware init revision; not re-measured. runner.py gaps are the live Linux Bubblewrap launch/probe paths, which cannot execute on macOS."
   }
 }

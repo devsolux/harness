@@ -19,19 +19,20 @@ Hosted CI ran on GitHub's ubuntu-24.04 x86_64 image (see Hosted CI below).
 
 | Command | Result |
 | --- | --- |
-| `make check` | 15/15 checks passed: syntax, JSON, plugin schema/payload, Skills, 27 documented command routes, links, release identity, 47 asset hashes, pin references, scenarios, shell, workflow (`workflow_dispatch` only), ruff, pyright (0 errors). |
-| `make test` (core group, isolated clean copy) | 188 run, **185 passed**, 0 failures, 0 errors, 3 skipped. |
+| `make check` | 16/16 checks passed: syntax, JSON, plugin schema/payload, Skills, 27 documented command routes, links, release identity, 47 asset hashes, pin references, scenarios (demos, example dry run and `init`), evidence paths, shell, workflow (`workflow_dispatch` only), ruff, pyright (0 errors). |
+| `make test` (core group, isolated clean copy) | 193 run, **189 passed**, 0 failures, 0 errors, 4 skipped. |
 | `make test-host` | 4 run, **4 passed** (real Claude Code and Codex). |
 | `make test-rendering` | 2 run, **2 passed** (openpyxl 3.1.5, python-pptx 1.0.2). |
-| `make test-all` (after `make setup-render`) | 194 run, **191 passed**, 0 failures, 0 errors, 3 skipped (the same Linux-only skips). |
+| `make test-all` (after `make setup-render`) | 199 run, **195 passed**, 0 failures, 0 errors, 4 skipped (the same Linux-only skips). |
 | Coverage of `harness/project` | **85%** overall (coverage 7.10.7 in a scratch environment); lowest `runner.py` 75%, whose gaps are the live Linux Bubblewrap launch/probe paths. Measured on an earlier revision, before the `refine --dry-run` temporary-path fix and the static preflight revision; not re-measured. |
 | `make probe-hosts` | All fidelity checks passed for both hosts ([host-fidelity.json](../evidence/host-fidelity.json)). |
 | `make dist verify-dist` | See [distribution.json](../evidence/distribution.json). |
 
-The three core skips are environment-dependent and are **not** passes:
+The four core skips are environment-dependent and are **not** passes:
 the live native sandbox test (requires `HARNESS_LIVE_SANDBOX=1` on Linux), the
-Linux-only root-refusal test, and the real Bubblewrap negative-test class (no
-sandbox on macOS). Exact names are in [test-results.json](../evidence/test-results.json).
+Linux-only root-refusal test, the real Bubblewrap negative-test class and the
+shipped example's real-sandbox evaluation (no sandbox on macOS). Exact names are
+in [test-results.json](../evidence/test-results.json).
 
 ## What the tests establish
 
@@ -55,6 +56,15 @@ sandbox on macOS). Exact names are in [test-results.json](../evidence/test-resul
   with a credential-shaped value and a host CLI outside the mounted directories
   are refused before any state write, check or model call; the dry run reports
   the check limits and the sizing advice.
+- **Shipped example and `init`.** On a copy of `examples/instruction-policy`, the
+  example's own check (run directly by a sandbox test double) fails for the
+  baseline and passes for the candidate, so `evaluate` reports `improved`;
+  `inspect`, `diff --candidate candidate`, adoption, an `unchanged` re-evaluation
+  after adoption and rollback follow the example's README. `init` proposes the
+  project's `README.md` and files below `tests/` (protected), follows no symlink,
+  and names absent placeholders in `missing_paths`; `make check` asserts that it
+  reproduces the example's inputs. The real-sandbox run of the example is skipped
+  here and has not yet run in hosted CI.
 - **Validation integrity.** Protected inputs are restored and added files in
   their directories removed; a control test shows the same tampering would
   otherwise fake an improvement. Claude sessions that exceed the tool profile are
@@ -132,3 +142,8 @@ describes the previous build and is kept as history.
 | `evidence/sandbox-validation.json` | Previous build: Linux sandbox attempt blocked by private `/proc` mount restriction. |
 | `evidence/host-cli-validation.json`, `evidence/host-plugin-installation.json` | Previous build: Linux metadata and install checks (Claude 2.1.303, Codex 0.163.0). |
 | `evidence/baseline-tests.txt` | Unmodified uploaded regression run. |
+
+Authoring temp and scratch paths in `example-check.json`, `sandbox-validation.*`
+and `host-plugin-installation.json` are replaced by `<temporary>`; nothing else
+in those records changed. `make check` (`evidence_paths`) rejects home,
+temporary and scratch paths anywhere in `evidence/`.

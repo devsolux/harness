@@ -189,7 +189,8 @@ update-codex: repo-access
 stage-marketplace: verify-build
 	$(PYTHON) scripts/build_plugin.py --stage-marketplace "$(LOCAL_MARKETPLACE)"
 
-# Re-run after `make stage-marketplace` to pick up a new local build.
+# Re-run to stage a new local build. At an unchanged version Claude Code keeps its
+# cached copy ("already installed"); uninstall the plugin first to refresh it.
 install-claude-local: stage-marketplace
 	claude plugin marketplace add "$(LOCAL_MARKETPLACE)"
 	claude plugin install $(PLUGIN)@$(MARKETPLACE)

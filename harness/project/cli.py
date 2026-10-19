@@ -24,10 +24,12 @@ from .errors import HarnessError
 from .project_adapter import ProjectTaskAdapter, _output_excerpt, redact
 from .redaction import credential_shapes
 from .run_config import (
+    MAX_DISCOVERED_TESTS,
     MAX_TASK_BYTES,
     RunConfig,
     canonical_project,
     native_template,
+    project_template,
     read_regular,
     template,
 )
@@ -521,10 +523,27 @@ def _write_template(args: argparse.Namespace) -> dict:
         )
     else:
         content = template(args.host)
+    content, missing, tests = project_template(project, content)
+    if tests is None:
+        message += (
+            f" tests/ holds more than {MAX_DISCOVERED_TESTS} files, so the inputs were not "
+            "discovered; list the acceptance tests yourself."
+        )
+    elif tests:
+        message += (
+            f" Inputs list the test files found below tests/ ({len(tests)}), which are also "
+            "protected, and README.md when present; add every source file the checks import."
+        )
+    if missing:
+        message += (
+            " These input paths do not exist in the project and must be replaced before a dry "
+            "run: " + ", ".join(missing[:20])
+        )
     result = {
         "command": "init",
         "project": str(project),
         "configuration": content,
+        "missing_paths": missing,
         "message": message,
     }
     if args.output is not None:

@@ -181,8 +181,9 @@ directories and oversize trees instead of skipping them. Before every check the
 files named in `protected_paths` are restored to their snapshot bytes and files
 a rollout added inside their (non-root) directories, such as a new
 `conftest.py`, are removed; each restoration is recorded in the evidence.
-Without `protected_paths` a rollout could edit the acceptance tests; the native
-template protects its test file by default and you should list yours. Claude
+Without `protected_paths` a rollout could edit the acceptance tests; `harness init`
+protects the files it finds below `tests/` (the native template's placeholder test
+file otherwise), and you should list every acceptance-test file you add. Claude
 sessions whose reported tools or MCP servers exceed the requested profile are
 marked incomplete.
 

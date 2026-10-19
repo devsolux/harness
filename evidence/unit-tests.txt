@@ -66,7 +66,10 @@ test_dry_run_accepts_a_symlinked_temporary_directory (test_project_cli.ProjectCl
 test_dry_run_makes_no_execution_or_state_writes (test_project_cli.ProjectCliTests.test_dry_run_makes_no_execution_or_state_writes) ... ok
 test_dry_run_reports_check_readiness_and_limits (test_project_cli.ProjectCliTests.test_dry_run_reports_check_readiness_and_limits) ... ok
 test_evaluate_inspect_diff_adopt_rollback_preserves_unrelated_work (test_project_cli.ProjectCliTests.test_evaluate_inspect_diff_adopt_rollback_preserves_unrelated_work) ... ok
+test_init_does_not_discover_past_its_bound (test_project_cli.ProjectCliTests.test_init_does_not_discover_past_its_bound) ... ok
+test_init_names_placeholders_it_could_not_replace (test_project_cli.ProjectCliTests.test_init_names_placeholders_it_could_not_replace) ... ok
 test_init_prints_only_and_never_overwrites_output (test_project_cli.ProjectCliTests.test_init_prints_only_and_never_overwrites_output) ... ok
+test_init_proposes_existing_inputs_and_protects_the_tests (test_project_cli.ProjectCliTests.test_init_proposes_existing_inputs_and_protects_the_tests) ... ok
 test_native_dry_run_reports_sizing_advice (test_project_cli.ProjectCliTests.test_native_dry_run_reports_sizing_advice) ... ok
 test_native_refine_does_not_fall_back_to_research_executor (test_project_cli.ProjectCliTests.test_native_refine_does_not_fall_back_to_research_executor) ... ok
 test_sandbox_failure_precedes_state_and_execution (test_project_cli.ProjectCliTests.test_sandbox_failure_precedes_state_and_execution) ... ok
@@ -74,6 +77,8 @@ test_task_with_a_credential_shaped_value_is_refused (test_project_cli.ProjectCli
 test_unchanged_evidence_rejects_and_cannot_be_forced (test_project_cli.ProjectCliTests.test_unchanged_evidence_rejects_and_cannot_be_forced) ... ok
 test_unrunnable_check_is_refused_before_state_or_execution (test_project_cli.ProjectCliTests.test_unrunnable_check_is_refused_before_state_or_execution) ... ok
 test_version_and_json_argument_errors (test_project_cli.ProjectCliTests.test_version_and_json_argument_errors) ... ok
+test_example_evaluates_in_the_real_sandbox (test_project_cli.ShippedExampleTests.test_example_evaluates_in_the_real_sandbox) ... skipped 'Actual sandbox unavailable: Only Linux has an implemented project runner.'
+test_readme_evaluate_review_adopt_and_rollback (test_project_cli.ShippedExampleTests.test_readme_evaluate_review_adopt_and_rollback) ... ok
 test_commands_must_be_explicit_arrays (test_project_config.ProjectConfigTests.test_commands_must_be_explicit_arrays) ... ok
 test_explicit_scope_and_bounded_forecast (test_project_config.ProjectConfigTests.test_explicit_scope_and_bounded_forecast) ... ok
 test_json_rejects_duplicate_fields_nan_and_deep_nesting (test_project_config.ProjectConfigTests.test_json_rejects_duplicate_fields_nan_and_deep_nesting) ... ok
@@ -189,6 +194,6 @@ test_no_entry_stays_out_of_library_on_resume (test_workflow.WorkflowTests.test_n
 test_recursion_budget_and_resume (test_workflow.WorkflowTests.test_recursion_budget_and_resume) ... ok
 
 ----------------------------------------------------------------------
-Ran 188 tests in 34.591s
+Ran 193 tests in 30.972s
 
-OK (skipped=3)
+OK (skipped=4)

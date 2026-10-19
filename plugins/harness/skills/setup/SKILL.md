@@ -30,8 +30,10 @@ instructions take precedence over workflow preferences.
    Report failures as failures; a passing demo proves only its offline path.
 5. For a selected project, preview configuration with
    `harness init --project PROJECT_PATH --json`. Review the proposed configuration
-   with the user. Reuse the project's documented acceptance checks and limit
-   editable harness files to the supported, explicitly approved surface.
+   with the user. It proposes the project's `README.md` and files below `tests/`;
+   every entry of `missing_paths` must be replaced, and the source files the
+   checks import must be added. Reuse the project's documented acceptance checks
+   and limit editable harness files to the supported, explicitly approved surface.
    Only write configuration when requested or already authorized, using
    `harness init --project PROJECT_PATH --output CONFIG_PATH --json`.
 6. For native refinement, prepare a reviewable native section with

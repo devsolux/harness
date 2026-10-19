@@ -3,7 +3,12 @@
 import contextlib
 import io
 import json
+import os
+import shutil
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +18,8 @@ from harness.project.errors import HarnessError
 from harness.project.redaction import credential_shapes
 from harness.project.run_config import native_template, template
 from harness.project.runner import CommandResult, SandboxStatus
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "instruction-policy"
 
 
 class ProjectCliTests(unittest.TestCase):
@@ -118,6 +125,65 @@ class ProjectCliTests(unittest.TestCase):
             self.invoke("init", "--project", str(self.project), "--output", str(output))[0], 11
         )
         self.assertEqual(output.read_bytes(), content)
+
+    def test_init_proposes_existing_inputs_and_protects_the_tests(self):
+        tests = self.project / "tests"
+        (tests / "helpers" / "__pycache__").mkdir(parents=True)
+        (tests / ".cache").mkdir()
+        (tests / "test_policy.py").write_text("pass\n")
+        (tests / "helpers" / "data.json").write_text("{}\n")
+        (tests / "helpers" / "__pycache__" / "data.cpython-312.pyc").write_bytes(b"\0")
+        (tests / ".cache" / "test_hidden.py").write_text("pass\n")
+        (tests / "server.pem").write_text("not a real key\n")
+        (tests / "test_linked.py").symlink_to(self.project / "README.md")
+        for host in ("codex", "claude"):
+            with self.subTest(host=host):
+                output = self.root / f"{host}.json"
+                status, result = self.invoke(
+                    "init", "--project", str(self.project), "--host", host,
+                    "--output", str(output),
+                )
+                self.assertEqual(status, 0, result)
+                configuration = result["configuration"]
+                self.assertEqual(
+                    configuration["input_paths"],
+                    ["README.md", "tests/helpers/data.json", "tests/test_policy.py"],
+                )
+                self.assertEqual(
+                    configuration["protected_paths"],
+                    ["tests/helpers/data.json", "tests/test_policy.py"],
+                )
+                self.assertEqual(result["missing_paths"], [])
+                self.assertEqual(json.loads(output.read_text()), configuration)
+                status, preview = self.invoke(
+                    "refine", "--project", str(self.project), "--task-file", str(self.task),
+                    "--config", str(output), "--dry-run",
+                )
+                self.assertEqual(status, 0, preview)
+
+    def test_init_names_placeholders_it_could_not_replace(self):
+        status, result = self.invoke("init", "--project", str(self.project))
+        self.assertEqual(status, 0)
+        self.assertEqual(result["missing_paths"], ["tests/test_harness.py"])
+        self.assertIn("tests/test_harness.py", result["message"])
+        # A symlinked tests/ directory is never followed.
+        outside = self.root / "outside-tests"
+        outside.mkdir()
+        (outside / "test_outside.py").write_text("pass\n")
+        (self.project / "tests").symlink_to(outside, target_is_directory=True)
+        status, result = self.invoke("init", "--project", str(self.project))
+        self.assertEqual(result["configuration"]["input_paths"], template()["input_paths"])
+        self.assertEqual(result["missing_paths"], ["tests/test_harness.py"])
+
+    def test_init_does_not_discover_past_its_bound(self):
+        (self.project / "tests").mkdir()
+        for name in ("test_a.py", "test_b.py"):
+            (self.project / "tests" / name).write_text("pass\n")
+        with patch("harness.project.run_config.MAX_DISCOVERED_TESTS", 1):
+            status, result = self.invoke("init", "--project", str(self.project))
+        self.assertEqual(status, 0)
+        self.assertEqual(result["configuration"]["input_paths"], template()["input_paths"])
+        self.assertIn("were not discovered", result["message"])
 
     def test_dry_run_reports_check_readiness_and_limits(self):
         status, result = self.invoke("refine", *self.scope, "--dry-run")
@@ -330,6 +396,118 @@ class ProjectCliTests(unittest.TestCase):
             with self.assertRaises(HarnessError) as caught:
                 cli._confirm("adopt", "a" * 64, "exact diff")
         self.assertEqual(caught.exception.code, "user_declined")
+
+
+class ShippedExampleTests(unittest.TestCase):
+    """The examples/instruction-policy README lifecycle on a copy of the shipped fixture.
+
+    The sandbox is a TEST DOUBLE that runs the example's own check on each staged copy, so
+    this proves the fixture and the CLI lifecycle, not confinement.
+    """
+
+    invoke = ProjectCliTests.invoke
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name).resolve()
+        self.project = root / "project"
+        shutil.copytree(EXAMPLE / "project", self.project)
+        self.state = ["--state-dir", str(root / "state")]
+        self.checked = []
+
+    def _check(self, argv, workspace, policy, **kwargs):
+        self.assertEqual(argv[0], "python3")
+        self.checked.append((workspace / "AGENTS.md").read_text())
+        started = time.monotonic()
+        completed = subprocess.run(
+            [sys.executable, *argv[1:]],
+            cwd=workspace,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        )
+        return CommandResult(
+            completed.returncode, completed.stdout, completed.stderr, time.monotonic() - started
+        )
+
+    def evaluate(self):
+        with (
+            patch(
+                "harness.project.cli.runner.probe_sandbox",
+                return_value=SandboxStatus(True, "TEST DOUBLE: no real sandbox"),
+            ),
+            patch("harness.project.project_adapter.runner.run_isolated", side_effect=self._check),
+        ):
+            return self.invoke(
+                "evaluate",
+                "--project",
+                str(self.project),
+                "--task-file",
+                str(EXAMPLE / "task.md"),
+                "--config",
+                str(EXAMPLE / "config.json"),
+                "--candidate-dir",
+                str(EXAMPLE / "candidate"),
+                *self.state,
+            )
+
+    def test_readme_evaluate_review_adopt_and_rollback(self):
+        baseline = (self.project / "AGENTS.md").read_text()
+        candidate = (EXAMPLE / "candidate" / "AGENTS.md").read_text()
+        status, result = self.evaluate()
+        self.assertEqual(status, 0, result)
+        self.assertEqual(result["comparison"], "improved")
+        self.assertTrue(result["eligible"])
+        self.assertEqual((result["baseline_passed"], result["candidate_passed"]), (0, 1))
+        self.assertEqual(self.checked, [baseline, baseline, candidate, candidate])
+        self.assertEqual((self.project / "AGENTS.md").read_text(), baseline)
+        run_id = result["run_id"]
+        self.assertEqual(result["next_argv"][1:5], ["diff", run_id, "--candidate", "candidate"])
+        status, inspected = self.invoke("inspect", run_id, *self.state)
+        self.assertEqual(status, 0, inspected)
+        self.assertIn("candidate", inspected["candidates"])
+        status, review = self.invoke("diff", run_id, "--candidate", "candidate", *self.state)
+        self.assertEqual(status, 0, review)
+        self.assertIn("+" + candidate.splitlines()[-1], review["diff"])
+        confirm = patch(
+            "harness.project.cli._confirm", side_effect=lambda action, digest, detail: digest
+        )
+        with confirm:
+            status, receipt = self.invoke("adopt", run_id, "--candidate", "candidate", *self.state)
+        self.assertEqual(status, 0, receipt)
+        self.assertEqual((self.project / "AGENTS.md").read_text(), candidate)
+        # After adoption the baseline already passes: an equal comparison is ineligible.
+        status, again = self.evaluate()
+        self.assertEqual(status, 6, again)
+        self.assertEqual(again["comparison"], "unchanged")
+        with confirm:
+            status, rolled = self.invoke("rollback", receipt["adoption_id"], *self.state)
+        self.assertEqual(status, 0, rolled)
+        self.assertEqual((self.project / "AGENTS.md").read_text(), baseline)
+
+    def test_example_evaluates_in_the_real_sandbox(self):
+        status = cli.runner.probe_sandbox()
+        if not status.available:
+            self.skipTest("Actual sandbox unavailable: " + status.reason)
+        if not Path("/usr/bin/python3").exists():
+            self.skipTest("System Python is required for the example's check.")
+        status, result = self.invoke(
+            "evaluate",
+            "--project",
+            str(self.project),
+            "--task-file",
+            str(EXAMPLE / "task.md"),
+            "--config",
+            str(EXAMPLE / "config.json"),
+            "--candidate-dir",
+            str(EXAMPLE / "candidate"),
+            *self.state,
+        )
+        self.assertEqual(status, 0, result)
+        self.assertEqual(result["comparison"], "improved")
+        self.assertEqual((result["baseline_passed"], result["candidate_passed"]), (0, 1))
 
 
 if __name__ == "__main__":

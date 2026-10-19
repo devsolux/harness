@@ -9,7 +9,9 @@ instruction. The candidate adds that instruction. The same small Python check
 fails for the baseline and passes for the candidate. Source files and check argv
 are identical; only the approved instruction file changes.
 
-From the extracted Harness source root, preview the scope:
+From the extracted Harness source root, `harness init --project
+"$PWD/examples/instruction-policy/project" --json` proposes the same
+`input_paths` and `protected_paths` as `config.json`. Preview the scope:
 
 ```bash
 harness refine \

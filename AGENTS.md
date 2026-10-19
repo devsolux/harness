@@ -59,7 +59,7 @@ instructions and a document disagree, fix the document in the same change.
 
 | Command | Use |
 | --- | --- |
-| `make check` | Syntax, JSON, plugin schema/payload, Skills, documented routes, links, release identity, pin references, provenance, scenarios, ruff, pyright. Must pass. |
+| `make check` | Syntax, JSON, plugin schema/payload, Skills, documented routes, links, release identity, pin references, provenance, scenarios, evidence paths, ruff, pyright. Must pass. |
 | `make test` | Core tests in an isolated clean source copy. |
 | `make test-all` | Every group (real-CLI fidelity and rendering run when available). |
 | `make test-host` / `make probe-hosts` | Zero-cost real Claude Code / Codex fidelity (loopback provider). |
