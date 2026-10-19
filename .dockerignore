@@ -4,5 +4,4 @@
 *
 !dist/harness-*-py3-none-any.whl
 !requirements-dev.txt
-!requirements-render.txt
 !tests/support/fake_native_cli.py

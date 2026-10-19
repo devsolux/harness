@@ -13,10 +13,11 @@ for outstanding release gates and [SECURITY.md](SECURITY.md) for the execution
 boundary.
 
 The supplied source archive did not include its original upstream commit or
-root copyright provenance. [NOTICE](../NOTICE) records that gap, every bundled
-third-party component and its license, and the WorkBuddy territorial limitation;
-the original input archive digest was not retained in this source tree. Restoring the declared Apache-2.0 license text does not resolve
-the missing provenance; public distribution remains gated on that review.
+root copyright provenance for the retained `harness/core`. [NOTICE](../NOTICE)
+records that gap; the original input archive digest was not retained in this
+source tree. Restoring the declared Apache-2.0 license text does not resolve the
+missing provenance; public distribution remains gated on that review. No
+third-party research asset is bundled any more.
 
 ## Requirements and supported paths
 
@@ -26,7 +27,7 @@ the missing provenance; public distribution remains gated on that review.
 | Deterministic demo | Python 3.12 on the primary Linux target | No credentials or network |
 | Refinement dry run | Explicit project, task, and validated configuration | No model calls or candidate execution |
 | Existing-candidate evaluation | Approved candidate and checks, enforced sandbox | Refuses unavailable isolation |
-| Native refinement | Non-root Linux sandbox, root-owned host CLI, provider API key, reviewed `native` section, `--allow-model-calls` | Implemented; live Linux/authenticated acceptance pending |
+| Native refinement | Non-root Linux sandbox, root-owned host CLI, a Claude.ai or ChatGPT subscription sign-in (`harness login`, the default) or a provider API key, reviewed `native` section, `--allow-model-calls` | Implemented; live Linux/authenticated acceptance pending |
 | Claude Code/Codex plugin installation | Compatible, separately installed host CLI | Skill loading observed on Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; public Git marketplace unverified |
 | macOS (Apple silicon or Intel), Linux without Bubblewrap | Docker and the Linux workspace image (`make docker-build`, `harness-docker`) | The unchanged Linux runtime inside the image; not a release host |
 | Windows, other desktop or cloud surfaces | Separate capability and platform verification | No production support claim |
@@ -92,8 +93,8 @@ make docker-doctor
 
 `docker-build` first runs `make dist`, then builds two local images for the host's own
 architecture from `docker/Dockerfile` with the `dist/` wheel: `harness:1.0.0` and
-`harness:1.0.0-dev` (the pinned development tools, the rendering extra and the
-root-owned stand-in CLI for the live native test). Nothing is pushed. The image pins:
+`harness:1.0.0-dev` (the pinned development tools and the root-owned stand-in CLI
+for the live native test). Nothing is pushed. The image pins:
 
 | Input | Pin | Verification at build time |
 | --- | --- | --- |
@@ -119,6 +120,8 @@ command line:
 
 ```bash
 harness-docker doctor --json
+harness-docker login claude
+harness-docker login codex
 harness-docker init --project /absolute/project --json
 harness-docker refine --project /absolute/project --task-file /absolute/work/task.md --config /absolute/work/harness-config.json --mode parallel --k 1 --dry-run --json
 harness-docker evaluate --project /absolute/project --task-file /absolute/work/task.md --config /absolute/work/harness-config.json --candidate-dir /absolute/work/candidate --json
@@ -145,8 +148,9 @@ and `HARNESS_DOCKER_RUN_ARGS` refuses it.
 | `--task-file`, `--config`, `--candidate-dir` | Their directories, read-only, at the same paths |
 | `--output` | Its directory, read-write |
 | Run state | The named volume `harness-state` at the container's default state root (`--state-volume NAME`, `HARNESS_DOCKER_STATE_VOLUME`); `--state-dir DIR` or `HARNESS_STATE_DIR` mounts that host directory read-write instead |
-| Credentials | `-e NAME` for `OPENAI_API_KEY`, `CODEX_API_KEY`, `ANTHROPIC_API_KEY` and `HARNESS_<NAME>_API_KEY` variables set in your shell, only for `doctor` and `refine`; the value never appears in the command line |
-| Network | `--network none`, except `refine --allow-model-calls`, whose gateway must reach the provider; sessions stay network-denied by Bubblewrap |
+| Subscription sign-ins | The named volume `harness-auth` (`--auth-volume NAME`, `HARNESS_DOCKER_AUTH_VOLUME`), mounted on every command as the container's `HARNESS_AUTH_DIR` and `CODEX_HOME`; `harness-docker login claude` / `login codex` fill it, and nothing else is mounted for `login` |
+| API keys | `-e NAME` for `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY`, `CODEX_API_KEY`, `ANTHROPIC_API_KEY` and `HARNESS_<NAME>_API_KEY` variables set in your shell, only for `doctor` and `refine`; the value never appears in the command line |
+| Network | `--network none`, except `login` (the vendor's sign-in flow) and `refine --allow-model-calls`, whose gateway must reach the provider; sessions stay network-denied by Bubblewrap |
 | Terminal | `-i`, plus `-t` when stdin is a terminal, so the typed adoption digest works |
 
 `diff`, `adopt`, `rollback` and `recover` read the project path from the run or
@@ -177,7 +181,7 @@ make docker-shell
 `docker-test` mounts the checkout read-only, exports the same clean source copy
 `make test` uses, and runs every group inside the dev image: the core group with the
 Linux-only sandbox tests and the shipped example evaluated in Bubblewrap, real-CLI
-fidelity with the image's Claude Code and Codex, rendering, and the live native launch
+fidelity with the image's Claude Code and Codex, and the live native launch
 through the gateway with the root-owned stand-in CLI (`HARNESS_LIVE_SANDBOX=1`). The
 summary is written to `evidence/docker-workspace.json`.
 
@@ -375,20 +379,30 @@ Native refinement needs, on a **non-root Linux** account:
    native `refine` refuses it ("Toolchain mounts and their ancestors must be
    root-owned directories without public writes"). Check with
    `stat -c '%U:%G %a %n'` on each directory.
-3. A provider **API key** (Codex: `OPENAI_API_KEY` or `CODEX_API_KEY`; Claude:
-   `ANTHROPIC_API_KEY`; or `HARNESS_<NAME>_API_KEY`) exported in your terminal for
-   the command. ChatGPT/Claude.ai subscription logins, Bedrock and Vertex are not
-   supported for native runs.
-4. A reviewed `native` section:
+3. A way for the gateway to authenticate upstream, chosen with `native.auth_mode`:
+   - `subscription` (the default `harness init` writes): your **Claude.ai** or
+     **ChatGPT** sign-in, stored once by `harness login claude` or
+     `harness login codex` (see [Sign in with a subscription](#sign-in-with-a-subscription)).
+     Usage counts against the plan's own rate limits.
+   - `api_key`: a provider **API key** (Codex: `OPENAI_API_KEY` or `CODEX_API_KEY`;
+     Claude: `ANTHROPIC_API_KEY`; or `HARNESS_<NAME>_API_KEY`) exported in your terminal
+     for the command, billed per token.
+
+   Bedrock and Vertex are not supported for native runs.
+4. A reviewed `native` section (`init` writes `auth_mode: subscription`; add
+   `--auth-mode api_key` for a key):
 
 ```bash
 harness init --project /absolute/path/to/project --host codex --native-model MODEL --output /absolute/path/to/harness-config.json --json
 harness doctor --config /absolute/path/to/harness-config.json --json
 ```
 
-Fill in the provider's current per-million-token prices, a nonzero
-`budget.max_estimated_cost_usd`, and limits that cover the forecast
-(`minimum_native_sessions`). List your acceptance-test files in `protected_paths`.
+In `api_key` mode fill in the provider's current per-million-token prices and a
+nonzero `budget.max_estimated_cost_usd`; with a subscription both may stay `0` (the
+plan meters usage, so the dollar estimate is informational), while the request,
+token, session, concurrency and wall limits are mandatory in both modes. Choose
+limits that cover the forecast (`minimum_native_sessions`). List your
+acceptance-test files in `protected_paths`.
 
 Size the limits from the forecast. `forecast.sizing` and
 `native_readiness.advice` in the dry run do the arithmetic: whether
@@ -398,11 +412,11 @@ finish), whether `budget.max_wall_seconds` covers the minimum sessions at
 whether `budget.max_model_calls` allows `native.max_turns` requests per session.
 Advice never raises a limit; a session that reaches its timeout or turn cap is
 incomplete and its checks count as failed. Cache reads are charged at the input
-price and cache writes at twice it, so the estimate errs high. Set
+price and cache writes at twice it, so the estimate errs high. In `api_key` mode set
 `budget.max_estimated_cost_usd` to the amount you accept losing on a run that
 ends `budget_exhausted`, and keep `budget.max_concurrency` at 1 until the host's
 memory and per-user process limit have been checked. Then preview and, once you
-authorize the spend, run:
+authorize the spend or plan usage, run:
 
 ```bash
 harness refine --project /absolute/path/to/project --task-file /absolute/path/to/task.md --config /absolute/path/to/harness-config.json --mode parallel --k 1 --dry-run --json
@@ -413,7 +427,51 @@ A non-default `native.upstream_base_url` (for example an organization gateway)
 also requires `--allow-upstream HOST`. Exit status 0 means an eligible
 improvement; 6 means no demonstrated improvement; 4 a budget limit; 9 a provider
 or execution failure; 130 an interruption. Every outcome records its evidence.
-Do not call internal research runners as a workaround for a refused run.
+Do not call internal modules as a workaround for a refused run.
+
+### Sign in with a subscription
+
+`harness login` wraps each vendor's own sign-in. It needs your terminal (a URL or a
+device code is shown there) and stores only what the gateway needs:
+
+```bash
+harness login claude
+harness login codex
+```
+
+- **Claude.** `claude setup-token` runs Claude Code's browser sign-in for a long-lived
+  subscription token (Anthropic documents it for CI pipelines and scripts): open the URL
+  it shows, sign in, then paste the code back at its prompt. Harness
+  stores it with mode `0600` in
+  `${HARNESS_AUTH_DIR:-${XDG_CONFIG_HOME:-~/.config}/harness}/claude-oauth-token` and
+  replaces it in the echoed output. Alternatively export `CLAUDE_CODE_OAUTH_TOKEN`
+  yourself for the command; the variable wins over the file, and
+  `native.credential_file` points at another file.
+- **Codex.** `codex login --device-auth` writes Codex's own `auth.json` under
+  `${CODEX_HOME:-~/.codex}` with `auth_mode: "chatgpt"`. Harness reads that file
+  (`native.credential_file` overrides the path) for the access token and the ChatGPT
+  account id, never writes or refreshes it, and refuses a token that is expired or
+  within 15 minutes of expiry: run any `codex` command (which refreshes it) and retry.
+  A file holding an API-key sign-in is refused in `subscription` mode.
+
+Both files must be regular files without group or world permissions. Inside the
+sandbox the CLI still holds only the revocable session token: Claude Code receives it
+as `CLAUDE_CODE_OAUTH_TOKEN` and the gateway swaps in your token upstream; Codex keeps
+using the custom `harness_gateway` provider and the gateway translates its requests
+to the ChatGPT backend (`chatgpt.com/backend-api/codex`) with your account id.
+`harness doctor --config` reports `native_readiness.auth_mode`, `billing` and
+`credential_present` without reading the token's value.
+
+Read the vendors' terms before relying on this. Anthropic documents `setup-token` for
+automation but states that Claude.ai subscription credentials may not be used by
+third-party products: Harness runs the unmodified Claude Code and relays only its own
+requests (the documented `ANTHROPIC_BASE_URL` proxy case), but a policy change or an
+upstream 401/403 stops a run (`execution_failed`) instead of being retried. OpenAI
+documents reusing a ChatGPT sign-in only for trusted private automation and
+recommends an API key for most automation. A subscription has no spending cap: the
+hard request, token, session and wall limits are the only brakes, and heavy runs
+consume your plan's usage window. Stop using a stored sign-in by deleting the token
+file (or the `harness-auth` volume) or with `codex logout`.
 
 ## Evaluate an existing candidate
 
@@ -498,7 +556,10 @@ around it. Keep results attributable to that system.
   complete adoption folders. Run Harness under a dedicated non-root account.
 - **Bounded credentials.** Use a dedicated provider API key per project with a
   spending limit at the provider; the Harness dollar figure is an estimate, not a
-  billing cap. Export the key for the run only, then unset it. Use
+  billing cap. Export the key for the run only, then unset it. A subscription sign-in
+  has no spending limit: the hard request, token, session and wall caps are the only
+  brakes and a run draws on your plan's usage window, so keep the stored sign-in
+  private and delete it when you stop using Harness. Use
   `--allow-upstream` only for a gateway your organization operates, because that
   host receives the key. Every forwarded request is counted, including a CLI's
   retry after a provider refusal.
@@ -563,10 +624,16 @@ use individual plugin removal when that is the intended scope.
 ## Authentication and troubleshooting
 
 Run `harness doctor --json` (add `--config` for native readiness) and read its
-named checks. Export provider keys only in your own terminal. Do not paste keys
-into chat, task files, project configuration, logs, or plugin metadata. A present
-credential variable is not successful authenticated execution; an upstream 401/403
-stops the run with `execution_failed`.
+named checks; `native_readiness.auth_mode`, `billing` and `credential_present` say
+which sign-in a run would use. Sign in only through `harness login` in your own
+terminal, or export API keys there. Do not paste keys or tokens into chat, task
+files, project configuration, logs, or plugin metadata. A present credential is not
+successful authenticated execution; an upstream 401/403 stops the run with
+`execution_failed`. Typical refusals: `No Claude subscription sign-in` (run
+`harness login claude` or export `CLAUDE_CODE_OAUTH_TOKEN`), `No Codex ChatGPT
+sign-in` or `is not a ChatGPT sign-in` (run `codex login` with your ChatGPT account,
+or switch to `api_key` mode), and a Codex access token that is expired or about to
+expire (run any `codex` command to refresh it).
 
 Plugin invisibility, wrong runtime version, sandbox unavailability, and
 authentication failure are distinct problems. Resolve the reported condition

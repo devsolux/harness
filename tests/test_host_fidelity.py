@@ -21,10 +21,10 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 
 
 class HostFidelityTests(unittest.TestCase):
-    def check(self, host: str) -> None:
+    def check(self, host: str, auth_mode: str = "api_key") -> None:
         if SKIP or shutil.which(host) is None:
             self.skipTest(f"{host} is not installed or host fidelity probes are disabled")
-        result = host_fidelity.probe(host)
+        result = host_fidelity.probe(host, auth_mode=auth_mode)
         for name, passed in result["checks"].items():
             with self.subTest(check=name):
                 self.assertTrue(passed, result)
@@ -34,6 +34,12 @@ class HostFidelityTests(unittest.TestCase):
 
     def test_codex_cli_loads_candidate_instructions_and_uses_the_gateway(self):
         self.check("codex")
+
+    def test_claude_code_subscription_sign_in_through_the_gateway(self):
+        self.check("claude", auth_mode="subscription")
+
+    def test_codex_cli_chatgpt_sign_in_through_the_gateway(self):
+        self.check("codex", auth_mode="subscription")
 
     def plugin(self, host: str) -> dict:
         if SKIP or shutil.which(host) is None:

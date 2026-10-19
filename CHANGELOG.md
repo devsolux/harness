@@ -5,6 +5,43 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Subscription sign-in and legacy cleanup (this revision)
+
+- Native refinement works with a Claude.ai or ChatGPT subscription, no API key:
+  `native.auth_mode` (`subscription`, the new `harness init` default, or `api_key`),
+  `harness login claude` (wraps `claude setup-token`; the token is stored 0600 under
+  `~/.config/harness`, never echoed) and `harness login codex` (wraps
+  `codex login --device-auth`; Harness only reads Codex's own `auth.json` and refuses an
+  expired or non-ChatGPT sign-in). New gateway profiles `anthropic_oauth` (Bearer) and
+  `openai_chatgpt` (Bearer plus `ChatGPT-Account-ID`, upstream
+  `chatgpt.com/backend-api/codex`, `store=false`); the sandboxed CLI still holds only
+  the per-session token. Token prices and the cost cap are optional in subscription
+  mode; every other limit stays mandatory. Doctor and the dry run report `auth_mode`,
+  `billing` and `credential_present`. `harness login claude` runs the vendor flow on a
+  300-column pseudo-terminal so its sign-in URL and paste-the-code prompt render (a piped
+  first version swallowed the prompt) and the token cannot wrap; the token is redacted
+  in the relayed output even when it arrives split across chunks.
+- `harness-docker login claude|codex` runs the sign-in inside the image with network
+  and only the new named volume `harness-auth` mounted (`--auth-volume`,
+  `HARNESS_DOCKER_AUTH_VOLUME`); every command mounts it; `CLAUDE_CODE_OAUTH_TOKEN`
+  joins the by-name credential allowlist.
+- Zero-cost verification of both modes: the fake provider serves the ChatGPT backend
+  routes; host fidelity (`make test-host`, `make probe-hosts`), the in-sandbox probes
+  (`make docker-probe-hosts`) and `tests/test_native_sandbox_live.py` run each real
+  CLI in both authentication modes with placeholder credentials.
+- Legacy research layer removed: `harness/benchmarks`, `harness/substrate`,
+  `harness/cli` and its console scripts (`harness-research`, `-judge`, `-report`,
+  `-setup`, `-check`, `-bridge`), `harness/install.py`, `harness/preflight.py`,
+  `setup.py`, `third_party/`, `dependencies/` (pins and asset hashes), the `render`
+  and `bridge` extras, `requirements-render.txt`, the research scripts and docs
+  (`BENCHMARKS.md`, `EXPERIMENTS.md`, `SETUP.md`), the Make targets `outdated`,
+  `provenance`, `test-rendering` and `setup-render`/`setup-pdf`, the `provenance`
+  and `pins` checks, the rendering test group and the doctor field
+  `research_assets_available`. `harness/core` is kept unchanged; the Codex event
+  renderer moved to `harness/project/codex_events.py`; the demo uses its own
+  surface-only substrate (run namespace `demo-stub-*`); `harness/config.py` keeps
+  only the settings core reads; `NOTICE` is first-party only.
+
 ### Native execution (this revision)
 
 - `harness refine --allow-model-calls`: native Codex CLI and Claude Code rollouts

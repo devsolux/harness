@@ -39,9 +39,9 @@ from typing import Any, Callable
 
 from ..core.proposer import Proposer, ProposerError, Reply
 from ..core.spec import ChannelSpec
-from ..substrate.codex import final_message as codex_final_message
-from ..substrate.codex import render_events
 from . import runner
+from .codex_events import final_message as codex_final_message
+from .codex_events import render_events
 from .errors import HarnessError
 from .gateway import ProviderGateway
 from .redaction import redact
@@ -65,20 +65,32 @@ def _utc() -> str:
 
 
 def host_environment(
-    host: str, token: str, port: int = runner.GATEWAY_PORT, model: str | None = None
+    host: str,
+    token: str,
+    port: int = runner.GATEWAY_PORT,
+    model: str | None = None,
+    auth_mode: str = "api_key",
 ) -> dict[str, str]:
     """Host variables for one session: a revocable gateway token, never the credential.
 
     Claude's background (small/fast) model is pointed at the configured model so
-    every request matches the gateway's model pin.
+    every request matches the gateway's model pin. In ``subscription`` mode Claude
+    receives the session token as ``CLAUDE_CODE_OAUTH_TOKEN``, so it sends the Bearer
+    form a subscription login uses; Codex is identical in both modes, because only the
+    gateway knows whether its upstream is the OpenAI API or the ChatGPT backend.
     """
+    if auth_mode not in ("api_key", "subscription"):
+        raise HarnessError("auth_mode must be api_key or subscription.")
     if host == "codex":
         return {"HARNESS_GATEWAY_TOKEN": token, "CODEX_DISABLE_UPDATE_CHECK": "1"}
     pinned = {"ANTHROPIC_SMALL_FAST_MODEL": model, "ANTHROPIC_DEFAULT_HAIKU_MODEL": model}
+    credential = {
+        ("CLAUDE_CODE_OAUTH_TOKEN" if auth_mode == "subscription" else "ANTHROPIC_API_KEY"): token
+    }
     return {
         **{key: value for key, value in pinned.items() if value},
         "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{port}",
-        "ANTHROPIC_API_KEY": token,
+        **credential,
         "DISABLE_AUTOUPDATER": "1",
         "DISABLE_TELEMETRY": "1",
         "DISABLE_ERROR_REPORTING": "1",
@@ -536,7 +548,9 @@ class NativeRuntime:
         )
 
     def environment(self, token: str) -> dict[str, str]:
-        return host_environment(self.host_name, token, model=self.native.model)
+        return host_environment(
+            self.host_name, token, model=self.native.model, auth_mode=self.native.auth_mode
+        )
 
     def scrub(self, text: str, *, patterns: bool = True) -> str:
         with self._lock:

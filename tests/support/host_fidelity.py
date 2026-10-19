@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from harness.project import native, runner
-from harness.project.gateway import HOST_PROVIDER, GatewayLimits, ProviderGateway
+from harness.project.gateway import GatewayLimits, ProviderGateway, provider_for
 
 from .fake_provider import REPLY, FakeProvider
 
@@ -34,6 +34,7 @@ ROOT_SENTINEL = "HARNESS_FIDELITY_ROOT_INSTRUCTION_7f3a"
 SKILL_SENTINEL = "HARNESS_FIDELITY_SKILL_DESCRIPTION_91c2"
 NESTED_SENTINEL = "HARNESS_FIDELITY_NESTED_HARNESS_5d0e"
 TEST_CREDENTIAL = "sk-harness-fidelity-placeholder-credential"
+ACCOUNT_ID = "acct_harness_fidelity_placeholder"
 MODEL = {"claude": "claude-sonnet-5-5", "codex": "gpt-5.5-codex"}
 INSTRUCTION = {"claude": "CLAUDE.md", "codex": "AGENTS.md"}
 SKILLS = {"claude": ".claude/skills", "codex": ".agents/skills"}
@@ -65,7 +66,14 @@ def _workspace(root: Path, host: str, *, proposer: bool) -> Path:
     return workspace
 
 
-def _argv(host: str, executable: str, base_url: str, workspace: Path, profile: str) -> list[str]:
+def _argv(
+    host: str,
+    executable: str,
+    base_url: str,
+    workspace: Path,
+    profile: str,
+    auth_mode: str = "api_key",
+) -> list[str]:
     if host == "codex":
         return runner.build_codex_argv(
             MODEL[host],
@@ -76,7 +84,9 @@ def _argv(host: str, executable: str, base_url: str, workspace: Path, profile: s
     return runner.build_claude_argv(MODEL[host], executable=executable, profile=profile)
 
 
-def _environment(host: str, home: Path, token: str, port: int) -> dict[str, str]:
+def _environment(
+    host: str, home: Path, token: str, port: int, auth_mode: str = "api_key"
+) -> dict[str, str]:
     env = {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "HOME": str(home),
@@ -88,7 +98,7 @@ def _environment(host: str, home: Path, token: str, port: int) -> dict[str, str]
         "CLAUDE_CONFIG_DIR": str(_private(home / ".claude")),
         "XDG_CONFIG_HOME": str(_private(home / ".config")),
     }
-    env.update(native.host_environment(host, token, port))
+    env.update(native.host_environment(host, token, port, auth_mode=auth_mode))
     return env
 
 
@@ -124,21 +134,31 @@ def _version(executable: str) -> str:
     return ((result.stdout or result.stderr).strip().splitlines() or [""])[0][:200]
 
 
-def direct_probe(host: str, executable: str, *, profile: str, timeout: float = 120) -> dict:
+def direct_probe(
+    host: str,
+    executable: str,
+    *,
+    profile: str,
+    auth_mode: str = "api_key",
+    timeout: float = 120,
+) -> dict:
     """The production argv/env against the fake provider, without the gateway."""
     with tempfile.TemporaryDirectory(prefix="hf-") as temporary, FakeProvider() as provider:
         root = Path(os.path.realpath(temporary))
         workspace = _workspace(root, host, proposer=profile == "proposer")
         port = int(provider.base_url.rsplit(":", 1)[1])
-        env = _environment(host, _private(root / "home"), "placeholder-session-token", port)
-        argv = _argv(host, executable, provider.base_url, workspace, profile)
+        token = "placeholder-session-token"
+        env = _environment(host, _private(root / "home"), token, port, auth_mode)
+        argv = _argv(host, executable, provider.base_url, workspace, profile, auth_mode)
         result = _run(argv, workspace, env, timeout)
         sent = provider.request_text()
         normalized = _normalize(host, result["stdout"], root)
         return {
             "profile": profile,
+            "auth_mode": auth_mode,
             "argv": argv,
             "returncode": result["returncode"],
+            "stderr_excerpt": result["stderr"][-1500:],
             "requests": [f"{r['method']} {r['path']}" for r in provider.requests],
             "root_instruction_sent": ROOT_SENTINEL in sent,
             "skill_description_sent": SKILL_SENTINEL in sent,
@@ -150,8 +170,11 @@ def direct_probe(host: str, executable: str, *, profile: str, timeout: float = 1
         }
 
 
-def gateway_probe(host: str, executable: str, *, timeout: float = 120) -> dict:
+def gateway_probe(
+    host: str, executable: str, *, auth_mode: str = "api_key", timeout: float = 120
+) -> dict:
     """The real CLI through the production forwarder and gateway to the fake provider."""
+    provider_name = provider_for(host, auth_mode)
     socket_root = os.path.realpath("/tmp" if os.path.isdir("/tmp") else tempfile.gettempdir())
     with (
         tempfile.TemporaryDirectory(prefix="hf-") as temporary,
@@ -169,19 +192,23 @@ def gateway_probe(host: str, executable: str, *, timeout: float = 120) -> dict:
             output_usd_per_million_tokens=1.0,
         )
         with ProviderGateway(
-            HOST_PROVIDER[host],
+            provider_name,
             TEST_CREDENTIAL,
             limits,
             Path(socket_dir) / "g.sock",
-            upstream=provider.base_url,
+            upstream=provider.base_url
+            + ("/backend-api/codex" if provider_name == "openai_chatgpt" else ""),
             allow_loopback_http_upstream=True,
+            account_id=ACCOUNT_ID if provider_name == "openai_chatgpt" else None,
         ) as gateway:
             token = gateway.issue(f"fidelity:{host}")
             with socket.socket() as free:
                 free.bind(("127.0.0.1", 0))
                 port = free.getsockname()[1]
-            env = _environment(host, _private(root / "home"), token, port)
-            command = _argv(host, executable, f"http://127.0.0.1:{port}", workspace, "rollout")
+            env = _environment(host, _private(root / "home"), token, port, auth_mode)
+            command = _argv(
+                host, executable, f"http://127.0.0.1:{port}", workspace, "rollout", auth_mode
+            )
             argv = [
                 sys.executable,
                 "-I",
@@ -202,7 +229,16 @@ def gateway_probe(host: str, executable: str, *, timeout: float = 120) -> dict:
         }
         normalized = _normalize(host, result["stdout"], root)
         return {
+            "auth_mode": auth_mode,
             "returncode": result["returncode"],
+            "stderr_excerpt": result["stderr"][-1500:],
+            "account_id_forwarded": provider_name != "openai_chatgpt"
+            or (
+                bool(provider.requests)
+                and all(r["headers"].get("chatgpt-account-id") == ACCOUNT_ID for r in provider.requests)
+                and all(r["path"].startswith("/backend-api/codex/") for r in provider.requests)
+                and all(r["body"].get("store") is False for r in provider.requests if r["method"] == "POST")
+            ),
             "upstream_requests": len(provider.requests),
             "gateway_requests": usage["requests"],
             "gateway_tokens": usage["total_tokens"],
@@ -215,7 +251,9 @@ def gateway_probe(host: str, executable: str, *, timeout: float = 120) -> dict:
         }
 
 
-def sandbox_probe(host: str, executable: str, *, timeout: float = 180) -> dict:
+def sandbox_probe(
+    host: str, executable: str, *, auth_mode: str = "api_key", timeout: float = 180
+) -> dict:
     """The real CLI inside Bubblewrap: ``runner.run_native`` with the production argv
     and environment, the in-sandbox forwarder and the gateway, against the fake provider.
 
@@ -241,13 +279,16 @@ def sandbox_probe(host: str, executable: str, *, timeout: float = 180) -> dict:
             input_usd_per_million_tokens=1.0,
             output_usd_per_million_tokens=1.0,
         )
+        provider_name = provider_for(host, auth_mode)
         with ProviderGateway(
-            HOST_PROVIDER[host],
+            provider_name,
             TEST_CREDENTIAL,
             limits,
             Path(socket_dir) / "g.sock",
-            upstream=provider.base_url,
+            upstream=provider.base_url
+            + ("/backend-api/codex" if provider_name == "openai_chatgpt" else ""),
             allow_loopback_http_upstream=True,
+            account_id=ACCOUNT_ID if provider_name == "openai_chatgpt" else None,
         ) as gateway:
             token = gateway.issue(f"sandbox:{host}")
             if host == "codex":
@@ -260,7 +301,7 @@ def sandbox_probe(host: str, executable: str, *, timeout: float = 180) -> dict:
                 command = runner.build_claude_argv(
                     MODEL[host], executable=executable, profile="rollout"
                 )
-            env = native.host_environment(host, token, model=MODEL[host])
+            env = native.host_environment(host, token, model=MODEL[host], auth_mode=auth_mode)
             result = runner.run_native(
                 command,
                 workspace,
@@ -278,6 +319,12 @@ def sandbox_probe(host: str, executable: str, *, timeout: float = 180) -> dict:
         }
         normalized = _normalize(host, result.stdout, root)
         report = {
+            "auth_mode": auth_mode,
+            "account_id_forwarded": provider_name != "openai_chatgpt"
+            or (
+                bool(provider.requests)
+                and all(r["headers"].get("chatgpt-account-id") == ACCOUNT_ID for r in provider.requests)
+            ),
             "returncode": result.returncode,
             "ok": result.ok,
             "timed_out": result.timed_out,
@@ -352,14 +399,14 @@ def codex_inner_sandbox_probe(executable: str, *, timeout: float = 60) -> dict:
     }
 
 
-def probe(host: str, executable: str | None = None) -> dict:
+def probe(host: str, executable: str | None = None, *, auth_mode: str = "api_key") -> dict:
     executable = executable or shutil.which(host)
     if executable is None:
         return {"host": host, "available": False, "reason": f"{host} is not installed"}
     executable = os.path.realpath(executable)
-    rollout = direct_probe(host, executable, profile="rollout")
-    proposer = direct_probe(host, executable, profile="proposer")
-    transport = gateway_probe(host, executable)
+    rollout = direct_probe(host, executable, profile="rollout", auth_mode=auth_mode)
+    proposer = direct_probe(host, executable, profile="proposer", auth_mode=auth_mode)
+    transport = gateway_probe(host, executable, auth_mode=auth_mode)
     checks = {
         "rollout_loads_root_instructions": rollout["root_instruction_sent"],
         "rollout_loads_skill_metadata": rollout["skill_description_sent"],
@@ -372,9 +419,11 @@ def probe(host: str, executable: str | None = None) -> dict:
         "credential_only_upstream": transport["upstream_received_real_credential"]
         and not transport["cli_environment_had_credential"],
         "gateway_rollout_loads_instructions": transport["root_instruction_sent"],
+        "account_id_forwarded": transport["account_id_forwarded"],
     }
     return {
         "host": host,
+        "auth_mode": auth_mode,
         "available": True,
         "executable": executable,
         "version": _version(executable),

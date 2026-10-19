@@ -6,7 +6,8 @@ environment against a loopback fake provider and records whether:
   * a rollout sends the candidate root instructions and Skill metadata,
   * the proposer profile does not load the harness under edit,
   * the forwarder -> gateway -> provider chain works while the CLI holds only a
-    revocable session token and the upstream alone receives the credential,
+    revocable session token and the upstream alone receives the credential, in
+    both authentication modes (API key and subscription sign-in),
   * the shared plugin Skills are loaded when installed into a disposable host
     home, and whether loading survives removal of the marketplace source.
 
@@ -53,10 +54,17 @@ def main(argv: list[str] | None = None) -> int:
     hosts = {}
     failed = []
     for host in args.host or ("claude", "codex"):
-        result = host_fidelity.probe(host)
+        result = host_fidelity.probe(host, auth_mode="api_key")
         if result.get("available"):
+            # The same CLI with the subscription profile: Claude's OAuth bearer token,
+            # Codex's ChatGPT backend with the account id; placeholder credentials only.
+            result["subscription"] = host_fidelity.probe(host, auth_mode="subscription")
             result["plugin"] = host_fidelity.plugin_probe(host, ROOT)
-            if not result["passed"] or not result["plugin"]["skills_loaded_when_installed"]:
+            if (
+                not result["passed"]
+                or not result["subscription"]["passed"]
+                or not result["plugin"]["skills_loaded_when_installed"]
+            ):
                 failed.append(host)
         elif not args.allow_missing:
             failed.append(host)
@@ -69,9 +77,10 @@ def main(argv: list[str] | None = None) -> int:
         "passed": not failed,
         "failed_hosts": failed,
         "scope": "Real host CLIs with production argv/env and the real gateway/forwarder "
-        "against a loopback fake provider. No Bubblewrap, credential, provider or billable "
-        "request. Not sandbox acceptance, not authenticated native refinement, not model "
-        "quality.",
+        "against a loopback fake provider, in both authentication modes (API key, and the "
+        "subscription profiles with placeholder sign-ins). No Bubblewrap, real credential, "
+        "provider or billable request. Not sandbox acceptance, not authenticated native "
+        "refinement, not model quality.",
     }
     text = json.dumps(record, indent=2, sort_keys=True) + "\n"
     # Shipped evidence must not carry local account or temporary paths.
@@ -123,27 +132,41 @@ def _sandbox_mode(args: argparse.Namespace, host_fidelity) -> int:
             hosts[host] = {"host": host, "available": False, "reason": str(exc)}
             failed.append(host)
             continue
-        report = host_fidelity.sandbox_probe(host, executable)
-        checks = {
-            "session_complete": report["ok"] and report["complete"],
-            "final_message_matches": report["final_message_matches"],
-            "root_instruction_sent": report["root_instruction_sent"],
-            "skill_description_sent": report["skill_description_sent"],
-            "gateway_counted_requests": report["gateway_requests"] == report["upstream_requests"]
-            and report["gateway_requests"] >= 1,
-            "credential_only_upstream": report["upstream_received_real_credential"]
-            and not report["cli_environment_had_credential"],
-        }
-        if host == "claude":
-            checks["tool_profile_honoured"] = report["tool_profile_honoured"]
+        modes = {}
+        for auth_mode in ("api_key", "subscription"):
+            report = host_fidelity.sandbox_probe(host, executable, auth_mode=auth_mode)
+            checks = {
+                "session_complete": report["ok"] and report["complete"],
+                "final_message_matches": report["final_message_matches"],
+                "root_instruction_sent": report["root_instruction_sent"],
+                "skill_description_sent": report["skill_description_sent"],
+                "gateway_counted_requests": report["gateway_requests"]
+                == report["upstream_requests"]
+                and report["gateway_requests"] >= 1,
+                "credential_only_upstream": report["upstream_received_real_credential"]
+                and not report["cli_environment_had_credential"],
+            }
+            if host == "claude":
+                checks["tool_profile_honoured"] = report["tool_profile_honoured"]
+            if auth_mode == "subscription":
+                checks["account_id_forwarded"] = report["account_id_forwarded"]
+            modes[auth_mode] = {
+                "checks": checks,
+                "passed": all(checks.values()),
+                "session": {k: v for k, v in report.items() if k != "stderr_excerpt"},
+            }
         entry = {
             "host": host,
             "available": True,
             "executable": executable,
             "version": host_fidelity._version(executable),
-            "checks": checks,
-            "passed": all(checks.values()),
-            "session": {k: v for k, v in report.items() if k != "stderr_excerpt"},
+            "auth_modes": modes,
+            "checks": {
+                f"{mode}_{name}": value
+                for mode, data in modes.items()
+                for name, value in data["checks"].items()
+            },
+            "passed": all(data["passed"] for data in modes.values()),
         }
         if host == "codex":
             inner = host_fidelity.codex_inner_sandbox_probe(executable)
@@ -166,10 +189,11 @@ def _sandbox_mode(args: argparse.Namespace, host_fidelity) -> int:
         "failed_hosts": failed,
         "scope": "Real host CLIs inside Bubblewrap through runner.run_native, the in-sandbox "
         "forwarder and the real gateway against a loopback fake provider: one text turn per "
-        "host with the production rollout argv and environment, plus Codex's own command "
-        "sandbox checked to fail closed inside the outer namespace. No credential, provider "
-        "or billable request; not authenticated native refinement, not model quality, and a "
-        "container is not a supported release host.",
+        "host and authentication mode (API key, and the subscription profile with a "
+        "placeholder sign-in) with the production rollout argv and environment, plus Codex's "
+        "own command sandbox checked to fail closed inside the outer namespace. No real "
+        "credential, provider or billable request; not authenticated native refinement, not "
+        "model quality, and a container is not a supported release host.",
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(_scrubbed(record), encoding="utf-8")

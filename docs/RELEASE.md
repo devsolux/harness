@@ -12,11 +12,11 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
 
 | Plan stage | Implemented or verified locally | Outstanding requirement |
 | --- | --- | --- |
-| M0: baseline | Original tests; all 47 asset hashes audited; third-party attribution in NOTICE (the input archive digest was not retained). | Original upstream commit and first-party copyright provenance. |
+| M0: baseline | Original tests; first-party attribution in NOTICE (the input archive digest was not retained). The third-party research assets audited for this stage were removed with the research layer on 2026-10-19. | Original upstream commit and first-party copyright provenance for `harness/core`. |
 | M1: plugins | One shared Skill payload, both catalogs/manifests, schema tests, real Skill loading observed on Claude Code 2.1.282 (installed and `--plugin-dir`) and Codex 0.163.0-alpha.10.2 (installed, and after source removal); staged local marketplace. | Public Git-marketplace acceptance; Claude local installs need the staged marketplace to remain. |
 | M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Publication (hosted CI passed in runs 39262223263, 39274083864, 39287361487 and 39315929825). |
-| M3: Codex | Native rollouts and proposals through the core, gateway transport, normalized events, independent validation; real-CLI fidelity verified with a loopback provider outside Bubblewrap and, in the workspace image, inside it; Codex's inner sandbox verified to fail closed inside the outer namespace. | Live non-root Linux run inside Bubblewrap with an authenticated provider. |
-| M4: Claude | Separate rollout and proposer profiles (default setting sources; no Skill tool for the proposer); tool/MCP profile assertion; real-CLI fidelity verified with a loopback provider outside Bubblewrap and, in the workspace image, inside it. | Live non-root Linux run inside Bubblewrap with an authenticated provider. |
+| M3: Codex | Native rollouts and proposals through the core, gateway transport, normalized events, independent validation; real-CLI fidelity verified with a loopback provider outside Bubblewrap and, in the workspace image, inside it, in both authentication modes (API key and the ChatGPT sign-in profile); Codex's inner sandbox verified to fail closed inside the outer namespace. | Live non-root Linux run inside Bubblewrap with an authenticated provider (API key or ChatGPT sign-in). |
+| M4: Claude | Separate rollout and proposer profiles (default setting sources; no Skill tool for the proposer); tool/MCP profile assertion; real-CLI fidelity verified with a loopback provider outside Bubblewrap and, in the workspace image, inside it, in both authentication modes (API key and the Claude.ai subscription token profile). | Live non-root Linux run inside Bubblewrap with an authenticated provider (API key or Claude.ai sign-in). |
 | M5: state/adoption | Native identity (`native-gateway-v1`, host digest), native evidence through the unchanged eligibility rules, protected inputs, digest-bound adoption and restoration. | Execution resume stays unsupported by design. |
 | M6: release | Makefile and scripts for check/test/build/package/dist/verify, CI live-native job, documentation. | Live Linux acceptance outside CI, provenance review, protected tag, publication. |
 
@@ -42,9 +42,9 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
    public marketplace installs on clean hosts.
 
 No environment variable enables native execution: it requires the `native`
-section, its limits, the credential variable and `--allow-model-calls`, and it
-still refuses without a working sandbox. `HARNESS_ALLOW_REFERENCE_EXECUTION=1`
-controls only the separately isolated research commands.
+section, its limits, a credential (a stored subscription sign-in or the API-key
+variable) and `--allow-model-calls`, and it
+still refuses without a working sandbox.
 
 ## Supported and unverified environments
 
@@ -70,7 +70,7 @@ From a reviewed source checkout and pinned development environment:
 ```bash
 make setup
 make check
-make test test-rendering test-host
+make test test-host
 make build verify-build package source skill
 make dist verify-dist
 make release-status
@@ -80,11 +80,10 @@ The builder accepts a new external destination, uses a positive source
 inventory, excludes obsolete wrappers and transient data, builds with the
 declared exact tooling, and writes `SHA256SUMS`. The verifier uses a fresh venv
 without network dependency installation, changes to an unrelated directory with
-a synthetic hostile `.env`, checks installed asset hashes, runs both deterministic
+a synthetic hostile `.env`, checks that no research asset is installed, runs both deterministic
 demo modes, checks truthful doctor failure, and rebuilds a wheel from the sdist.
 Development pins identify the exact tested tools; they are not a hash-locked
-supply-chain attestation. Optional research extras and provisioning are not
-claimed to be fully locked or reproduced by these offline tests.
+supply-chain attestation.
 
 ## Publication checklist
 

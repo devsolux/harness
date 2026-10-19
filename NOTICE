@@ -3,8 +3,7 @@ Harness
 Declared author: DevSolux. Declared license: Apache License, Version 2.0
 (pyproject.toml). The full license text is in LICENSE.
 
-This NOTICE is informational. It does not modify any license, and each
-third-party component listed below remains under its own license.
+This NOTICE is informational. It does not modify any license.
 
 
 PROVENANCE STATUS
@@ -12,8 +11,7 @@ PROVENANCE STATUS
 
 The source archive this release was prepared from did not include the original
 first-party source commit or copyright provenance for the retained research
-core (harness/core, harness/benchmarks, harness/substrate, harness/cli and
-related modules). Redistribution rights for those parts are unverified until a
+core (harness/core). Redistribution rights for that part are unverified until a
 maintainer completes that review; see the "source_rights" gate in
 release-status.json. The original input archive digest was not retained in
 this source tree.
@@ -23,91 +21,7 @@ native.py and redaction.py), the shared plugin Skills, scripts/ and tests/ were
 written for this project and are provided under the declared Apache-2.0
 license.
 
-No benchmark dataset is included or newly licensed here. Datasets are
-downloaded from their upstream distributions by explicit research setup and
-remain under their own terms.
-
-
-THIRD-PARTY COMPONENTS
-----------------------
-
-The third_party/ directory contains research assets derived from the upstream
-projects below, adapted to the Harness namespace and configuration. Each
-derived directory keeps the upstream license in LICENSE and describes its
-origin and changes in PROVENANCE.md. Patches for the pinned upstream revisions
-are in third_party/patches/ and the license texts that cover them are in
-third_party/licenses/. File checksums are recorded in dependencies/ASSETS.json;
-pins are listed in dependencies/PINNED.md. These assets are research-only and
-are not executed by the Harness product runtime or the plugin Skills.
-
-1. job-bench-eval
-   Source:   https://github.com/Job-Bench/job-bench-eval
-   Pinned:   fa03a17f9ff662f136798a274e10011c3aa00fd0
-   License:  Apache License, Version 2.0 (the upstream license text contains
-             no copyright line)
-   Included: third_party/jb_runner/ (derived Codex shell runner and baseline
-             harnesses), third_party/patches/job-bench-eval-judge.diff
-   Texts:    third_party/jb_runner/LICENSE,
-             third_party/licenses/job-bench-eval.LICENSE
-
-2. harvey-labs
-   Source:   https://github.com/harveyai/harvey-labs
-   Pinned:   b58a28ae9fde5ee4b810e53b4fd0a1915325a35d
-   License:  MIT License, Copyright (c) 2026 Harvey AI
-   Included: third_party/lab_runner/ (derived LAB runners),
-             third_party/patches/harvey-labs-judge-vertex-anthropic.diff
-   Texts:    third_party/lab_runner/LICENSE,
-             third_party/licenses/harvey-labs.LICENSE
-
-3. workbuddy-bench
-   Source:   https://github.com/Tencent/workbuddy-bench
-   Pinned:   625b2233093ae4f23e76be28c1f341d41cc70373
-   License:  License Terms of WorkBuddy Bench,
-             Copyright (C) 2026 Tencent. All rights reserved.
-   Included: third_party/wb_runner/ (derived agents and harness configurations),
-             third_party/patches/workbuddy-bench-runtime.diff
-   Texts:    third_party/wb_runner/LICENSE,
-             third_party/licenses/workbuddy-bench.LICENSE
-
-   TERRITORIAL LIMITATION: the WorkBuddy Bench license states that
-   "WorkBuddy Bench IS NOT INTENDED FOR USE WITHIN THE EUROPEAN UNION" and that
-   this clause prevails in the event of any conflict. It applies to the
-   WorkBuddy-derived research assets above. Review it before using or
-   redistributing them.
-
-4. opencode
-   Source:   https://github.com/anomalyco/opencode
-   Pinned:   23fb5e0516c99ac04a1aa46c193efda2e1b9bb24
-   License:  MIT License, Copyright (c) 2025 opencode
-   Included: third_party/patches/opencode-compat.diff only; opencode itself is
-             fetched by explicit research setup and is not redistributed
-   Texts:    third_party/licenses/opencode.LICENSE
-
-
-TEST FIXTURE
-------------
-
-tests/fixtures/agent-plugin-1.0.0.schema.json is a copy of the Agent Plugins
-1.0.0 plugin manifest schema, retrieved on 2026-10-19 from
-https://agent-plugins.org/schemas/1.0.0/plugin.schema.json (SHA-256
-0a4aad95ce337878ad38802ebf0daa3fde76abe3f65400c86bcbb1ec0b3ab883). Its license
-is not recorded in this source tree. It is used only by the test suite, ships in
-the source distribution, and is not included in the wheel or the plugin.
-
-
-NOT BUNDLED
------------
-
-The wheel has no required third-party Python dependencies. The optional
-"render" and "bridge" extras (pyproject.toml) and the research tools fetched by
-harness-setup are installed separately under their own licenses.
-
-Claude Code and Codex CLI are separately installed host programs under their
-own terms; Harness does not include or redistribute them. Anthropic, Claude and
-Claude Code are trademarks of Anthropic; OpenAI and Codex are trademarks of
-OpenAI. These names are used only to describe compatibility; this project is
-not affiliated with or endorsed by either company.
-
-The plugin payload in plugins/harness contains only the first-party Skills,
-their reference, both manifests, and copies of LICENSE and this NOTICE. It
-contains none of the third-party components listed above.
+No benchmark dataset and no third-party research asset is included. The
+former research substrates, benchmark adapters, upstream patches and their
+pinned dependencies were removed from this distribution; nothing is downloaded
+or provisioned by Harness.

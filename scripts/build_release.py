@@ -19,14 +19,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_FILES = (
     "pyproject.toml",
-    "setup.py",
     "MANIFEST.in",
     "README.md",
     "LICENSE",
     "NOTICE",
     "CHANGELOG.md",
     "requirements-dev.txt",
-    "requirements-render.txt",
     "Makefile",
     "release-status.json",
     ".gitignore",
@@ -37,8 +35,6 @@ SOURCE_DIRECTORIES = (
     "harness",
     "scripts",
     "tests",
-    "third_party",
-    "dependencies",
     "docs",
     "examples",
     "plugins",
@@ -50,10 +46,6 @@ SOURCE_DIRECTORIES = (
 )
 REMOVED_PATHS = frozenset(
     {
-        "scripts/check_setup.py",
-        "scripts/setup_benchmark.py",
-        "scripts/render_readme_typing.py",
-        "harness/cli/demo.py",
     }
 )
 NOISE = frozenset(
@@ -69,7 +61,6 @@ NOISE = frozenset(
         "build",
         "dist",
         "node_modules",
-        "_assets",
     }
 )
 

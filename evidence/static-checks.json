@@ -4,7 +4,7 @@
     "checks": {
       "python_syntax": {
         "status": "passed",
-        "detail": "83 Python files compile"
+        "detail": "58 Python files compile"
       },
       "json_documents": {
         "status": "passed",
@@ -24,23 +24,15 @@
       },
       "routes": {
         "status": "passed",
-        "detail": "27 documented harness commands use real subcommands and flags"
+        "detail": "29 documented harness commands use real subcommands and flags"
       },
       "links": {
         "status": "passed",
-        "detail": "84 relative documentation links resolve"
+        "detail": "75 relative documentation links resolve"
       },
       "release_identity": {
         "status": "passed",
         "detail": "versions agree; release_ready=False; outstanding=['real_linux_confinement', 'native_provider_transport', 'native_codex_refinement', 'native_claude_refinement', 'clean_host_plugins', 'source_rights', 'public_release']"
-      },
-      "provenance": {
-        "status": "passed",
-        "detail": "PASS: 47 release asset checksums"
-      },
-      "pins": {
-        "status": "passed",
-        "detail": "4 pins agree in config.py, PINNED.md, NOTICE and the plugin NOTICE"
       },
       "scenarios": {
         "status": "passed",
@@ -48,15 +40,15 @@
       },
       "evidence_paths": {
         "status": "passed",
-        "detail": "15 evidence files name no home, temporary or scratch path"
+        "detail": "16 evidence files name no home, temporary or scratch path"
       },
       "shell": {
         "status": "passed",
-        "detail": "3 shell scripts parse"
+        "detail": "0 shell scripts parse"
       },
       "workflow": {
         "status": "passed",
-        "detail": "7 pinned actions, workflow_dispatch only, read-only permissions, no publishing"
+        "detail": "10 pinned actions, workflow_dispatch only, read-only permissions, no publishing"
       },
       "ruff": {
         "status": "passed",

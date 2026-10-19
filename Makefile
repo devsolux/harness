@@ -3,7 +3,6 @@
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3.12)
 BOOTSTRAP_PYTHON ?= python3.12
 CONSTRAINTS ?= constraints.txt
-RENDER_REQUIREMENTS ?= requirements-render.txt
 export PYTHONDONTWRITEBYTECODE := 1
 
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -n 1)
@@ -26,9 +25,9 @@ REPO_URL    ?= https://github.com/$(GITHUB_FULL)
 # Fallback if you add origin by hand instead of gh repo create:
 GIT_REMOTE_SSH ?= git@github.com:$(GITHUB_FULL).git
 
-.PHONY: help setup setup-pdf setup-render doctor check lint test test-rendering test-host test-all \
-	build verify-build package source skill dist verify-dist provenance release-status \
-	release-ready outdated probe-hosts stage-marketplace release clean \
+.PHONY: help setup doctor check lint test test-host test-all \
+	build verify-build package source skill dist verify-dist release-status \
+	release-ready probe-hosts stage-marketplace release clean \
 	repo-access install-claude install-codex update-claude update-codex install-claude-local install-codex-local validate-host \
 	docker-build docker-doctor docker-test docker-probe-hosts docker-shell
 
@@ -36,11 +35,9 @@ help:
 	@printf '%s\n' \
 	  'Harness — development and distribution' \
 	  '  setup           Explicitly create .venv (Python 3.12) and install development dependencies' \
-	  '  setup-render    Explicitly add the Office rendering extra (alias: setup-pdf)' \
 	  '  doctor          Report installed capabilities; does not install anything' \
 	  '  check / lint    Offline syntax, schemas, routes, links, metadata, scenarios, ruff, pyright' \
 	  '  test            Core tests in an isolated clean source copy' \
-	  '  test-rendering  Explicit Office rendering tests; missing dependencies fail' \
 	  '  test-host       Real Claude/Codex fidelity probes (loopback, zero cost); missing CLIs fail' \
 	  '  test-all        Every test group; unavailable environment-dependent tests skip' \
 	  '  probe-hosts     Record host fidelity evidence in evidence/host-fidelity.json' \
@@ -50,11 +47,9 @@ help:
 	  '  source / skill  Build source or standalone-skill ZIP and checksum' \
 	  '  dist            Clean-export wheel + sdist outside the checkout, copy to dist/, SHA256SUMS' \
 	  '  verify-dist     Install the dist/ wheel outside the checkout and rebuild from the sdist' \
-	  '  provenance      Verify bundled third-party asset hashes' \
-	  '  outdated        Compare pinned upstream commits with the latest (read-only git ls-remote)' \
 	  '  release-status  Check release identity and list outstanding gates' \
 	  '  release-ready   Fail unless every recorded release gate passed' \
-	  '  release         check, test, render-test, build, verify, package, dist, verify-dist; NO publishing' \
+	  '  release         check, test, build, verify, package, dist, verify-dist; NO publishing' \
 	  '  clean           Remove .build/ and dist/ only' \
 	  '' \
 	  'Install from the private GitHub repository (explicit host changes):' \
@@ -85,12 +80,6 @@ setup:
 	$(BOOTSTRAP_PYTHON) -m venv .venv
 	.venv/bin/python -m pip install -r requirements-dev.txt $(if $(wildcard $(CONSTRAINTS)),-c $(CONSTRAINTS),)
 
-setup-render: setup
-	.venv/bin/python -m pip install -r $(RENDER_REQUIREMENTS) $(if $(wildcard $(CONSTRAINTS)),-c $(CONSTRAINTS),)
-
-# Historical name; the rendering extra covers Office documents (openpyxl, python-pptx).
-setup-pdf: setup-render
-
 doctor:
 	$(PYTHON) scripts/doctor.py
 
@@ -101,9 +90,6 @@ lint: check
 
 test:
 	$(PYTHON) scripts/run_tests.py --group core
-
-test-rendering:
-	$(PYTHON) scripts/run_tests.py --group rendering
 
 test-host:
 	$(PYTHON) scripts/run_tests.py --group host
@@ -129,13 +115,6 @@ source: build
 skill: build
 	$(PYTHON) scripts/build_plugin.py --package skill
 
-provenance:
-	$(PYTHON) scripts/check_provenance.py
-
-# Read-only: never fetches or changes a pin. Prints Up to Date or the latest commit.
-outdated:
-	$(PYTHON) scripts/check_outdated.py
-
 release-status:
 	$(PYTHON) scripts/check_release.py
 
@@ -143,7 +122,7 @@ release-ready:
 	$(PYTHON) scripts/check_release.py --require-ready
 
 # Wheel and sdist from a positive-inventory clean export in a new external directory.
-dist: verify-build provenance
+dist: verify-build
 	$(PYTHON) scripts/build_release.py --output "$(DIST_BUILD)"
 	mkdir -p dist
 	cp "$(DIST_BUILD)/harness/dist/harness-$(VERSION)-py3-none-any.whl" "$(DIST_BUILD)/harness/dist/harness-$(VERSION).tar.gz" dist/
@@ -157,7 +136,6 @@ verify-dist:
 release:
 	$(MAKE) check
 	$(MAKE) test
-	$(MAKE) test-rendering
 	$(MAKE) build
 	$(MAKE) verify-build
 	$(MAKE) package
@@ -249,7 +227,7 @@ docker-doctor:
 	$(DOCKER) run $(DOCKER_RUN_FLAGS) $(DOCKER_RUN_EXTRA) --network none $(DOCKER_IMAGE) harness doctor --json
 
 # Every group in an isolated clean copy inside the image: the Linux-only sandbox tests,
-# the shipped example in Bubblewrap, real-CLI fidelity with the image's CLIs, rendering,
+# the shipped example in Bubblewrap, real-CLI fidelity with the image's CLIs,
 # and the live native launch with the root-owned stand-in CLI. The checkout is mounted
 # read-only; evidence/ is the only writable path (docker-workspace.json).
 docker-test:

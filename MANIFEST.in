@@ -1,17 +1,13 @@
 include README.md LICENSE NOTICE CHANGELOG.md
 include .gitignore .gitattributes .dockerignore
-include requirements-dev.txt requirements-render.txt release-status.json Makefile
+include requirements-dev.txt release-status.json Makefile
 recursive-include docs *.md
 recursive-include scripts *.py *.sh
 recursive-include docker *
-recursive-include third_party *
-include dependencies/README.md dependencies/PINNED.md dependencies/ASSETS.json
 recursive-include plugins *.json *.md LICENSE NOTICE
 include .claude-plugin/marketplace.json .agents/plugins/marketplace.json
 recursive-include tests *.py *.json *.md
 recursive-include examples *.json *.md *.py
 recursive-include evidence *.json *.txt
 include .github/workflows/ci.yml
-exclude scripts/check_setup.py scripts/setup_benchmark.py scripts/render_readme_typing.py
-exclude harness/cli/demo.py
 global-exclude __pycache__ *.py[cod] *.log .DS_Store

@@ -40,7 +40,8 @@ not create a second planner, selector, sandbox, budget, or approval mechanism.
 ## Run native refinement only with explicit authorization
 
 Native refinement runs the real target host (Codex CLI or Claude Code) inside
-the Harness sandbox and makes billable provider requests. Run it only when the
+the Harness sandbox and makes provider requests that bill the user's API key or
+draw on their Claude.ai/ChatGPT plan. Run it only when the
 user has explicitly authorized this specific run and its configured limits:
 wall time, native sessions, provider requests, tokens, and the estimated cost
 cap. State plainly that the request cap is hard, the token cap can be exceeded
@@ -51,12 +52,13 @@ configured token prices, not a provider billing cap.
 harness refine --project PROJECT_PATH --task-file TASK_PATH --config CONFIG_PATH --mode parallel --k 1 --allow-model-calls --json
 ```
 
-The provider credential is read from the variable named in
-`native.credential_env`. The user exports it in their own terminal. Never ask
-for it in chat, print it, read token stores, or write it to any file. If the CLI
+The provider credential is the sign-in `harness login` stored (`native.auth_mode`
+`subscription`, the default) or the variable named in `native.credential_env`
+(`api_key`), which the user exports in their own terminal. Never ask for either in
+chat, print it, read token stores or the stored sign-in, or write it to any file. If the CLI
 refuses (`sandbox_unavailable`, `unsupported_environment`, `invalid_request`,
 `budget_exhausted`), report the exact blocker and stop. Never fall back to an
-unsandboxed CLI, a research entry point, an arbitrary Python call, or a new
+unsandboxed CLI, an internal module, an arbitrary Python call, or a new
 agent that replaces the missing safe execution path.
 
 ## Evaluate an existing candidate

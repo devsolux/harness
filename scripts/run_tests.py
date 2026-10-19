@@ -2,9 +2,8 @@
 """Run a test group in an isolated clean source copy and report exact counts.
 
 Groups:
-  core       every offline contract test (host fidelity and rendering excluded)
+  core       every offline contract test (host fidelity excluded)
   host       real Claude Code / Codex fidelity probes; a missing CLI is a failure
-  rendering  Office rendering tests; missing openpyxl/python-pptx is a failure
   all        everything; unavailable environment-dependent tests are skipped
 
 The source is exported with the same positive inventory as build_release.py into
@@ -30,9 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 GROUPS = {
-    "core": {"exclude": {"test_host_fidelity", "test_rendering"}, "require": None},
+    "core": {"exclude": {"test_host_fidelity"}, "require": None},
     "host": {"only": {"test_host_fidelity"}, "require": "host"},
-    "rendering": {"only": {"test_rendering"}, "require": "rendering"},
     "all": {"exclude": set(), "require": None},
 }
 
@@ -82,12 +80,6 @@ def _prerequisites(kind: str | None, group: str) -> list[str]:
         for host in ("claude", "codex"):
             if shutil.which(host) is None:
                 problems.append(f"{host} is not installed; the host group requires both CLIs")
-    if kind == "rendering":
-        for module in ("openpyxl", "pptx"):
-            try:
-                __import__(module)
-            except ImportError:
-                problems.append(f"{module} is missing; run: make setup-render")
     return problems
 
 
@@ -127,8 +119,6 @@ def main(argv: list[str] | None = None) -> int:
                 "XDG_DATA_HOME": str(work / "data"),
             }
         )
-        if group["require"] == "rendering":
-            environment["HARNESS_REQUIRE_RENDERING"] = "1"
         selection = {key: sorted(value) for key, value in group.items() if key != "require"}
         started = time.monotonic()
         process = subprocess.run(

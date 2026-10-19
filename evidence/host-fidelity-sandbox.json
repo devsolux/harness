@@ -8,94 +8,267 @@
   "failed_hosts": [],
   "hosts": {
     "claude": {
+      "auth_modes": {
+        "api_key": {
+          "checks": {
+            "credential_only_upstream": true,
+            "final_message_matches": true,
+            "gateway_counted_requests": true,
+            "root_instruction_sent": true,
+            "session_complete": true,
+            "skill_description_sent": true,
+            "tool_profile_honoured": true
+          },
+          "passed": true,
+          "session": {
+            "account_id_forwarded": true,
+            "auth_mode": "api_key",
+            "cli_environment_had_credential": false,
+            "complete": true,
+            "errors": [],
+            "final_message_matches": true,
+            "gateway_requests": 1,
+            "gateway_tokens": 18,
+            "host_report": {
+              "api_key_source": "ANTHROPIC_API_KEY",
+              "claude_code_version": "2.1.292",
+              "mcp_servers": [],
+              "model": "claude-sonnet-5-5",
+              "permission_mode": "dontAsk",
+              "plugins": [
+                {
+                  "name": "cc-plugin-agents-md",
+                  "path": "builtin",
+                  "source": "cc-plugin-agents-md@builtin"
+                },
+                {
+                  "name": "cc-plugin-plugin-authoring",
+                  "path": "builtin",
+                  "source": "cc-plugin-plugin-authoring@builtin"
+                }
+              ],
+              "skills": [
+                "fidelity-check",
+                "deep-research",
+                "dataviz",
+                "update-config",
+                "verify",
+                "debug",
+                "code-review",
+                "simplify",
+                "batch",
+                "fewer-permission-prompts",
+                "doctor",
+                "loop",
+                "claude-api",
+                "workflow-authoring",
+                "run",
+                "run-skill-generator",
+                "plugin-authoring"
+              ],
+              "tools": [
+                "Edit",
+                "Glob",
+                "Grep",
+                "Read",
+                "Skill",
+                "Write"
+              ]
+            },
+            "ok": true,
+            "returncode": 0,
+            "root_instruction_sent": true,
+            "skill_description_sent": true,
+            "timed_out": false,
+            "tool_profile_honoured": true,
+            "upstream_received_real_credential": true,
+            "upstream_requests": 1,
+            "wall_seconds": 0.155772
+          }
+        },
+        "subscription": {
+          "checks": {
+            "account_id_forwarded": true,
+            "credential_only_upstream": true,
+            "final_message_matches": true,
+            "gateway_counted_requests": true,
+            "root_instruction_sent": true,
+            "session_complete": true,
+            "skill_description_sent": true,
+            "tool_profile_honoured": true
+          },
+          "passed": true,
+          "session": {
+            "account_id_forwarded": true,
+            "auth_mode": "subscription",
+            "cli_environment_had_credential": false,
+            "complete": true,
+            "errors": [],
+            "final_message_matches": true,
+            "gateway_requests": 1,
+            "gateway_tokens": 18,
+            "host_report": {
+              "api_key_source": "none",
+              "claude_code_version": "2.1.292",
+              "mcp_servers": [],
+              "model": "claude-sonnet-5-5",
+              "permission_mode": "dontAsk",
+              "plugins": [
+                {
+                  "name": "cc-plugin-agents-md",
+                  "path": "builtin",
+                  "source": "cc-plugin-agents-md@builtin"
+                },
+                {
+                  "name": "cc-plugin-plugin-authoring",
+                  "path": "builtin",
+                  "source": "cc-plugin-plugin-authoring@builtin"
+                }
+              ],
+              "skills": [
+                "fidelity-check",
+                "deep-research",
+                "dataviz",
+                "update-config",
+                "verify",
+                "debug",
+                "code-review",
+                "simplify",
+                "batch",
+                "fewer-permission-prompts",
+                "doctor",
+                "loop",
+                "schedule",
+                "claude-api",
+                "workflow-authoring",
+                "run",
+                "run-skill-generator",
+                "plugin-authoring"
+              ],
+              "tools": [
+                "Edit",
+                "Glob",
+                "Grep",
+                "Read",
+                "Skill",
+                "Write"
+              ]
+            },
+            "ok": true,
+            "returncode": 0,
+            "root_instruction_sent": true,
+            "skill_description_sent": true,
+            "timed_out": false,
+            "tool_profile_honoured": true,
+            "upstream_received_real_credential": true,
+            "upstream_requests": 1,
+            "wall_seconds": 0.169315
+          }
+        }
+      },
       "available": true,
       "checks": {
-        "credential_only_upstream": true,
-        "final_message_matches": true,
-        "gateway_counted_requests": true,
-        "root_instruction_sent": true,
-        "session_complete": true,
-        "skill_description_sent": true,
-        "tool_profile_honoured": true
+        "api_key_credential_only_upstream": true,
+        "api_key_final_message_matches": true,
+        "api_key_gateway_counted_requests": true,
+        "api_key_root_instruction_sent": true,
+        "api_key_session_complete": true,
+        "api_key_skill_description_sent": true,
+        "api_key_tool_profile_honoured": true,
+        "subscription_account_id_forwarded": true,
+        "subscription_credential_only_upstream": true,
+        "subscription_final_message_matches": true,
+        "subscription_gateway_counted_requests": true,
+        "subscription_root_instruction_sent": true,
+        "subscription_session_complete": true,
+        "subscription_skill_description_sent": true,
+        "subscription_tool_profile_honoured": true
       },
       "executable": "/usr/bin/claude",
       "host": "claude",
       "passed": true,
-      "session": {
-        "cli_environment_had_credential": false,
-        "complete": true,
-        "errors": [],
-        "final_message_matches": true,
-        "gateway_requests": 1,
-        "gateway_tokens": 18,
-        "host_report": {
-          "api_key_source": "ANTHROPIC_API_KEY",
-          "claude_code_version": "2.1.292",
-          "mcp_servers": [],
-          "model": "claude-sonnet-5-5",
-          "permission_mode": "dontAsk",
-          "plugins": [
-            {
-              "name": "cc-plugin-agents-md",
-              "path": "builtin",
-              "source": "cc-plugin-agents-md@builtin"
-            },
-            {
-              "name": "cc-plugin-plugin-authoring",
-              "path": "builtin",
-              "source": "cc-plugin-plugin-authoring@builtin"
-            }
-          ],
-          "skills": [
-            "fidelity-check",
-            "deep-research",
-            "dataviz",
-            "update-config",
-            "verify",
-            "debug",
-            "code-review",
-            "simplify",
-            "batch",
-            "fewer-permission-prompts",
-            "doctor",
-            "loop",
-            "claude-api",
-            "workflow-authoring",
-            "run",
-            "run-skill-generator",
-            "plugin-authoring"
-          ],
-          "tools": [
-            "Edit",
-            "Glob",
-            "Grep",
-            "Read",
-            "Skill",
-            "Write"
-          ]
-        },
-        "ok": true,
-        "returncode": 0,
-        "root_instruction_sent": true,
-        "skill_description_sent": true,
-        "timed_out": false,
-        "tool_profile_honoured": true,
-        "upstream_received_real_credential": true,
-        "upstream_requests": 1,
-        "wall_seconds": 0.161884
-      },
       "version": "2.1.292 (Claude Code)"
     },
     "codex": {
+      "auth_modes": {
+        "api_key": {
+          "checks": {
+            "credential_only_upstream": true,
+            "final_message_matches": true,
+            "gateway_counted_requests": true,
+            "root_instruction_sent": true,
+            "session_complete": true,
+            "skill_description_sent": true
+          },
+          "passed": true,
+          "session": {
+            "account_id_forwarded": true,
+            "auth_mode": "api_key",
+            "cli_environment_had_credential": false,
+            "complete": true,
+            "errors": [],
+            "final_message_matches": true,
+            "gateway_requests": 1,
+            "gateway_tokens": 18,
+            "host_report": {},
+            "ok": true,
+            "returncode": 0,
+            "root_instruction_sent": true,
+            "skill_description_sent": true,
+            "timed_out": false,
+            "upstream_received_real_credential": true,
+            "upstream_requests": 1,
+            "wall_seconds": 5.094062
+          }
+        },
+        "subscription": {
+          "checks": {
+            "account_id_forwarded": true,
+            "credential_only_upstream": true,
+            "final_message_matches": true,
+            "gateway_counted_requests": true,
+            "root_instruction_sent": true,
+            "session_complete": true,
+            "skill_description_sent": true
+          },
+          "passed": true,
+          "session": {
+            "account_id_forwarded": true,
+            "auth_mode": "subscription",
+            "cli_environment_had_credential": false,
+            "complete": true,
+            "errors": [],
+            "final_message_matches": true,
+            "gateway_requests": 1,
+            "gateway_tokens": 18,
+            "host_report": {},
+            "ok": true,
+            "returncode": 0,
+            "root_instruction_sent": true,
+            "skill_description_sent": true,
+            "timed_out": false,
+            "upstream_received_real_credential": true,
+            "upstream_requests": 1,
+            "wall_seconds": 5.137906
+          }
+        }
+      },
       "available": true,
       "checks": {
-        "credential_only_upstream": true,
-        "final_message_matches": true,
-        "gateway_counted_requests": true,
+        "api_key_credential_only_upstream": true,
+        "api_key_final_message_matches": true,
+        "api_key_gateway_counted_requests": true,
+        "api_key_root_instruction_sent": true,
+        "api_key_session_complete": true,
+        "api_key_skill_description_sent": true,
         "inner_sandbox_fails_closed": true,
-        "root_instruction_sent": true,
-        "session_complete": true,
-        "skill_description_sent": true
+        "subscription_account_id_forwarded": true,
+        "subscription_credential_only_upstream": true,
+        "subscription_final_message_matches": true,
+        "subscription_gateway_counted_requests": true,
+        "subscription_root_instruction_sent": true,
+        "subscription_session_complete": true,
+        "subscription_skill_description_sent": true
       },
       "executable": "/opt/codex/bin/codex",
       "host": "codex",
@@ -117,35 +290,18 @@
         "timed_out": false
       },
       "passed": true,
-      "session": {
-        "cli_environment_had_credential": false,
-        "complete": true,
-        "errors": [],
-        "final_message_matches": true,
-        "gateway_requests": 1,
-        "gateway_tokens": 18,
-        "host_report": {},
-        "ok": true,
-        "returncode": 0,
-        "root_instruction_sent": true,
-        "skill_description_sent": true,
-        "timed_out": false,
-        "upstream_received_real_credential": true,
-        "upstream_requests": 1,
-        "wall_seconds": 5.117722
-      },
       "version": "codex-cli 0.163.0"
     }
   },
   "passed": true,
   "platform": "Linux-7.0.14-linuxkit-aarch64-with-glibc2.39",
   "python": "3.12.3",
-  "recorded_at": "2026-10-19T20:21:53.842193+00:00",
+  "recorded_at": "2026-10-19T22:34:59.345062+00:00",
   "sandbox": {
     "available": true,
     "binary": "/usr/bin/bwrap",
     "mechanism": "bubblewrap",
     "reason": "Network, PID and mount isolation probe passed."
   },
-  "scope": "Real host CLIs inside Bubblewrap through runner.run_native, the in-sandbox forwarder and the real gateway against a loopback fake provider: one text turn per host with the production rollout argv and environment, plus Codex's own command sandbox checked to fail closed inside the outer namespace. No credential, provider or billable request; not authenticated native refinement, not model quality, and a container is not a supported release host."
+  "scope": "Real host CLIs inside Bubblewrap through runner.run_native, the in-sandbox forwarder and the real gateway against a loopback fake provider: one text turn per host and authentication mode (API key, and the subscription profile with a placeholder sign-in) with the production rollout argv and environment, plus Codex's own command sandbox checked to fail closed inside the outer namespace. No real credential, provider or billable request; not authenticated native refinement, not model quality, and a container is not a supported release host."
 }

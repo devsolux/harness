@@ -31,7 +31,7 @@ jobs:
           python-version: '3.12'
       - name: Install exact development tools
         run: python -m pip install -r requirements-dev.txt
-      - name: Static checks, provenance, pins, ruff and pyright (make check)
+      - name: Static checks, ruff and pyright (make check)
         run: make check PYTHON=python
       - name: Core tests in an isolated clean source copy (make test)
         run: make test PYTHON=python

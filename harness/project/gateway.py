@@ -24,6 +24,7 @@ were observed to stop on after a single request.
 
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import math
@@ -39,29 +40,69 @@ import time
 from dataclasses import asdict, dataclass
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 from urllib.parse import urlsplit
 
 from .errors import HarnessError
 
+_ANTHROPIC_ROUTES = {
+    ("POST", "/v1/messages"): {"model": True, "query": {"", "beta=true"}},
+    ("POST", "/v1/messages/count_tokens"): {"model": False, "query": {"", "beta=true"}},
+    ("GET", "/v1/models"): {"model": False, "query": None},
+}
+# One profile per (provider, credential kind). ``family`` selects the wire format the
+# usage meter reads; ``inject`` says how the real credential is attached upstream.
 PROVIDERS: dict[str, dict[str, Any]] = {
     "anthropic": {
+        "family": "anthropic",
+        "inject": "api_key",
         "upstream": "https://api.anthropic.com",
-        "routes": {
-            ("POST", "/v1/messages"): {"model": True, "query": {"", "beta=true"}},
-            ("POST", "/v1/messages/count_tokens"): {"model": False, "query": {"", "beta=true"}},
-            ("GET", "/v1/models"): {"model": False, "query": None},
-        },
+        "routes": _ANTHROPIC_ROUTES,
+    },
+    # A Claude subscription token (claude setup-token): Claude Code sends it as a Bearer
+    # with its own anthropic-beta header, which passes through unchanged.
+    "anthropic_oauth": {
+        "family": "anthropic",
+        "inject": "bearer",
+        "upstream": "https://api.anthropic.com",
+        "routes": _ANTHROPIC_ROUTES,
     },
     "openai": {
+        "family": "openai",
+        "inject": "bearer",
         "upstream": "https://api.openai.com",
         "routes": {
             ("POST", "/v1/responses"): {"model": True, "query": {""}},
             ("GET", "/v1/models"): {"model": False, "query": None},
         },
     },
+    # A ChatGPT sign-in: the sandboxed Codex is unchanged (custom provider at the
+    # forwarder); the gateway alone translates to the ChatGPT backend, which speaks the
+    # same Responses wire format: /v1/responses becomes /backend-api/codex/responses with
+    # a Bearer access token, the account id header and store=false.
+    "openai_chatgpt": {
+        "family": "openai",
+        "inject": "bearer_account",
+        "upstream": "https://chatgpt.com/backend-api/codex",
+        "routes": {
+            ("POST", "/v1/responses"): {"model": True, "query": {""}, "upstream_path": "/responses"},
+            ("GET", "/v1/models"): {"model": False, "query": None, "upstream_path": "/models"},
+        },
+    },
 }
+AUTH_MODES = ("subscription", "api_key")
 HOST_PROVIDER = {"claude": "anthropic", "codex": "openai"}
+SUBSCRIPTION_PROVIDER = {"claude": "anthropic_oauth", "codex": "openai_chatgpt"}
+
+
+def provider_for(host: str, auth_mode: str = "api_key") -> str:
+    """The gateway profile for one host and credential kind."""
+    if auth_mode not in AUTH_MODES:
+        raise HarnessError("native.auth_mode must be subscription or api_key.")
+    table = SUBSCRIPTION_PROVIDER if auth_mode == "subscription" else HOST_PROVIDER
+    if host not in table:
+        raise HarnessError("target_host must be codex or claude.")
+    return table[host]
 
 
 def upstream_host(provider: str, upstream: str | None) -> str:
@@ -107,6 +148,7 @@ _KEEP_RESPONSE = re.compile(
     r"x-ratelimit-.*|openai-processing-ms|openai-version)\Z"
 )
 _TOKEN = re.compile(r"hgw-[A-Za-z0-9_-]{43}\Z")
+_ACCOUNT_ID = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
 MAX_RECORDS = 20_000
 
 
@@ -126,6 +168,8 @@ class GatewayLimits:
             value = getattr(self, name)
             if type(value) is not int or value < 1:
                 raise HarnessError(f"Gateway {name} must be a positive integer.")
+        # A zero cost cap or zero prices mean "not metered in dollars": a subscription is
+        # bounded by its plan limits and by the hard request, token and wall caps.
         for name in (
             "max_cost_usd",
             "input_usd_per_million_tokens",
@@ -133,13 +177,14 @@ class GatewayLimits:
             "upstream_timeout_seconds",
         ):
             value = getattr(self, name)
+            floor = 0 if name != "upstream_timeout_seconds" else None
             if (
                 isinstance(value, bool)
                 or not isinstance(value, (int, float))
                 or not math.isfinite(value)
-                or value <= 0
+                or (value <= 0 if floor is None else value < 0)
             ):
-                raise HarnessError(f"Gateway {name} must be a positive finite number.")
+                raise HarnessError(f"Gateway {name} must be a non-negative finite number.")
 
 
 def validate_upstream(url: str, *, allow_loopback_http: bool = False) -> tuple[str, str, int, str]:
@@ -185,6 +230,143 @@ def read_credential(name: str) -> str:
             "unsupported_environment",
         )
     return value
+
+
+AUTH_DIR_VARIABLE = "HARNESS_AUTH_DIR"
+CLAUDE_TOKEN_FILE = "claude-oauth-token"
+CODEX_AUTH_FILE = "auth.json"
+SUBSCRIPTION_EXPIRY_MARGIN_SECONDS = 15 * 60
+_CLAUDE_TOKEN_VARIABLE = "CLAUDE_CODE_OAUTH_TOKEN"
+
+
+def auth_directory(environ: Mapping[str, str] | None = None) -> Path:
+    """Where `harness login claude` keeps the subscription token (0700, 0600 files)."""
+    env = os.environ if environ is None else environ
+    explicit = env.get(AUTH_DIR_VARIABLE)
+    if explicit:
+        return Path(explicit)
+    config_home = env.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(config_home) / "harness"
+
+
+def default_credential_file(host: str, environ: Mapping[str, str] | None = None) -> Path:
+    env = os.environ if environ is None else environ
+    if host == "codex":
+        return Path(env.get("CODEX_HOME") or str(Path.home() / ".codex")) / CODEX_AUTH_FILE
+    return auth_directory(env) / CLAUDE_TOKEN_FILE
+
+
+def _private_file_text(path: Path, *, what: str) -> str:
+    try:
+        info = os.lstat(path)
+    except OSError as exc:
+        raise HarnessError(f"{what} is not available: {path} does not exist.", "unsupported_environment") from exc
+    if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) & 0o077:
+        raise HarnessError(
+            f"{what} must be a private regular file (mode 0600): {path}", "unsupported_environment"
+        )
+    if info.st_size > 65536:
+        raise HarnessError(f"{what} is unexpectedly large: {path}", "unsupported_environment")
+    with open(path, "r", encoding="utf-8", errors="strict") as handle:
+        return handle.read()
+
+
+def jwt_claims(token: str) -> dict[str, Any]:
+    """The payload of a JWT-shaped token without any verification; {} when not a JWT."""
+    parts = token.split(".")
+    if len(parts) != 3:
+        return {}
+    payload = parts[1]
+    try:
+        raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+        claims = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        return {}
+    return claims if isinstance(claims, dict) else {}
+
+
+def read_subscription_credential(
+    host: str,
+    credential_env: str | None = None,
+    credential_file: str | None = None,
+    environ: Mapping[str, str] | None = None,
+) -> tuple[str, str | None]:
+    """The subscription credential the gateway injects, read once; never written back.
+
+    Claude: the one-year token from ``claude setup-token``, from the named variable
+    (``CLAUDE_CODE_OAUTH_TOKEN``) or the private token file. Codex: its own ChatGPT
+    ``auth.json`` (``auth_mode`` chatgpt), whose access token and account id are used
+    as Codex itself would; a token that is expired or within fifteen minutes of expiry
+    is refused, because Harness never calls the refresh endpoint (OpenAI reserves that
+    to Codex): run ``codex login`` or any codex command to refresh it first.
+    """
+    env = os.environ if environ is None else environ
+    if host == "claude":
+        name = credential_env or _CLAUDE_TOKEN_VARIABLE
+        if name != _CLAUDE_TOKEN_VARIABLE:
+            raise HarnessError("The Claude subscription variable is CLAUDE_CODE_OAUTH_TOKEN.")
+        value = env.get(name, "")
+        source = name
+        if not value:
+            path = Path(credential_file) if credential_file else default_credential_file("claude", env)
+            try:
+                value = _private_file_text(path, what="The Claude subscription token file").strip()
+            except HarnessError as exc:
+                raise HarnessError(
+                    f"No Claude subscription sign-in: export {name} from `claude setup-token`, "
+                    f"or store it with `harness login claude`. ({exc})",
+                    "unsupported_environment",
+                ) from exc
+            source = str(path)
+        if len(value) > 4096 or not re.fullmatch(r"[\x21-\x7e]+", value):
+            raise HarnessError(
+                f"The Claude subscription token in {source} is not a single printable token.",
+                "unsupported_environment",
+            )
+        return value, None
+    if host != "codex":
+        raise HarnessError("target_host must be codex or claude.")
+    path = Path(credential_file) if credential_file else default_credential_file("codex", env)
+    try:
+        text = _private_file_text(path, what="The Codex ChatGPT sign-in (auth.json)")
+        data = json.loads(text)
+    except HarnessError as exc:
+        raise HarnessError(
+            f"No Codex ChatGPT sign-in: run `codex login` (or `harness login codex`) first. ({exc})",
+            "unsupported_environment",
+        ) from exc
+    except ValueError as exc:
+        raise HarnessError(f"The Codex auth file is not valid JSON: {path}", "unsupported_environment") from exc
+    tokens = data.get("tokens") if isinstance(data, dict) else None
+    mode = data.get("auth_mode") if isinstance(data, dict) else None
+    if not isinstance(tokens, dict) or (mode not in (None, "chatgpt")):
+        raise HarnessError(
+            f"The Codex sign-in in {path} is not a ChatGPT sign-in (auth_mode {mode!r}); run "
+            "`codex login` with your ChatGPT account, or use api_key mode.",
+            "unsupported_environment",
+        )
+    access = tokens.get("access_token")
+    if not isinstance(access, str) or len(access) > 8192 or not re.fullmatch(r"[\x21-\x7e]+", access):
+        raise HarnessError(f"The Codex access token in {path} is missing or malformed.", "unsupported_environment")
+    claims = jwt_claims(access)
+    account = tokens.get("account_id")
+    if not account:
+        id_claims = jwt_claims(str(tokens.get("id_token") or ""))
+        auth_claim = id_claims.get("https://api.openai.com/auth")
+        account = auth_claim.get("chatgpt_account_id") if isinstance(auth_claim, dict) else None
+    if not isinstance(account, str) or not _ACCOUNT_ID.fullmatch(account):
+        raise HarnessError(f"The ChatGPT account id in {path} is missing or malformed.", "unsupported_environment")
+    expires = claims.get("exp")
+    if isinstance(expires, (int, float)) and not isinstance(expires, bool):
+        remaining = float(expires) - time.time()
+        if remaining < SUBSCRIPTION_EXPIRY_MARGIN_SECONDS:
+            state = "has expired" if remaining <= 0 else f"expires in {int(remaining // 60)} minutes"
+            raise HarnessError(
+                f"The Codex ChatGPT access token {state}; Harness never refreshes it. Run "
+                "`codex login` or any codex command to refresh, then retry.",
+                "unsupported_environment",
+            )
+    return access, account
 
 
 class _UsageMeter:
@@ -325,14 +507,23 @@ class ProviderGateway:
         model: str | None = None,
         on_stop: Callable[[str, str], None] | None = None,
         allow_loopback_http_upstream: bool = False,
+        account_id: str | None = None,
     ):
         if provider not in PROVIDERS:
             raise HarnessError("Unsupported provider for the native gateway.")
+        if PROVIDERS[provider]["inject"] == "bearer_account":
+            if not isinstance(account_id, str) or not _ACCOUNT_ID.fullmatch(account_id):
+                raise HarnessError("The ChatGPT account id is missing or malformed.")
+        elif account_id is not None:
+            raise HarnessError("An account id applies only to the ChatGPT profile.")
         if not isinstance(limits, GatewayLimits):
             raise HarnessError("Validated gateway limits are required.")
         if not isinstance(credential, str) or not re.fullmatch(r"[\x21-\x7e]{1,4096}", credential):
             raise HarnessError("The provider credential must be a single printable token.")
         self.provider = provider
+        self.family = PROVIDERS[provider]["family"]
+        self.inject = PROVIDERS[provider]["inject"]
+        self.account_id = account_id
         self.limits = limits
         self.model = model
         self.routes = PROVIDERS[provider]["routes"]
@@ -495,7 +686,7 @@ class ProviderGateway:
             return f"The provider request limit ({limits.max_requests}) is exhausted."
         if self.input_tokens + self.output_tokens >= limits.max_total_tokens:
             return f"The provider token limit ({limits.max_total_tokens}) is exhausted."
-        if self.estimated_cost_usd >= limits.max_cost_usd:
+        if limits.max_cost_usd > 0 and self.estimated_cost_usd >= limits.max_cost_usd:
             return f"The estimated cost limit (${limits.max_cost_usd:.2f}) is exhausted."
         return None
 
@@ -539,7 +730,7 @@ class ProviderGateway:
 
     # ----- HTTP handling ----------------------------------------------------------------
     def _error_body(self, message: str) -> bytes:
-        if self.provider == "anthropic":
+        if self.family == "anthropic":
             body = {"type": "error", "error": {"type": "invalid_request_error", "message": message}}
         else:
             body = {
@@ -572,7 +763,7 @@ class ProviderGateway:
         self._send_simple(handler, 400, self._error_body(message))
 
     def _client_token(self, handler: BaseHTTPRequestHandler) -> str:
-        raw = handler.headers.get("x-api-key", "") if self.provider == "anthropic" else ""
+        raw = handler.headers.get("x-api-key", "") if self.family == "anthropic" else ""
         if not raw:
             authorization = handler.headers.get("authorization", "")
             if authorization[:7].lower() == "bearer ":
@@ -631,6 +822,12 @@ class ProviderGateway:
     def _admit(self, handler: BaseHTTPRequestHandler):
         """Validate route, token, body and model; return (route, token, session, body)."""
         path, _, query = handler.path.partition("?")
+        if handler.headers.get("upgrade", "").lower() == "websocket":
+            # The gateway speaks HTTP only; 426 is the signal Codex documents for falling
+            # back from its WebSocket transport.
+            self._read_body(handler)
+            self._send_simple(handler, 426, self._error_body("Use HTTP through the gateway."))
+            return None
         route = self.routes.get((handler.command, path))
         if (
             route is None
@@ -709,18 +906,28 @@ class ProviderGateway:
         }
         headers["Accept-Encoding"] = "identity"
         headers["Content-Length"] = str(len(body))
-        if self.provider == "anthropic":
+        if self.inject == "api_key":
             headers["x-api-key"] = self._credential
         else:
             headers["Authorization"] = "Bearer " + self._credential
-        target = self.prefix + path + (f"?{query}" if query else "")
+            if self.inject == "bearer_account":
+                headers["ChatGPT-Account-ID"] = self.account_id or ""
+        upstream_path = route.get("upstream_path", path)
+        target = self.prefix + upstream_path + (f"?{query}" if query else "")
+        if self.provider == "openai_chatgpt" and route["model"]:
+            # The ChatGPT backend does not store responses; Codex sends store=false itself
+            # in that mode, so the translated request says the same.
+            request = json.loads(body)
+            request["store"] = False
+            body = json.dumps(request, separators=(",", ":")).encode()
+            headers["Content-Length"] = str(len(body))
         record: dict[str, Any] = {
             "seq": sequence,
             "session": session["label"],
             "method": handler.command,
             "path": path,
         }
-        meter = _UsageMeter(self.provider, False)
+        meter = _UsageMeter(self.family, False)
         status = 0
         accounted: list[bool] = []
 

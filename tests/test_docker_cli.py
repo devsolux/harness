@@ -31,7 +31,15 @@ def _mounts(command: list[str]) -> list[str]:
 
 
 def _environment(command: list[str]) -> list[str]:
-    return [command[index + 1] for index, token in enumerate(command) if token == "-e"]
+    """Credential names passed by name (the fixed NAME=value auth-volume entries aside)."""
+    return [
+        command[index + 1]
+        for index, token in enumerate(command)
+        if token == "-e" and "=" not in command[index + 1]
+    ]
+
+
+AUTH_MOUNT = f"{docker_cli.AUTH_VOLUME}:{docker_cli.CONTAINER_AUTH_DIR}"
 
 
 def _contains_sequence(command: list[str], sequence: tuple[str, ...]) -> bool:
@@ -89,9 +97,16 @@ class WrapperCommandTests(unittest.TestCase):
                 f"{self.project}:{self.project}:ro",
                 f"{self.work}:{self.work}:ro",
                 f"harness-state:{docker_cli.CONTAINER_STATE_ROOT}",
+                AUTH_MOUNT,
             ],
         )
         self.assertEqual(_environment(command), [])
+        self.assertTrue(
+            _contains_sequence(command, ("-e", f"HARNESS_AUTH_DIR={docker_cli.CONTAINER_AUTH_DIR}"))
+        )
+        self.assertTrue(
+            _contains_sequence(command, ("-e", f"CODEX_HOME={docker_cli.CONTAINER_AUTH_DIR}/codex"))
+        )
         self.assertNotIn("--privileged", command)
         image = command.index(f"harness:{__version__}")
         self.assertEqual(command[image + 1 :], ["harness", *self.evaluate_arguments()])
@@ -100,6 +115,7 @@ class WrapperCommandTests(unittest.TestCase):
         environ = {
             **self.environ,
             "OPENAI_API_KEY": "sk-test-placeholder",
+            "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-placeholder",
             "HARNESS_TEAM_API_KEY": "placeholder",
             "HARNESS_TEAM_TOKEN": "not-a-credential-name",
             "ANTHROPIC_API_KEY": "",
@@ -114,15 +130,17 @@ class WrapperCommandTests(unittest.TestCase):
             str(self.config),
             "--allow-model-calls",
         ]
+        names = ["OPENAI_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "HARNESS_TEAM_API_KEY"]
         command = self.build(*refine, environ=environ)
-        self.assertEqual(_environment(command), ["OPENAI_API_KEY", "HARNESS_TEAM_API_KEY"])
+        self.assertEqual(_environment(command), names)
         self.assertFalse(_contains_sequence(command, ("--network", "none")))
         self.assertNotIn("sk-test-placeholder", " ".join(command))
+        self.assertNotIn("sk-ant-oat01-placeholder", " ".join(command))
         dry_run = self.build(*refine[:-1], "--dry-run", environ=environ)
         self.assertTrue(_contains_sequence(dry_run, ("--network", "none")))
-        self.assertEqual(_environment(dry_run), ["OPENAI_API_KEY", "HARNESS_TEAM_API_KEY"])
+        self.assertEqual(_environment(dry_run), names)
         doctor = self.build("doctor", "--config", str(self.config), environ=environ)
-        self.assertEqual(_environment(doctor), ["OPENAI_API_KEY", "HARNESS_TEAM_API_KEY"])
+        self.assertEqual(_environment(doctor), names)
         self.assertEqual(_mounts(doctor)[0], f"{self.work}:{self.work}:ro")
         evaluate = self.build(*self.evaluate_arguments(), environ=environ)
         self.assertEqual(_environment(evaluate), [])
@@ -232,13 +250,23 @@ class WrapperCommandTests(unittest.TestCase):
         self.assertEqual(command[0], "podman")
         self.assertIn("harness:custom", command)
         self.assertIn(f"team-state:{docker_cli.CONTAINER_STATE_ROOT}", _mounts(command))
+        self.assertIn(AUTH_MOUNT, _mounts(command))
         self.assertEqual(command[-2:], ["harness", "--version"])
         command = self.build(
-            "--image", "harness:other", "--engine=nerdctl", "--state-volume", "s", "--", "doctor"
+            "--image",
+            "harness:other",
+            "--engine=nerdctl",
+            "--state-volume",
+            "s",
+            "--auth-volume",
+            "a",
+            "--",
+            "doctor",
         )
         self.assertEqual(command[0], "nerdctl")
         self.assertIn("harness:other", command)
         self.assertIn(f"s:{docker_cli.CONTAINER_STATE_ROOT}", _mounts(command))
+        self.assertIn(f"a:{docker_cli.CONTAINER_AUTH_DIR}", _mounts(command))
         for bad in (["--image"], ["--image", "two words", "doctor"], []):
             with self.assertRaises(HarnessError):
                 self.build(*bad)
@@ -254,6 +282,19 @@ class WrapperCommandTests(unittest.TestCase):
             self.build("evaluate", "--project", str(self.project), "--bogus")
         with self.assertRaises(HarnessError):
             self.build("init", "--project", str(self.root / "missing"))
+
+    def test_login_runs_with_network_against_the_auth_volume_and_nothing_else_mounted(self):
+        command = self.build("login", "claude", environ={**self.environ, "OPENAI_API_KEY": "k"})
+        self.assertFalse(_contains_sequence(command, ("--network", "none")))
+        self.assertEqual(
+            _mounts(command), [f"harness-state:{docker_cli.CONTAINER_STATE_ROOT}", AUTH_MOUNT]
+        )
+        # login stores a sign-in inside the volume; no credential crosses by name.
+        self.assertEqual(_environment(command), [])
+        self.assertEqual(command[-3:], ["harness", "login", "claude"])
+        codex = self.build("login", "codex", tty=True)
+        self.assertTrue(_contains_sequence(codex, ("-i", "-t")))
+        self.assertFalse(_contains_sequence(codex, ("--network", "none")))
 
     def test_main_show_prints_the_command_and_runs_nothing(self):
         output = io.StringIO()

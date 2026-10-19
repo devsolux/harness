@@ -1055,3 +1055,94 @@ class NativeRefineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SubscriptionGatewayTests(unittest.TestCase):
+    """Subscription profiles: Claude's Bearer token, Codex translated to the ChatGPT backend."""
+
+    def test_profiles_and_session_environment_by_mode(self):
+        self.assertEqual(gateway.provider_for("claude", "subscription"), "anthropic_oauth")
+        self.assertEqual(gateway.provider_for("codex", "subscription"), "openai_chatgpt")
+        self.assertEqual(gateway.provider_for("codex"), "openai")
+        with self.assertRaises(HarnessError):
+            gateway.provider_for("codex", "oauth")
+        claude = native.host_environment("claude", "hgw-token", 47110, auth_mode="subscription")
+        self.assertEqual(claude["CLAUDE_CODE_OAUTH_TOKEN"], "hgw-token")
+        self.assertNotIn("ANTHROPIC_API_KEY", claude)
+        self.assertEqual(
+            native.host_environment("codex", "hgw-token", auth_mode="subscription")["HARNESS_GATEWAY_TOKEN"],
+            "hgw-token",
+        )
+        self.assertEqual(gateway.PROVIDERS["openai_chatgpt"]["upstream"], "https://chatgpt.com/backend-api/codex")
+        self.assertEqual(gateway.upstream_host("openai_chatgpt", None), "chatgpt.com")
+
+    def test_chatgpt_profile_translates_path_credential_account_and_store(self):
+        from support.fake_provider import FakeProvider
+
+        with tempfile.TemporaryDirectory(prefix="hgw-", dir="/tmp") as socket_dir, FakeProvider() as upstream:
+            os.chmod(socket_dir, 0o700)
+            limits = gateway.GatewayLimits(5, 100_000, 0.0, 0.0, 0.0)
+            with self.assertRaises(HarnessError):
+                gateway.ProviderGateway("openai_chatgpt", "tok", limits, Path(socket_dir) / "x.sock", upstream=upstream.base_url, allow_loopback_http_upstream=True)
+            with self.assertRaises(HarnessError):
+                gateway.ProviderGateway("openai", "tok", limits, Path(socket_dir) / "y.sock", upstream=upstream.base_url, allow_loopback_http_upstream=True, account_id="acct")
+            with gateway.ProviderGateway(
+                "openai_chatgpt",
+                "chatgpt-access-token-placeholder",
+                limits,
+                Path(socket_dir) / "g.sock",
+                upstream=upstream.base_url + "/backend-api/codex",
+                allow_loopback_http_upstream=True,
+                account_id="acct_test",
+            ) as relay:
+                token = relay.issue("s")
+                status, body = _gateway_request(relay.socket_path, "POST", "/v1/responses", token, {"model": "m", "store": True, "input": []}, bearer=True)
+                relay.revoke(token)
+                usage = relay.usage()
+            self.assertEqual(status, 200, body[:200])
+            self.assertEqual([r["path"] for r in upstream.requests], ["/backend-api/codex/responses"])
+            sent = upstream.requests[0]
+            self.assertEqual(sent["headers"]["authorization"], "Bearer chatgpt-access-token-placeholder")
+            self.assertEqual(sent["headers"]["chatgpt-account-id"], "acct_test")
+            self.assertIs(sent["body"]["store"], False)
+            self.assertEqual(usage["requests"], 1)
+
+    def test_zero_cost_cap_means_unmetered_dollars_but_hard_caps_remain(self):
+        from support.fake_provider import FakeProvider
+
+        with tempfile.TemporaryDirectory(prefix="hgw-", dir="/tmp") as socket_dir, FakeProvider() as upstream:
+            os.chmod(socket_dir, 0o700)
+            limits = gateway.GatewayLimits(1, 100_000, 0.0, 0.0, 0.0)
+            with gateway.ProviderGateway(
+                "anthropic_oauth", "sk-ant-oat01-placeholder", limits, Path(socket_dir) / "g.sock",
+                upstream=upstream.base_url, allow_loopback_http_upstream=True,
+            ) as relay:
+                token = relay.issue("s")
+                first, _ = _gateway_request(relay.socket_path, "POST", "/v1/messages", token, {"model": "m", "stream": True}, bearer=True)
+                second, _ = _gateway_request(relay.socket_path, "POST", "/v1/messages", token, {"model": "m", "stream": True}, bearer=True)
+                relay.revoke(token)
+            self.assertEqual(first, 200)
+            self.assertEqual(second, 400)  # the request cap, not a dollar figure, stops the second
+            self.assertEqual(upstream.requests[0]["headers"]["authorization"], "Bearer sk-ant-oat01-placeholder")
+            self.assertNotIn("x-api-key", upstream.requests[0]["headers"])
+
+
+def _gateway_request(socket_path, method, path, token, payload, *, bearer):
+    """One raw HTTP request over the gateway's Unix socket; returns (status, body)."""
+    import http.client
+    import socket as socket_module
+
+    class _Connection(http.client.HTTPConnection):
+        def connect(self):
+            self.sock = socket_module.socket(socket_module.AF_UNIX, socket_module.SOCK_STREAM)
+            self.sock.connect(str(socket_path))
+
+    connection = _Connection("localhost")
+    body = json.dumps(payload).encode()
+    headers = {"Content-Type": "application/json"}
+    headers["Authorization" if bearer else "x-api-key"] = ("Bearer " + token) if bearer else token
+    connection.request(method, path, body=body, headers=headers)
+    response = connection.getresponse()
+    data = response.read()
+    connection.close()
+    return response.status, data

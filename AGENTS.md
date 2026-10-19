@@ -50,8 +50,8 @@ instructions and a document disagree, fix the document in the same change.
 
 ## Environment
 
-- Python **3.12** only. Run `make setup` (or `make setup-render` for the Office
-  rendering tests) before any other target; `make` then uses `.venv/bin/python`.
+- Python **3.12** only. Run `make setup` before any other target; `make` then uses
+  `.venv/bin/python`.
 - The supported runtime target is non-root Linux with Bubblewrap. On macOS, sandboxed
   commands refuse by design; never weaken a gate to make them run.
 - `make doctor` reports capabilities without installing anything.
@@ -67,15 +67,14 @@ instructions and a document disagree, fix the document in the same change.
 
 | Command | Use |
 | --- | --- |
-| `make check` | Syntax, JSON, plugin schema/payload, Skills, documented routes, links, release identity, pin references, provenance, scenarios, evidence paths, ruff, pyright. Must pass. |
+| `make check` | Syntax, JSON, plugin schema/payload, Skills, documented routes, links, release identity, scenarios, evidence paths, shell, workflow, ruff, pyright. Must pass. |
 | `make test` | Core tests in an isolated clean source copy. |
-| `make test-all` | Every group (real-CLI fidelity and rendering run when available). |
+| `make test-all` | Every group (real-CLI fidelity runs when a host CLI is installed). |
 | `make test-host` / `make probe-hosts` | Zero-cost real Claude Code / Codex fidelity (loopback provider). |
 | `make docker-build` / `make docker-doctor` | Build the Linux workspace image locally from the `dist/` wheel; run the doctor inside it. |
 | `make docker-test` / `make docker-shell` | Every test group inside the image (writes `evidence/docker-workspace.json`); an interactive shell there. |
 | `make build` / `make verify-build` | Refresh / verify generated plugin fields. |
 | `make dist` / `make verify-dist` | Clean wheel + sdist outside the checkout; installed-wheel verification. |
-| `make outdated` | Compare upstream research pins with the latest commits (read-only). |
 | `make release-status` | Outstanding release gates. Never edit gates to make this pass. |
 | `make github-pull` / `make github-push` | Fast-forward `main` / commit everything and push `main`; push only when the user asks. |
 | `make github-workflow` | Start one hosted CI run of `origin/main`; only when the user asks (uses Actions minutes). |
@@ -101,9 +100,10 @@ instructions and a document disagree, fix the document in the same change.
   checks do not show one.
 - Do not weaken, skip or delete tests to get green. A changed contract needs a
   test that states the new contract and the evidence for it.
-- Keep the retained research core (`harness/core`, `harness/benchmarks`,
-  `harness/substrate`) and `third_party/` assets; change `third_party/` only with
-  matching `dependencies/ASSETS.json` hashes and provenance notes.
+- Keep `harness/core` (the retained Propose-Probe-Compose method) intact; the
+  product layer attaches to it through adapters. The research substrates,
+  benchmarks, `third_party/` assets and dependency pins were removed on
+  2026-10-19; do not reintroduce vendored upstream code without a provenance review.
 
 ## Generated and coupled files
 
@@ -115,30 +115,15 @@ instructions and a document disagree, fix the document in the same change.
 - Keep `README.md`, `README.DE.md` and `README.TR.md` factually identical; update
   all three in the same change.
 
-## Upstream pins and `make outdated`
+## Update every reference
 
-`make outdated` only reports. If you move any pin, the change is not done until
-**every reference in the project** is updated and verified:
-
-1. Prove the pin is usable: at the new commit, `git apply --check` for its patch in
-   `third_party/patches/` (the same gate as `harness-setup`), and confirm the
-   overlay targets and upstream modules used by `third_party/*_runner` still exist.
-   If a patch does not apply, keep the pin and record why; porting a patch is a
-   separate, reviewed change.
-2. Update the pin in `harness/config.py` (`DEPENDENCY_PINS`, authoritative),
-   the table and the dated review section in `dependencies/PINNED.md`, the
-   `Pinned:` line in `NOTICE`, and `CHANGELOG.md`.
-3. Run `make build` so `plugins/harness/NOTICE` matches the root `NOTICE`.
-4. Search for the old commit (`grep -rn <old-sha> .`): nothing may remain except
-   dated history in `CHANGELOG.md` and the review table in `PINNED.md`.
-5. `make outdated` must show `Up to Date` for the moved pin; `make check` (which
-   cross-checks every pin reference) and `make test-all` must pass.
-6. Rebuild and verify: `make dist verify-dist`, then refresh `evidence/` and
-   `SHA256SUMS`. A pin move changes `harness/config.py`, so the wheel changes too.
-
-The same "update every reference" rule applies to versions, CLI flags, Makefile
-targets and file paths: change code, tests, docs (all three READMEs), Skills,
-NOTICE and evidence together.
+When changing a version, CLI flag, Makefile target, configuration key or file path,
+the change is not done until **every reference in the project** is updated and
+verified: code, tests, docs (all three READMEs), Skills, `NOTICE`, evidence and
+`CHANGELOG.md` together. `grep -rn` for the old name; nothing may remain except
+dated history in `CHANGELOG.md`. Then `make check`, `make test-all`,
+`make dist verify-dist`, and refresh `evidence/` and `SHA256SUMS` when the wheel
+changes.
 
 ## Evidence and documentation
 

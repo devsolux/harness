@@ -62,7 +62,6 @@ The original research core owns proposal, probing, composition and experimental 
 | Existing-candidate evaluation | Repeated baseline/candidate checks | Needs a working Linux sandbox |
 | Review and adoption | Sealed records, diff review, typed digest, backups, rollback/recovery | Never automatic |
 | Plugin packaging | One shared Skill payload, Claude and Codex catalogs | Public Git-marketplace install unverified |
-| Research benchmarks | Retained upstream adapters and opt-in commands | **Not** a safe executor for arbitrary projects |
 
 ## Requirements
 
@@ -70,7 +69,7 @@ The original research core owns proposal, probing, composition and experimental 
 - An installed, version-matched Harness wheel.
 - For `evaluate` and native `refine`: a **non-root Linux account** with a working **Bubblewrap** sandbox that passes `harness doctor`. Missing isolation fails closed; there is no unsafe fallback.
 - On **macOS** (Apple silicon or Intel) or a Linux host without Bubblewrap: the **Linux workspace image** (`make docker-build`, then `harness-docker` in place of `harness`). It runs the unchanged runtime with Bubblewrap on Ubuntu 24.04 inside Docker; the container is a Linux host substitute, not a sandbox. See [INSTALL.md](docs/INSTALL.md#run-on-macos-or-without-bubblewrap-the-linux-workspace-image).
-- For native `refine`: a **root-owned system install** of the host CLI below `/usr` or `/opt` (user-writable installs such as `~/.local/bin` are refused), a provider **API key** you export in your own terminal, and a reviewed `native` configuration section. Subscription logins are not supported for native refinement.
+- For native `refine`: a **root-owned system install** of the host CLI below `/usr` or `/opt` (user-writable installs such as `~/.local/bin` are refused), your **Claude.ai or ChatGPT subscription sign-in** (`harness login claude` or `harness login codex`, the default) or a provider **API key** you export in your own terminal, and a reviewed `native` configuration section.
 - Plugin installation does **not** install the Python runtime, the host CLI or credentials.
 
 ## Quick start: offline runtime
@@ -97,6 +96,7 @@ installed `harness` refuses them. From a checkout with Docker Desktop running:
 make docker-build
 make docker-doctor
 harness-docker doctor --json
+harness-docker login claude   # or: harness-docker login codex
 ```
 
 `docker-build` builds `harness:1.0.0` (and a `-dev` image for the test suite) from
@@ -106,9 +106,9 @@ Code 2.1.292 and Codex CLI 0.163.0 that pass the runtime's trusted-executable ch
 `harness-docker` (installed with the wheel) runs the unchanged `harness` command inside
 that image: it mounts the project, task, configuration and candidate at their real
 absolute paths (read-only unless the command adopts or restores), keeps run state in
-the named volume `harness-state`, passes provider credentials by variable name only
-to `doctor` and `refine`, and gives the container no network except for a
-model-calling `refine`. Prefix every command in the sections below with
+the named volume `harness-state` and subscription sign-ins in the volume `harness-auth`,
+passes API keys by variable name only to `doctor` and `refine`, and gives the
+container no network except for `login` and a model-calling `refine`. Prefix every command in the sections below with
 `harness-docker` instead of `harness`; `diff`, `adopt`, `rollback` and `recover`
 additionally need `--mount /absolute/project` before the command (`:ro` suffices for
 `diff`), because their run record, not the command line, names the project. The container is a Linux host substitute:
@@ -125,7 +125,7 @@ harness init --project /absolute/project --host codex --native-model MODEL \
   --output /absolute/work/harness-config.json
 ```
 
-The first command **prints** an offline configuration; the second writes a new file with a reviewable `native` section and never overwrites an existing file. Both propose the project's top-level `README.md` and every file below `tests/` as inputs (the test files also as `protected_paths`, without following symlinks) and list in `missing_paths` every proposed input that does not exist; add each source file your checks import. Review the task, the exact `input_paths`, `editable_paths` and `protected_paths`, the acceptance commands, the repetitions, and every budget field. You must enter the provider's **current token prices** and a nonzero `budget.max_estimated_cost_usd`; native execution is refused while they are zero.
+The first command **prints** an offline configuration; the second writes a new file with a reviewable `native` section and never overwrites an existing file. Both propose the project's top-level `README.md` and every file below `tests/` as inputs (the test files also as `protected_paths`, without following symlinks) and list in `missing_paths` every proposed input that does not exist; add each source file your checks import. Review the task, the exact `input_paths`, `editable_paths` and `protected_paths`, the acceptance commands, the repetitions, and every budget field. `init` writes `native.auth_mode: subscription` (add `--auth-mode api_key` for a key). In `api_key` mode you must enter the provider's **current token prices** and a nonzero `budget.max_estimated_cost_usd`; native execution is refused while they are zero. With a subscription they may stay zero, because the plan meters usage.
 
 | Field | Meaning |
 | --- | --- |
@@ -135,7 +135,9 @@ The first command **prints** an offline configuration; the second writes a new f
 | `budget.max_concurrency` | Hard limit on concurrent native sessions |
 | `native.max_sessions` | Hard limit on native CLI sessions (rollouts, proposals, validation) |
 | `native.max_total_tokens` | Token cap, enforced between requests |
-| `native.credential_env` | Name (never value) of the API-key variable: `OPENAI_API_KEY`/`CODEX_API_KEY` (Codex), `ANTHROPIC_API_KEY` (Claude) or `HARNESS_<NAME>_API_KEY` |
+| `native.auth_mode` | `subscription` (default): the Claude.ai or ChatGPT sign-in stored by `harness login`, metered by the plan; or `api_key` |
+| `native.credential_env` | `api_key` mode: name (never value) of the API-key variable: `OPENAI_API_KEY`/`CODEX_API_KEY` (Codex), `ANTHROPIC_API_KEY` (Claude) or `HARNESS_<NAME>_API_KEY`. Subscription mode: `CLAUDE_CODE_OAUTH_TOKEN` for Claude, unset for Codex |
+| `native.credential_file` | Optional absolute path of the sign-in file (default `~/.config/harness/claude-oauth-token`; Codex: `$CODEX_HOME/auth.json`) |
 | `protected_paths` | Approved inputs (normally the acceptance tests) restored before every validation check |
 
 Only explicitly listed instruction files are editable. Directory entries, globs, symlinks, secrets, hooks, MCP settings and other host configuration are outside the permitted surface. Validation commands are **argument arrays**, not shell strings.
@@ -160,7 +162,7 @@ harness refine --project /absolute/project \
   --mode parallel --k 1 --allow-model-calls --json
 ```
 
-Export the credential named by `native.credential_env` in your own terminal first. Harness runs the unchanged baseline, the existing Propose–Probe–Compose recursion and selection, and then independent validation: fresh, interleaved native rollouts of the baseline and the selected candidate, each followed by the approved checks in a network-denied sandbox. Without `--allow-model-calls` nothing billable runs. The credential stays in the parent process; each sandboxed session gets a revocable token. A non-default `native.upstream_base_url` additionally requires `--allow-upstream HOST`. The live project is not written.
+Sign in once with `harness login claude` or `harness login codex` (or, in `api_key` mode, export the credential named by `native.credential_env` in your own terminal) first. Harness runs the unchanged baseline, the existing Propose–Probe–Compose recursion and selection, and then independent validation: fresh, interleaved native rollouts of the baseline and the selected candidate, each followed by the approved checks in a network-denied sandbox. Without `--allow-model-calls` nothing that bills your key or draws on your plan runs. The credential stays in the parent process; each sandboxed session gets a revocable token. A non-default `native.upstream_base_url` additionally requires `--allow-upstream HOST`. The live project is not written.
 
 ### 4. Evaluate an existing candidate
 
@@ -225,7 +227,7 @@ make release-status
 
 `setup` creates `.venv` with Python 3.12 and the pinned tools; `check` runs syntax, schema, route, link, scenario, ruff and pyright checks; `test` runs the core group in an isolated clean source copy; `test-host` runs the zero-cost real-CLI fidelity probes; `dist` and `verify-dist` build and verify the wheel and sdist; `docker-build` and `docker-test` build the Linux workspace image from that wheel and run every test group inside it, including the Linux-only sandbox tests and the live native launch.
 
-**Recorded on this delivery's development host (macOS arm64, Python 3.12.15):** core group 216 run, 209 passed, 7 environment skips; host fidelity 4/4 with Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; rendering 2/2; `make test-all` 222 run, 215 passed, 7 Linux-only skips; `make check` 16/16; 85% coverage of the product layer (earlier revision). Inside the Linux workspace image (Docker Desktop, arm64, Claude Code 2.1.292 and Codex 0.163.0): `make docker-test` 223 run, 223 passed, 0 skips, including the Bubblewrap tests, the live native launch and both real CLIs running inside Bubblewrap through the gateway, and `harness-docker evaluate` of the shipped example reports `improved`. See [VERIFICATION.md](docs/VERIFICATION.md) for exact commands and limits.
+**Recorded on this delivery's development host (macOS arm64, Python 3.12.15):** core group 221 run, 212 passed, 9 environment skips; host fidelity 6/6 with Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 (API-key and subscription profiles); `make test-all` 227 run, 218 passed, 9 Linux-only skips; `make check` 14/14; 85% coverage of the product layer (earlier revision). Inside the Linux workspace image (Docker Desktop, arm64, Claude Code 2.1.292 and Codex 0.163.0): `make docker-test` 228 run, 228 passed, 0 skips, including the Bubblewrap tests, the live native launch and both real CLIs running inside Bubblewrap through the gateway in both authentication modes, and `harness-docker evaluate` of the shipped example reports `improved`. See [VERIFICATION.md](docs/VERIFICATION.md) for exact commands and limits.
 
 **Not verified:** live acceptance on a supported non-root Linux host outside CI, authenticated provider traffic, public marketplace installation and complete upstream provenance. These are release blockers, not successes.
 

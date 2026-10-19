@@ -42,15 +42,23 @@ instructions take precedence over workflow preferences.
    and limit editable harness files to the supported, explicitly approved surface.
    Only write configuration when requested or already authorized, using
    `harness init --project PROJECT_PATH --output CONFIG_PATH --json`.
-6. For native refinement, prepare a reviewable native section with
-   `harness init --project PROJECT_PATH --host HOST --native-model MODEL --json`.
-   The user must enter the provider's current token prices, a nonzero cost cap
-   and the session/request/token limits; the CLI refuses zero prices. Native
-   execution needs a non-root Linux host with a passing sandbox probe, a
-   root-owned system install of the host CLI below `/usr` or `/opt`, and an
-   API-key credential exported by the user. Subscription logins are unsupported.
+6. For native refinement, ask which authentication the user has, then prepare a
+   reviewable native section with
+   `harness init --project PROJECT_PATH --host HOST --native-model MODEL --json`
+   (`--auth-mode subscription`, the default, for a Claude.ai or ChatGPT sign-in;
+   `--auth-mode api_key` for a provider key). The user must enter the
+   session/request/token limits; in `api_key` mode also the provider's current
+   token prices and a nonzero cost cap (the CLI refuses zero prices there), while a
+   subscription is metered by the plan. Native execution needs a non-root Linux
+   host with a passing sandbox probe, a root-owned system install of the host CLI
+   below `/usr` or `/opt`, and either a sign-in stored by `harness login claude` or
+   `harness login codex` or an API-key credential exported by the user.
+   `harness login` needs the user's own terminal (it shows the vendor's URL or
+   device code); never run it from a session without one, read the stored token,
+   or paste a token anywhere.
    `harness doctor --config CONFIG_PATH --json` reports the remaining problems
-   without reading the credential's value, including `check_readiness` for the
+   (`native_readiness.auth_mode`, `billing`, `credential_present`) without reading
+   the credential's value, including `check_readiness` for the
    approved checks; the CLI must resolve inside a directory the sandbox mounts
    (`/usr/bin`, `/usr/lib`, `/usr/lib64` or its own directory below `/opt`).
 7. Report the runtime version, doctor findings, offline demo result, selected

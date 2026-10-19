@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Harness: local agent-harness refinement with deterministic evidence and adoption gates"
 readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE", "third_party/licenses/*.LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.12,<3.13"
 classifiers = [
     "Programming Language :: Python :: 3.12",
@@ -19,28 +19,17 @@ authors = [
 ]
 dependencies = []
 
-[project.optional-dependencies]
-render = ["openpyxl>=3.1,<4", "python-pptx>=1,<2"]
-bridge = ["litellm[proxy]==1.95.0", "fastapi==0.139.2", "google-auth==2.56.3"]
-
 [project.scripts]
 harness = "harness.project.cli:main"
 harness-docker = "harness.project.docker_cli:main"
-harness-research = "harness.cli.run_sweep:main"
-harness-judge = "harness.cli.judge:main"
-harness-report = "harness.cli.report:main"
-harness-setup = "harness.cli.setup:main"
-harness-check = "harness.cli.check:main"
-harness-bridge = "harness.cli.bridge:main"
 
 [tool.setuptools.packages.find]
 include = ["harness*"]
-exclude = ["harness._assets*"]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-extend-exclude = ["third_party", "dependencies"]
+extend-exclude = []
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]

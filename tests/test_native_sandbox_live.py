@@ -105,7 +105,7 @@ class RealHostCliSandboxTests(unittest.TestCase):
     gateway, against the loopback fake provider (zero cost). Each host skips where its
     CLI is absent or not a trusted system install; the workspace image has both."""
 
-    def probe(self, host: str) -> None:
+    def probe(self, host: str, auth_mode: str = "api_key") -> None:
         status = runner.probe_sandbox()
         if not status.available:
             self.fail(f"Live sandbox acceptance requested but unavailable: {status.reason}")
@@ -116,7 +116,8 @@ class RealHostCliSandboxTests(unittest.TestCase):
             executable = runner.trusted_native_executable(found)
         except HarnessError as exc:
             self.skipTest(f"{host} is not a trusted system install: {exc}")
-        report = host_fidelity.sandbox_probe(host, str(executable))
+        report = host_fidelity.sandbox_probe(host, str(executable), auth_mode=auth_mode)
+        self.assertTrue(report["account_id_forwarded"], report)
         for name in (
             "ok",
             "complete",
@@ -138,6 +139,12 @@ class RealHostCliSandboxTests(unittest.TestCase):
 
     def test_codex_cli_runs_inside_bubblewrap_through_the_gateway(self):
         self.probe("codex")
+
+    def test_claude_code_subscription_sign_in_inside_bubblewrap(self):
+        self.probe("claude", auth_mode="subscription")
+
+    def test_codex_cli_chatgpt_sign_in_inside_bubblewrap(self):
+        self.probe("codex", auth_mode="subscription")
 
     def test_codex_inner_sandbox_cannot_nest_and_fails_closed(self):
         """Codex's own command sandbox needs a nested user namespace, which the session

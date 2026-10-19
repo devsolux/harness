@@ -8,8 +8,10 @@ import io
 import json
 import os
 import platform
+import re
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -88,6 +90,12 @@ def make_parser() -> Parser:
     init.add_argument("--output", type=Path)
     init.add_argument("--native-model", help="Include a reviewable native section for MODEL")
     init.add_argument(
+        "--auth-mode",
+        choices=("subscription", "api_key"),
+        default="subscription",
+        help="How the gateway authenticates: your Claude.ai/ChatGPT sign-in, or a provider API key",
+    )
+    init.add_argument(
         "--native-executable", help="System-installed host CLI path (default: PATH lookup)"
     )
     refine = commands.add_parser(
@@ -133,7 +141,14 @@ def make_parser() -> Parser:
         "recover", help="Safely recover an interrupted adoption transaction"
     )
     recover.add_argument("adoption_id")
+    login = commands.add_parser(
+        "login",
+        help="Store a subscription sign-in for native refinement (claude setup-token / codex login)",
+    )
+    login.add_argument("host", choices=("claude", "codex"))
+    login.add_argument("--executable", help="The host CLI to run (default: PATH lookup)")
     for subparser in (
+        login,
         doctor,
         demo,
         init,
@@ -319,25 +334,40 @@ def _native_readiness(config: RunConfig) -> dict:
     except HarnessError as exc:
         trusted = False
         problems.append(str(exc))
-    from .gateway import HOST_PROVIDER, upstream_host
+    from .gateway import provider_for, read_subscription_credential, upstream_host
 
-    provider = HOST_PROVIDER[config.target_host]
+    provider = provider_for(config.target_host, native.auth_mode)
     destination = upstream_host(provider, native.upstream_base_url)
     if destination != upstream_host(provider, None):
         problems.append(
             f"The credential would be sent to {destination}, not the provider's own host; "
             f"refine requires --allow-upstream {destination}."
         )
-    credential_present = bool(os.environ.get(native.credential_env))
-    if not credential_present:
-        problems.append(f"The credential variable {native.credential_env} is not set.")
+    if native.auth_mode == "api_key":
+        credential_present = bool(os.environ.get(native.credential_env or ""))
+        if not credential_present:
+            problems.append(f"The credential variable {native.credential_env} is not set.")
+    else:
+        try:
+            read_subscription_credential(
+                config.target_host, native.credential_env, native.credential_file
+            )
+            credential_present = True
+        except HarnessError as exc:
+            credential_present = False
+            problems.append(str(exc))
     return {
         "configured": True,
         "host": config.target_host,
         "executable": native.executable,
         "trusted_executable": trusted,
         "model": native.model,
+        "auth_mode": native.auth_mode,
+        "billing": "plan usage (the sign-in's own rate limits)"
+        if native.auth_mode == "subscription"
+        else "api (per token, estimated from configured prices)",
         "credential_env": native.credential_env,
+        "credential_file": native.credential_file,
         "credential_present": credential_present,
         "provider_destination": destination,
         "protected_paths": list(config.protected_paths),
@@ -354,13 +384,14 @@ def _budget_problems(config: RunConfig) -> list[str]:
     forecast = config.forecast()
     needed = forecast["minimum_native_sessions"]
     problems = []
-    if config.budget.max_estimated_cost_usd <= 0:
-        problems.append("Set budget.max_estimated_cost_usd above zero for native execution.")
-    if native.input_usd_per_million_tokens <= 0 or native.output_usd_per_million_tokens <= 0:
-        problems.append(
-            "Set native.input_usd_per_million_tokens and native.output_usd_per_million_tokens "
-            "from the provider's current prices; cost enforcement needs them."
-        )
+    if native.auth_mode == "api_key":
+        if config.budget.max_estimated_cost_usd <= 0:
+            problems.append("Set budget.max_estimated_cost_usd above zero for native execution.")
+        if native.input_usd_per_million_tokens <= 0 or native.output_usd_per_million_tokens <= 0:
+            problems.append(
+                "Set native.input_usd_per_million_tokens and native.output_usd_per_million_tokens "
+                "from the provider's current prices; cost enforcement needs them."
+            )
     if native.max_sessions < needed:
         problems.append(f"native.max_sessions must be at least {needed} for this mode and k.")
     if config.budget.max_model_calls < needed:
@@ -369,8 +400,6 @@ def _budget_problems(config: RunConfig) -> list[str]:
 
 
 def _doctor(expected_version: str, config_path: Path | None = None) -> tuple[dict, int]:
-    from .. import config
-
     sandbox = runner.probe_sandbox()
     container = runner.container_context()
     selected = RunConfig.load(config_path) if config_path is not None else None
@@ -405,7 +434,6 @@ def _doctor(expected_version: str, config_path: Path | None = None) -> tuple[dic
         "container": container,
         "sandbox": {**sandbox.to_dict(), "advice": runner.sandbox_advice(sandbox)},
         "offline_demo_available": True,
-        "research_assets_available": config.THIRD_PARTY.is_dir(),
         "native_execution_implemented": True,
         "native_execution_enabled": native_ready,
         "release_ready": False,
@@ -510,6 +538,157 @@ def _private_temporary(prefix: str) -> tempfile.TemporaryDirectory:
     return tempfile.TemporaryDirectory(prefix=prefix, dir=os.path.realpath(tempfile.gettempdir()))
 
 
+_CLAUDE_SETUP_TOKEN = re.compile(rb"sk-ant-oat01-[A-Za-z0-9_-]{20,}")
+_CLAUDE_SETUP_TOKEN_PREFIX = b"sk-ant-oat01-"
+_TOKEN_PLACEHOLDER = b"<token stored by harness login>"
+
+
+def _hold_back_token(buffer: bytes) -> tuple[bytes, bytes]:
+    """Split a relayed chunk so a token that may continue in the next chunk is held back.
+
+    Returns (safe to print now, keep for the next chunk): a token start whose tail is
+    still all token characters, or a partial ``sk-ant-oat01-`` prefix, waits.
+    """
+    index = buffer.rfind(_CLAUDE_SETUP_TOKEN_PREFIX)
+    if index != -1 and re.fullmatch(
+        rb"[A-Za-z0-9_-]*", buffer[index + len(_CLAUDE_SETUP_TOKEN_PREFIX) :]
+    ):
+        return buffer[:index], buffer[index:]
+    for length in range(len(_CLAUDE_SETUP_TOKEN_PREFIX) - 1, 0, -1):
+        if buffer.endswith(_CLAUDE_SETUP_TOKEN_PREFIX[:length]):
+            return buffer[:-length], buffer[-length:]
+    return buffer, b""
+
+
+def _run_on_terminal(argv: list[str]) -> tuple[int, bytes]:
+    """Run a vendor CLI on its own pseudo-terminal and relay it to the user's terminal.
+
+    The child sees a real (300-column) TTY, so interactive prompts render and a long
+    token is never wrapped. Everything it prints is relayed as it arrives with setup
+    tokens replaced; the raw transcript is returned for the caller to extract the token.
+    Keystrokes go straight to the child while the user's terminal is in raw mode.
+    """
+    import codecs
+    import fcntl
+    import pty
+    import select
+    import struct
+    import termios
+    import tty
+
+    pid, master = pty.fork()
+    if pid == 0:  # pragma: no cover - the child image
+        os.execvp(argv[0], argv)
+    rows = 50
+    with contextlib.suppress(OSError, ValueError):
+        rows = os.get_terminal_size().lines
+    fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, 300, 0, 0))
+    try:
+        stdin_fd: int | None = sys.stdin.fileno()
+    except (OSError, ValueError):
+        stdin_fd = None
+    saved = None
+    if stdin_fd is not None:
+        try:
+            saved = termios.tcgetattr(stdin_fd)
+            tty.setraw(stdin_fd)
+        except (termios.error, OSError, ValueError):
+            saved = None
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    transcript = bytearray()
+    pending = b""
+
+    def emit(chunk: bytes, final: bool = False) -> None:
+        sys.stdout.write(decoder.decode(_CLAUDE_SETUP_TOKEN.sub(_TOKEN_PLACEHOLDER, chunk), final))
+        sys.stdout.flush()
+
+    readers = [master] + ([stdin_fd] if stdin_fd is not None else [])
+    try:
+        while True:
+            ready, _, _ = select.select(readers, [], [])
+            if master in ready:
+                try:
+                    data = os.read(master, 4096)
+                except OSError:
+                    data = b""
+                if not data:
+                    break
+                transcript.extend(data)
+                head, pending = _hold_back_token(pending + data)
+                emit(head)
+            if stdin_fd is not None and stdin_fd in ready:
+                try:
+                    typed = os.read(stdin_fd, 1024)
+                except OSError:
+                    typed = b""
+                if typed:
+                    os.write(master, typed)
+                else:
+                    readers.remove(stdin_fd)
+        emit(pending, final=True)
+    finally:
+        if saved is not None and stdin_fd is not None:
+            termios.tcsetattr(stdin_fd, termios.TCSADRAIN, saved)
+        os.close(master)
+    _, status = os.waitpid(pid, 0)
+    return os.waitstatus_to_exitcode(status), bytes(transcript)
+
+
+def _login(args: argparse.Namespace) -> dict:
+    """Run the host CLI's own subscription sign-in and keep only what the gateway needs.
+
+    Claude: ``claude setup-token`` prints a one-year subscription token after the
+    browser flow (a sign-in URL, then a pasted code); it runs on a pseudo-terminal so its
+    prompts render, and the token is stored 0600 in the Harness auth directory, never echoed.
+    Codex: ``codex login --device-auth`` writes its own ``auth.json`` under CODEX_HOME,
+    which Codex keeps refreshed; Harness only reads it later.
+    """
+    from .gateway import (
+        CLAUDE_TOKEN_FILE,
+        auth_directory,
+        default_credential_file,
+        read_subscription_credential,
+    )
+
+    executable = args.executable or shutil.which(args.host)
+    if executable is None:
+        raise HarnessError(f"{args.host} is not installed.", "unsupported_environment")
+    if not sys.stdin.isatty():
+        raise HarnessError(
+            "login needs your terminal: the host CLI shows a sign-in URL or code there.",
+            "user_declined",
+        )
+    if args.host == "codex":
+        target = default_credential_file("codex")
+        home = target.parent
+        home.mkdir(parents=True, exist_ok=True)
+        status = subprocess.call(
+            [executable, "login", "--device-auth"], env={**os.environ, "CODEX_HOME": str(home)}
+        )
+        if status != 0:
+            raise HarnessError(f"codex login exited with status {status}.", "execution_failed")
+        read_subscription_credential("codex", None, str(target))
+        return {"command": "login", "host": "codex", "credential_file": str(target), "stored": True}
+    directory = auth_directory()
+    directory.mkdir(parents=True, exist_ok=True)
+    os.chmod(directory, 0o700)
+    target = directory / CLAUDE_TOKEN_FILE
+    # The vendor flow is interactive (a sign-in URL, then a pasted code), so it runs on
+    # a pseudo-terminal; only the printed token is kept, and it is never echoed.
+    status, transcript = _run_on_terminal([executable, "setup-token"])
+    tokens = _CLAUDE_SETUP_TOKEN.findall(transcript)
+    if status != 0 or not tokens:
+        raise HarnessError(
+            "claude setup-token did not complete; no token was stored.", "execution_failed"
+        )
+    token = max(tokens, key=len).decode("ascii")
+    descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(token + "\n")
+    os.chmod(target, 0o600)
+    return {"command": "login", "host": "claude", "credential_file": str(target), "stored": True}
+
+
 def _write_template(args: argparse.Namespace) -> dict:
     project = canonical_project(args.project)
     message = (
@@ -523,12 +702,25 @@ def _write_template(args: argparse.Namespace) -> dict:
             or shutil.which(args.host)
             or f"/usr/bin/{args.host}"
         )
-        content = native_template(args.host, native_model, os.path.realpath(executable))
+        content = native_template(
+            args.host, native_model, os.path.realpath(executable), auth_mode=args.auth_mode
+        )
+        if args.auth_mode == "subscription":
+            message += (
+                f" Native execution uses your {'Claude.ai' if args.host == 'claude' else 'ChatGPT'} "
+                f"sign-in: run `harness login {args.host}` first; usage counts against that "
+                "plan's limits, not per token. Install the host CLI as a root-owned system "
+                "binary."
+            )
+        else:
+            message += (
+                " Native execution stays refused until you set the provider's current token "
+                "prices and a nonzero budget.max_estimated_cost_usd, and install the host CLI "
+                "as a root-owned system binary."
+            )
         message += (
-            " Native execution stays refused until you set the provider's current token "
-            "prices and a nonzero budget.max_estimated_cost_usd, and install the host CLI as a "
-            "root-owned system binary. List your acceptance-test files in protected_paths so a "
-            "rollout cannot pass by editing them."
+            " List your acceptance-test files in protected_paths so a rollout cannot pass by "
+            "editing them."
         )
     else:
         content = template(args.host)
@@ -764,11 +956,12 @@ def _refine_native(args: argparse.Namespace, store: StateStore) -> tuple[dict, i
     from ..core.spec import BenchmarkAdapter
     from . import native
     from .gateway import (
-        HOST_PROVIDER,
         GatewayLimits,
         ProviderGateway,
         check_upstream,
+        provider_for,
         read_credential,
+        read_subscription_credential,
     )
 
     sandbox = runner.probe_sandbox()
@@ -796,10 +989,15 @@ def _refine_native(args: argparse.Namespace, store: StateStore) -> tuple[dict, i
             "The native budget is incomplete.", "invalid_request", details={"problems": problems}
         )
     task = _read_task(args)
-    destination = check_upstream(
-        HOST_PROVIDER[config.target_host], config.native.upstream_base_url, args.allow_upstream
-    )
-    credential = read_credential(config.native.credential_env)
+    provider = provider_for(config.target_host, config.native.auth_mode)
+    destination = check_upstream(provider, config.native.upstream_base_url, args.allow_upstream)
+    if config.native.auth_mode == "api_key":
+        credential = read_credential(config.native.credential_env or "")
+        account_id = None
+    else:
+        credential, account_id = read_subscription_credential(
+            config.target_host, config.native.credential_env, config.native.credential_file
+        )
     host = runner.probe_native_host(config.native.executable)
     socket_root = os.path.realpath("/tmp" if os.path.isdir("/tmp") else tempfile.gettempdir())
     with (
@@ -822,13 +1020,14 @@ def _refine_native(args: argparse.Namespace, store: StateStore) -> tuple[dict, i
             output_usd_per_million_tokens=config.native.output_usd_per_million_tokens,
         )
         gateway = ProviderGateway(
-            HOST_PROVIDER[config.target_host],
+            provider,
             credential,
             limits,
             Path(socket_dir) / "g.sock",
             upstream=config.native.upstream_base_url,
             model=config.native.model,
             on_stop=budget.stop,
+            account_id=account_id,
         )
         mode = mode_token(config.mode)
         runtime = None
@@ -1030,6 +1229,8 @@ def _dispatch(args: argparse.Namespace) -> tuple[dict, int]:
         return result, 9 if result["tasks_failed"] else 0
     if args.command == "init":
         return _write_template(args), 0
+    if args.command == "login":
+        return _login(args), 0
     if args.command == "refine" and args.dry_run:
         return _preview_refinement(args), 0
     store = StateStore(args.state_dir)

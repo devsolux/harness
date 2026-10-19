@@ -167,3 +167,55 @@ class ProjectConfigTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NativeAuthModeTests(unittest.TestCase):
+    """native.auth_mode: a subscription sign-in or a provider API key, never inferred."""
+
+    def test_templates_carry_the_credential_source_for_each_mode(self):
+        from harness.project.run_config import RunConfig, native_template
+
+        for host, variable in (("claude", "CLAUDE_CODE_OAUTH_TOKEN"), ("codex", None)):
+            config = RunConfig.parse(native_template(host, "m", f"/usr/bin/{host}", "subscription"))
+            self.assertEqual(config.native.auth_mode, "subscription")
+            self.assertEqual(config.native.credential_env, variable)
+            self.assertIsNone(config.native.credential_file)
+        config = RunConfig.parse(native_template("codex", "m", "/usr/bin/codex"))
+        self.assertEqual((config.native.auth_mode, config.native.credential_env), ("api_key", "OPENAI_API_KEY"))
+        self.assertEqual(native_template("claude", "m", "/usr/bin/claude", "api_key")["native"]["credential_env"], "ANTHROPIC_API_KEY")
+
+    def test_subscription_mode_rejects_api_key_variables_and_api_key_mode_requires_one(self):
+        from harness.project.errors import HarnessError
+        from harness.project.run_config import RunConfig, native_template
+
+        data = native_template("claude", "m", "/usr/bin/claude", "subscription")
+        data["native"]["credential_env"] = "ANTHROPIC_API_KEY"
+        with self.assertRaises(HarnessError):
+            RunConfig.parse(data)
+        data = native_template("codex", "m", "/usr/bin/codex", "subscription")
+        data["native"]["credential_env"] = "OPENAI_API_KEY"
+        with self.assertRaises(HarnessError):
+            RunConfig.parse(data)
+        data = native_template("codex", "m", "/usr/bin/codex", "api_key")
+        data["native"]["credential_env"] = None
+        with self.assertRaises(HarnessError):
+            RunConfig.parse(data)
+        data = native_template("codex", "m", "/usr/bin/codex", "subscription")
+        data["native"]["auth_mode"] = "oauth"
+        with self.assertRaises(HarnessError):
+            RunConfig.parse(data)
+        data = native_template("codex", "m", "/usr/bin/codex", "subscription")
+        data["native"]["credential_file"] = "relative/auth.json"
+        with self.assertRaises(HarnessError):
+            RunConfig.parse(data)
+        data["native"]["credential_file"] = "/home/me/.codex/auth.json"
+        self.assertEqual(RunConfig.parse(data).native.credential_file, "/home/me/.codex/auth.json")
+
+    def test_subscription_mode_does_not_require_prices_or_a_cost_cap(self):
+        from harness.project import cli
+        from harness.project.run_config import RunConfig, native_template
+
+        config = RunConfig.parse(native_template("codex", "m", "/usr/bin/codex", "subscription"))
+        self.assertFalse(any("price" in p or "cost" in p for p in cli._budget_problems(config)))
+        config = RunConfig.parse(native_template("codex", "m", "/usr/bin/codex", "api_key"))
+        self.assertTrue(any("cost" in p for p in cli._budget_problems(config)))

@@ -13,7 +13,9 @@ Linux host outside CI or an authenticated provider run. The machine-readable rec
 macOS 27.0.1 arm64, Python **3.12.15** (pinned tools from `requirements-dev.txt`),
 non-root account, no Bubblewrap. Claude Code **2.1.282** and Codex CLI
 **0.163.0-alpha.10.2** were installed in the user's home (not trusted for the
-product sandbox, which correctly refuses them). Recorded on 2026-10-19.
+product sandbox, which correctly refuses them). Recorded on 2026-10-19 and
+re-recorded on 2026-10-20 (local time; evidence timestamps are UTC) for the
+subscription sign-in and legacy cleanup revision.
 Hosted CI ran on GitHub's ubuntu-24.04 x86_64 image (see Hosted CI below). The
 Linux workspace image ran on the same Mac through Docker Desktop 29.8.2 (server
 29.8.2, kernel 7.0.14-linuxkit, aarch64), see below.
@@ -22,26 +24,26 @@ Linux workspace image ran on the same Mac through Docker Desktop 29.8.2 (server
 
 | Command | Result |
 | --- | --- |
-| `make check` | 16/16 checks passed: syntax, JSON, plugin schema/payload, Skills, 27 documented command routes, links, release identity, 47 asset hashes, pin references, scenarios (demos, example dry run and `init`), evidence paths, shell, workflow (`workflow_dispatch` only), ruff, pyright (0 errors). |
-| `make test` (core group, isolated clean copy) | 216 run, **209 passed**, 0 failures, 0 errors, 7 skipped. |
-| `make test-host` | 4 run, **4 passed** (real Claude Code and Codex). |
-| `make test-rendering` | 2 run, **2 passed** (openpyxl 3.1.5, python-pptx 1.0.2). |
-| `make test-all` (after `make setup-render`) | 222 run, **215 passed**, 0 failures, 0 errors, 7 skipped (the same Linux-only skips). |
+| `make check` | 14/14 checks passed: syntax (58 Python files), JSON, plugin schema/payload, Skills, 29 documented command routes, 75 links, release identity, scenarios (demos, example dry run and `init`), evidence paths, shell, workflow (`workflow_dispatch` only, 10 pinned actions), ruff, pyright (0 errors). |
+| `make test` (core group, isolated clean copy) | 221 run, **212 passed**, 0 failures, 0 errors, 9 skipped. |
+| `make test-host` | 6 run, **6 passed** (real Claude Code and Codex, API-key and subscription profiles, loopback provider). |
+| `make test-all` | 227 run, **218 passed**, 0 failures, 0 errors, 9 skipped (the same Linux-only skips). |
 | `make docker-build` | Built `harness:1.0.0` and `harness:1.0.0-dev` for linux/arm64 from the `dist/` wheel: Ubuntu 24.04 (digest-pinned), bubblewrap 0.9.0, Claude Code 2.1.292-1 (signed apt repository, fingerprint checked), Codex CLI 0.163.0 (SHA-256-pinned tarball). Nothing published. |
 | `make docker-doctor` | Inside the image: `runtime_supported` true, sandbox probe **passed**, `/usr/bin/claude` and `/opt/codex/bin/codex` trusted and reporting `2.1.292 (Claude Code)` and `codex-cli 0.163.0` from inside Bubblewrap, `native_execution_enabled` true (a credential and `--allow-model-calls` are still required for any model call). |
-| `make docker-test` | Every group inside the dev image: 223 run, **223 passed**, 0 failures, 0 errors, **0 skipped** ([docker-workspace.json](../evidence/docker-workspace.json)). |
-| `make docker-probe-hosts` | Inside the dev image: Claude Code 2.1.292 and Codex 0.163.0 each completed one rollout turn inside Bubblewrap through `run_native`, the forwarder and the gateway against the loopback provider (root instructions and Skill metadata sent, token only, Claude's tool profile honoured); Codex's inner sandbox fails closed ([host-fidelity-sandbox.json](../evidence/host-fidelity-sandbox.json)). |
+| `make docker-test` | Every group inside the dev image: 228 run, **228 passed**, 0 failures, 0 errors, **0 skipped** ([docker-workspace.json](../evidence/docker-workspace.json)). |
+| `make docker-probe-hosts` | Inside the dev image: Claude Code 2.1.292 and Codex 0.163.0 each completed one rollout turn inside Bubblewrap through `run_native`, the forwarder and the gateway against the loopback provider, in both authentication modes (root instructions and Skill metadata sent, token only, Claude's tool profile honoured; in the subscription profile Claude's bearer token and Codex's ChatGPT account id reached only the upstream); Codex's inner sandbox fails closed ([host-fidelity-sandbox.json](../evidence/host-fidelity-sandbox.json)). |
 | `harness-docker evaluate` / `inspect` / `diff` on `examples/instruction-policy` | From macOS through the wrapper: `improved`, eligible; `inspect` read the run back from the named state volume; `diff --candidate candidate` returned the approval digest (8 diff lines). No model call, no project write. |
 | Coverage of `harness/project` | **85%** overall (coverage 7.10.7 in a scratch environment); lowest `runner.py` 75%, whose gaps are the live Linux Bubblewrap launch/probe paths. Measured on an earlier revision, before the `refine --dry-run` temporary-path fix and the static preflight revision; not re-measured. |
-| `make probe-hosts` | All fidelity checks passed for both hosts ([host-fidelity.json](../evidence/host-fidelity.json)). |
+| `make probe-hosts` | All fidelity checks passed for both hosts in both authentication modes, Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 ([host-fidelity.json](../evidence/host-fidelity.json)). |
 | `make dist verify-dist` | See [distribution.json](../evidence/distribution.json). |
 
-The seven core skips are environment-dependent and are **not** passes: the live
-native sandbox test and the three real-CLI-inside-Bubblewrap tests (they require
+The nine core skips are environment-dependent and are **not** passes: the live
+native sandbox test and the five real-CLI-inside-Bubblewrap tests (both
+authentication modes per host and Codex's inner sandbox; they require
 `HARNESS_LIVE_SANDBOX=1` on Linux), the Linux-only root-refusal test, the real
 Bubblewrap negative-test class and the shipped example's real-sandbox evaluation (no
 sandbox on macOS). Exact names are in [test-results.json](../evidence/test-results.json).
-All seven ran and passed inside the Linux workspace image (below).
+All nine ran and passed inside the Linux workspace image (below).
 
 ## What the tests establish
 
@@ -55,7 +57,13 @@ All seven ran and passed inside the Linux workspace image (below).
 - **Gateway.** Hard request cap, token and estimated-cost limits, usage metering
   from SSE and JSON, conservative charging of partial responses, model pin,
   route/query allowlist, token revocation with in-flight abort and charge,
-  credential exchange, upstream 401/403 stop, oversize bodies.
+  credential exchange, upstream 401/403 stop, oversize bodies. Subscription
+  profiles: `anthropic_oauth` injects the Claude token as a bearer; `openai_chatgpt`
+  rewrites `/v1/responses` and `/v1/models` to the ChatGPT backend paths, adds the
+  account id and forces `store=false`; the sign-in files are parsed and refused when
+  expired, not a ChatGPT sign-in, or readable by group/others; `harness login` for
+  both hosts and `harness-docker login` are exercised with fake vendor CLIs, and the
+  cost cap and prices are optional only in subscription mode.
 - **Sandbox contract.** The native Bubblewrap argv keeps `--unshare-all` and
   `--disable-userns`, binds only the gateway socket, mounts no host home and uses
   the native PATH; unsafe env, non-socket gateway paths, untrusted executables and
@@ -123,13 +131,13 @@ with system Bubblewrap inside Docker. Containers are started with
   Docker Desktop; files created inside appear owned by the container user. The state
   root therefore lives in a named volume, which the image initializes as `workspace`,
   mode 0700.
-- **`make docker-test`**: 223 run, 223 passed, 0 skipped: the complete suite without
+- **`make docker-test`**: 228 run, 228 passed, 0 skipped: the complete suite without
   environment skips: the Bubblewrap negative tests, the root refusal, the shipped
   example evaluated in Bubblewrap, real-CLI fidelity with the image's Claude Code
-  2.1.292 and Codex 0.163.0 outside and inside Bubblewrap, Codex's inner sandbox
-  failing closed, rendering, and the live native launch through the gateway with the
-  root-owned stand-in CLI (the hosted amd64 run below predates the three in-sandbox
-  CLI tests and counted 220). A first run failed two
+  2.1.292 and Codex 0.163.0 outside and inside Bubblewrap in both authentication
+  modes, Codex's inner sandbox failing closed, and the live native launch through
+  the gateway with the root-owned stand-in CLI (the hosted amd64 run below predates
+  the in-sandbox CLI tests and the subscription revision and counted 220). A first run failed two
   tests because the container account was also called `harness`, so its home
   coincided with the sandbox's private `/home/harness`; the account was renamed and the
   run repeated. The first hosted amd64 run (39313893204) then failed in the image
@@ -142,8 +150,11 @@ with system Bubblewrap inside Docker. Containers are started with
   in-sandbox forwarder and the real gateway against the loopback fake provider, with
   the production rollout argv and environment: both sessions completed, sent the
   candidate root instructions and Skill metadata, held only the session token, and
-  Claude Code honoured the restricted tool profile
-  ([host-fidelity-sandbox.json](../evidence/host-fidelity-sandbox.json)). Native
+  Claude Code honoured the restricted tool profile; the same turns passed with the
+  subscription profiles (Claude Code signed in through `CLAUDE_CODE_OAUTH_TOKEN`
+  with the gateway injecting the placeholder token as a bearer; Codex through the
+  gateway's ChatGPT backend translation with the placeholder account id and
+  `store=false`) ([host-fidelity-sandbox.json](../evidence/host-fidelity-sandbox.json)). Native
   rollouts against a real provider were not run (they need a credential and
   `--allow-model-calls`).
 - **Codex inner sandbox**: `codex sandbox linux -- /bin/sh -c 'echo ...'` inside the
@@ -221,8 +232,11 @@ Live acceptance on a supported non-root Linux host outside CI; native rollouts o
 the real Codex CLI and Claude Code inside the sandbox against a real provider (their
 loopback-provider turns inside Bubblewrap passed in the workspace image); the
 workspace image on a Linux host outside CI;
-authenticated provider traffic and real prices; model-quality improvement on
-real tasks; public marketplace installation; upstream provenance. Earlier Linux
+authenticated provider traffic and real prices; a real Claude.ai or ChatGPT
+subscription end to end (`harness login` against the vendors' real sign-in flows and
+a refine that draws on a real plan; every subscription check used placeholder
+sign-ins); model-quality improvement on real tasks; public marketplace
+installation; first-party source provenance. Earlier Linux
 evidence (`sandbox-validation.json`,
 `host-cli-validation.json`, `host-plugin-installation.json`, `baseline-tests.txt`)
 describes the previous build and is kept as history.
@@ -231,13 +245,13 @@ describes the previous build and is kept as history.
 
 | File | Scope |
 | --- | --- |
-| `evidence/test-results.json` | Core, host and rendering group counts, skips and environment for this build. |
+| `evidence/test-results.json` | Core and host group counts, skips and environment for this build. |
 | `evidence/unit-tests.txt` | Core group log for this build. |
 | `evidence/static-checks.json` | `make check` results and plugin drift check. |
 | `evidence/hosted-ci.json` | Hosted CI run 39315929825: per-job results including the amd64 workspace image, test counts, runner and tool versions, and the earlier runs (the failed first workspace-image run 39313893204 with its cause, 39287361487, 39274083864, 39262223263 and the two failed early runs). |
-| `evidence/host-fidelity.json` | Real-CLI fidelity and plugin Skill-loading probes (outside Bubblewrap, on the development host). |
-| `evidence/host-fidelity-sandbox.json` | `make docker-probe-hosts`: the image's Claude Code and Codex inside Bubblewrap through `run_native`, the forwarder and the gateway against the loopback provider, plus Codex's inner sandbox failing closed. |
-| `evidence/docker-workspace.json` | `make docker-test` inside the Linux workspace image on this host: every group, 220 run, 220 passed, 0 skipped (the `run_tests.py` summary; the image and flags are described above). |
+| `evidence/host-fidelity.json` | Real-CLI fidelity in both authentication modes (API key, and the subscription profiles with placeholder sign-ins) and plugin Skill-loading probes (outside Bubblewrap, on the development host). |
+| `evidence/host-fidelity-sandbox.json` | `make docker-probe-hosts`: the image's Claude Code and Codex inside Bubblewrap through `run_native`, the forwarder and the gateway against the loopback provider, in both authentication modes, plus Codex's inner sandbox failing closed. |
+| `evidence/docker-workspace.json` | `make docker-test` inside the Linux workspace image on this host: every group, 228 run, 228 passed, 0 skipped (the `run_tests.py` summary; the image and flags are described above). |
 | `evidence/distribution.json` | Wheel/sdist verification for this build. |
 | `evidence/sandbox-validation.json` | Previous build: Linux sandbox attempt blocked by private `/proc` mount restriction. |
 | `evidence/host-cli-validation.json`, `evidence/host-plugin-installation.json` | Previous build: Linux metadata and install checks (Claude 2.1.303, Codex 0.163.0). |

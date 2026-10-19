@@ -8,7 +8,7 @@ import math
 import os
 import re
 import stat
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path, PurePosixPath
 
 from .. import __version__
@@ -33,6 +33,10 @@ CREDENTIAL_VARIABLES = {
     "codex": frozenset({"OPENAI_API_KEY", "CODEX_API_KEY"}),
 }
 _OPERATOR_CREDENTIAL = re.compile(r"HARNESS_[A-Z0-9_]{1,40}_API_KEY")
+# How the gateway obtains the provider credential: a subscription sign-in (Claude's
+# `claude setup-token` token, Codex's ChatGPT `auth.json`) or a provider API key.
+AUTH_MODES = ("subscription", "api_key")
+SUBSCRIPTION_VARIABLES = {"claude": "CLAUDE_CODE_OAUTH_TOKEN"}
 OFFLINE_EXECUTION = "none"
 NATIVE_EXECUTION = "native-gateway-v1"
 OFFLINE_SANDBOX = "linux-bwrap-network-none-v1"
@@ -179,15 +183,19 @@ class Budget:
 class NativeConfig:
     """Explicit native host execution settings; no value is inferred from the environment.
 
-    ``credential_env`` names the parent-process variable the gateway reads; its value
-    is never stored, logged or passed to the sandbox. Token prices drive the
-    estimated-cost limit and must be set by the operator from the provider's
-    current price list.
+    ``auth_mode`` is ``subscription`` (Claude: the ``claude setup-token`` token in
+    ``CLAUDE_CODE_OAUTH_TOKEN`` or the stored token file; Codex: the ChatGPT sign-in in
+    its ``auth.json``) or ``api_key`` (``credential_env`` names the parent-process
+    variable). ``credential_file`` overrides the default file in subscription mode. No
+    credential value is ever stored, logged or passed to the sandbox. In ``api_key``
+    mode token prices drive the estimated-cost limit and must come from the provider's
+    current price list; a subscription is metered by the plan's own rate limits, so the
+    request, token, session and wall-time caps are the enforced limits there.
     """
 
     executable: str
     model: str
-    credential_env: str
+    credential_env: str | None
     max_sessions: int
     max_total_tokens: int
     input_usd_per_million_tokens: float
@@ -196,12 +204,13 @@ class NativeConfig:
     session_timeout_seconds: int = 900
     max_turns: int = 40
     max_transcript_bytes: int = 8 * 1024 * 1024
+    auth_mode: str = "api_key"
+    credential_file: str | None = None
 
     REQUIRED = frozenset(
         {
             "executable",
             "model",
-            "credential_env",
             "max_sessions",
             "max_total_tokens",
             "input_usd_per_million_tokens",
@@ -225,20 +234,42 @@ class NativeConfig:
         model = data["model"]
         if not isinstance(model, str) or not re.fullmatch(_MODEL, model):
             raise HarnessError("native.model must be one explicit model identifier")
-        credential = data["credential_env"]
-        if not isinstance(credential, str) or not (
-            credential in CREDENTIAL_VARIABLES.get(host, frozenset())
-            or _OPERATOR_CREDENTIAL.fullmatch(credential)
+        auth_mode = data.get("auth_mode", "api_key")
+        if auth_mode not in AUTH_MODES:
+            raise HarnessError("native.auth_mode must be subscription or api_key")
+        credential = data.get("credential_env")
+        if auth_mode == "api_key":
+            if not isinstance(credential, str) or not (
+                credential in CREDENTIAL_VARIABLES.get(host, frozenset())
+                or _OPERATOR_CREDENTIAL.fullmatch(credential)
+            ):
+                allowed = ", ".join(sorted(CREDENTIAL_VARIABLES.get(host, ())))
+                raise HarnessError(
+                    f"native.credential_env must be a provider API-key variable ({allowed}) or "
+                    "HARNESS_<NAME>_API_KEY in api_key mode"
+                )
+        else:
+            expected = SUBSCRIPTION_VARIABLES.get(host)
+            if credential is None:
+                credential = expected
+            elif credential != expected:
+                raise HarnessError(
+                    "native.credential_env in subscription mode is CLAUDE_CODE_OAUTH_TOKEN for "
+                    "Claude and absent for Codex, whose ChatGPT sign-in is read from auth.json"
+                )
+        credential_file = data.get("credential_file")
+        if credential_file is not None and (
+            not isinstance(credential_file, str)
+            or not credential_file.startswith("/")
+            or len(credential_file) > 4096
+            or any(char.isspace() or char == "\0" for char in credential_file)
+            or ".." in PurePosixPath(credential_file).parts
         ):
-            allowed = ", ".join(sorted(CREDENTIAL_VARIABLES.get(host, ())))
-            raise HarnessError(
-                f"native.credential_env must be a provider API-key variable ({allowed}) or "
-                "HARNESS_<NAME>_API_KEY"
-            )
+            raise HarnessError("native.credential_file must be an absolute path without whitespace")
         upstream = data.get("upstream_base_url")
         if upstream is not None:
             validate_upstream(upstream)
-        return cls(
+        parsed = cls(
             executable,
             model,
             credential,
@@ -268,6 +299,7 @@ class NativeConfig:
                 32 * 1024 * 1024,
             ),
         )
+        return replace(parsed, auth_mode=auth_mode, credential_file=credential_file)
 
 
 @dataclass(frozen=True)
@@ -505,18 +537,26 @@ def template(host: str = "codex") -> dict:
     ).to_dict()
 
 
-def native_template(host: str, model: str, executable: str) -> dict:
-    """A reviewable native section. Prices are zero on purpose: refine refuses to run
-    until the operator enters the provider's current token prices and a cost cap."""
+def native_template(host: str, model: str, executable: str, auth_mode: str = "api_key") -> dict:
+    """A reviewable native section. In ``api_key`` mode prices are zero on purpose:
+    refine refuses to run until the operator enters the provider's current token prices
+    and a cost cap. In ``subscription`` mode the sign-in's plan limits apply instead."""
+    if auth_mode not in AUTH_MODES:
+        raise HarnessError("auth_mode must be subscription or api_key")
     data = template(host)
     data["budget"] = {**data["budget"], "max_wall_seconds": 3600, "max_model_calls": 400}
     # The acceptance tests must not be editable by a rollout's agent before checks run.
     data["protected_paths"] = ["tests/test_harness.py"]
+    if auth_mode == "subscription":
+        credential_env = SUBSCRIPTION_VARIABLES.get(host)
+    else:
+        credential_env = "ANTHROPIC_API_KEY" if host == "claude" else "OPENAI_API_KEY"
     data["native"] = asdict(
         NativeConfig(
             executable=executable,
             model=model,
-            credential_env="ANTHROPIC_API_KEY" if host == "claude" else "OPENAI_API_KEY",
+            credential_env=credential_env,
+            auth_mode=auth_mode,
             max_sessions=16,
             max_total_tokens=4_000_000,
             input_usd_per_million_tokens=0.0,
@@ -591,8 +631,6 @@ def runtime_source_digest() -> str:
     root = Path(__file__).resolve().parents[1]
     digest = hashlib.sha256()
     for path in sorted(root.rglob("*.py")):
-        if "_assets" in path.relative_to(root).parts:
-            continue
         digest.update(path.relative_to(root).as_posix().encode())
         digest.update(b"\0")
         digest.update(path.read_bytes())

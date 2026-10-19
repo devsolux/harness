@@ -49,7 +49,7 @@ class WorkflowTests(unittest.TestCase):
                     summary = json.loads(
                         (
                             self.adapter.spec.runs_root
-                            / f"demo-oc-agg{k}"
+                            / f"demo-stub-agg{k}"
                             / task_id
                             / "summary.json"
                         ).read_text()
@@ -78,8 +78,8 @@ class WorkflowTests(unittest.TestCase):
                 if reply.label.startswith("select.")
             )
         )
-        work = self.adapter.spec.runs_root / "demo-oc-seq2" / "ledger-1"
-        summary_path = self.adapter.spec.runs_root / "demo-oc-agg2/ledger-1/summary.json"
+        work = self.adapter.spec.runs_root / "demo-stub-seq2" / "ledger-1"
+        summary_path = self.adapter.spec.runs_root / "demo-stub-agg2/ledger-1/summary.json"
         chosen = json.loads(summary_path.read_text())["selections"]["seq"]
         (work / "harnesses" / chosen["chosen_label"] / "scripts/summarize.py").write_text(
             "changed after selection\n"
@@ -94,7 +94,7 @@ class WorkflowTests(unittest.TestCase):
     def test_complete_evidence_and_library_prefix(self):
         (self.adapter.task_files("ledger-1") / "reference_answer.txt").write_text('"pass_rate": 1')
         self.run_stream()
-        work = self.adapter.spec.runs_root / "demo-oc-seq2" / "ledger-1"
+        work = self.adapter.spec.runs_root / "demo-stub-seq2" / "ledger-1"
         reflection = work / "reflection/seq2"
         required = [
             "source/ledger.csv",
@@ -187,7 +187,7 @@ class WorkflowTests(unittest.TestCase):
                 self.root / "library/1" / mode, "accounting", self.adapter.substrate.surface()
             )
             self.assertEqual(library.entries(), [])
-        summary_path = self.adapter.spec.runs_root / "demo-oc-agg1/ledger-1/summary.json"
+        summary_path = self.adapter.spec.runs_root / "demo-stub-agg1/ledger-1/summary.json"
         selections = json.loads(summary_path.read_text())["selections"]
         self.assertEqual([selections[mode]["usd"] for mode in ("agg", "seq")], [1, 2])
 
@@ -199,7 +199,7 @@ class WorkflowTests(unittest.TestCase):
                 return super().call(mission, context_dir, label, **kwargs)
 
         self.run_stream(proposer=FailedSelector(self.proposer.spec))
-        summary_path = self.adapter.spec.runs_root / "demo-oc-agg2/ledger-1/summary.json"
+        summary_path = self.adapter.spec.runs_root / "demo-stub-agg2/ledger-1/summary.json"
         summary = json.loads(summary_path.read_text())
         self.assertEqual([summary["selections"][mode]["usd"] for mode in ("agg", "seq")], [3, 3])
         self.adapter.score = Mock(return_value={"n_passed": 1, "n_criteria": 1})

@@ -60,10 +60,22 @@ RUN_FLAGS: tuple[str, ...] = (
     "--pids-limit",
     "4096",
 )
-PROVIDER_CREDENTIALS = ("OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY")
+PROVIDER_CREDENTIALS = (
+    "OPENAI_API_KEY",
+    "CODEX_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+)
+# Subscription sign-ins live in a named volume owned by the container account: the
+# Claude token file that `harness login claude` writes and Codex's own CODEX_HOME.
+# Nothing credential-shaped crosses through the environment or `docker inspect`.
+AUTH_VOLUME = "harness-auth"
+CONTAINER_AUTH_DIR = "/home/workspace/.harness-auth"
 # The same shape run_config accepts for native.credential_env.
 _OPERATOR_CREDENTIAL = re.compile(r"HARNESS_[A-Z0-9_]{1,40}_API_KEY")
 CREDENTIAL_COMMANDS = frozenset({"doctor", "refine"})
+# login talks to the vendor's sign-in service and needs the network and a terminal.
+NETWORK_COMMANDS = frozenset({"login"})
 # Commands whose project path comes from a run or adoption record, not the argv.
 RECORD_COMMANDS = frozenset({"diff", "adopt", "rollback", "recover"})
 WRITING_COMMANDS = frozenset({"adopt", "rollback", "recover"})
@@ -77,7 +89,7 @@ PATH_OPTIONS = (
 )
 USAGE = (
     "usage: harness-docker [--image IMAGE] [--engine ENGINE] [--state-volume NAME] "
-    "[--mount DIR[:ro]]... [--show] HARNESS_ARGUMENTS..."
+    "[--auth-volume NAME] [--mount DIR[:ro]]... [--show] HARNESS_ARGUMENTS..."
 )
 HELP = f"""{USAGE}
 
@@ -88,6 +100,9 @@ Run the unchanged `harness` command inside the Linux workspace image built with
   --state-volume NAME  named volume for the state root (default {STATE_VOLUME};
                        env HARNESS_DOCKER_STATE_VOLUME); --state-dir or
                        HARNESS_STATE_DIR mounts that host directory instead
+  --auth-volume NAME   named volume holding subscription sign-ins (default
+                       {AUTH_VOLUME}; env HARNESS_DOCKER_AUTH_VOLUME); fill it with
+                       `harness-docker login claude|codex`
   --mount DIR[:ro]     bind-mount an additional host directory at the same path,
                        read-write unless :ro; diff (:ro suffices), adopt, rollback and
                        recover need the live project this way, because their run or
@@ -102,6 +117,7 @@ class Options:
     image: str = IMAGE
     engine: str = ENGINE
     state_volume: str = STATE_VOLUME
+    auth_volume: str = AUTH_VOLUME
     mounts: tuple[tuple[Path, bool], ...] = ()
     show: bool = False
 
@@ -137,6 +153,7 @@ def split_arguments(
         "image": environ.get("HARNESS_DOCKER_IMAGE") or IMAGE,
         "engine": environ.get("HARNESS_DOCKER_ENGINE") or ENGINE,
         "state_volume": environ.get("HARNESS_DOCKER_STATE_VOLUME") or STATE_VOLUME,
+        "auth_volume": environ.get("HARNESS_DOCKER_AUTH_VOLUME") or AUTH_VOLUME,
     }
     mounts: list[tuple[Path, bool]] = []
     show = False
@@ -151,7 +168,7 @@ def split_arguments(
             show = True
             rest.pop(0)
             continue
-        if name not in ("--image", "--engine", "--state-volume", "--mount"):
+        if name not in ("--image", "--engine", "--state-volume", "--auth-volume", "--mount"):
             break
         rest.pop(0)
         if equals:
@@ -175,6 +192,7 @@ def split_arguments(
             image=values["image"],
             engine=values["engine"],
             state_volume=values["state_volume"],
+            auth_volume=values["auth_volume"],
             mounts=tuple(mounts),
             show=show,
         ),
@@ -267,6 +285,7 @@ def plan_mounts(
     mounts = [Mount(str(path), str(path), writable) for path, writable in kept]
     if state_mount is not None:
         mounts.append(state_mount)
+    mounts.append(Mount(options.auth_volume, CONTAINER_AUTH_DIR, True))
     if command in CREDENTIAL_COMMANDS:
         environment.extend(name for name in PROVIDER_CREDENTIALS if environ.get(name))
         environment.extend(
@@ -280,7 +299,9 @@ def plan_mounts(
 
 
 def network_flags(parsed: argparse.Namespace) -> list[str]:
-    """Only a model-calling refine needs the gateway to reach the provider."""
+    """Only a model-calling refine (gateway to provider) and login need the network."""
+    if parsed.command in NETWORK_COMMANDS:
+        return []
     if parsed.command == "refine" and getattr(parsed, "allow_model_calls", False):
         return []
     return ["--network", "none"]
@@ -305,6 +326,15 @@ def build_command(
     if tty:
         command.append("-t")
     command.extend(network_flags(parsed))
+    # The auth volume is where the gateway (and login) find subscription sign-ins.
+    command.extend(
+        (
+            "-e",
+            f"HARNESS_AUTH_DIR={CONTAINER_AUTH_DIR}",
+            "-e",
+            f"CODEX_HOME={CONTAINER_AUTH_DIR}/codex",
+        )
+    )
     for name in environment:
         command.extend(("-e", name))
     for mount in mounts:

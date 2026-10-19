@@ -114,12 +114,16 @@ remains the only execution boundary. What the container changes:
   model-calling `refine` while that container exists; `docker inspect` shows a
   container's environment. The wrapper therefore passes credentials by variable name
   only, only to `doctor` and `refine`, and removes the container when the command ends.
+  Subscription sign-ins live in the named volume `harness-auth`, owned by the container
+  account and filled by `harness-docker login` (the only other command with network);
+  they never appear in a container's environment, but anyone who can run `docker` can
+  read the volume.
 - The project is mounted read-only at its real path; `diff` receives it read-only and
   `adopt`, `rollback` and `recover` read-write through an explicit `--mount`; task,
   configuration and candidate directories are read-only; the state root is a named
   volume owned by the container user (bind-mounted host files appear root-owned on
   Docker Desktop, so a host state directory there fails the ownership checks closed).
-- The container has no network (`--network none`) except for
+- The container has no network (`--network none`) except for `login` and
   `refine --allow-model-calls`, whose gateway must reach the provider; sessions inside
   it are still network-denied by Bubblewrap.
 - Both host CLIs are root-owned system installs pinned by version and verified at build
@@ -171,31 +175,64 @@ other host configuration, because those are refused as inputs.
 
 ## Credentials and the provider gateway
 
-The credential is read once, by name, from the parent environment and lives
-only in the gateway thread. It is never written to disk, logged, stored in
-evidence, put in argv or passed to the sandbox. `native.credential_env` may only
-name a provider API-key variable (`OPENAI_API_KEY`, `CODEX_API_KEY`,
-`ANTHROPIC_API_KEY`) or `HARNESS_<NAME>_API_KEY`, so a shared configuration
-cannot point the gateway at an unrelated secret. The credential is sent only to
-the provider's own host; a different `upstream_base_url` requires the user to
-repeat that host with `--allow-upstream` on the command line.
+The credential is read once in the Harness process and lives only in the gateway
+thread. Harness never writes it to disk, logs it, stores it in evidence, puts it in
+argv or passes it to the sandbox. Its source depends on `native.auth_mode`:
+
+- `api_key`: the variable named by `native.credential_env`, which may only be a
+  provider API-key variable (`OPENAI_API_KEY`, `CODEX_API_KEY`, `ANTHROPIC_API_KEY`)
+  or `HARNESS_<NAME>_API_KEY`, so a shared configuration cannot point the gateway at
+  an unrelated secret.
+- `subscription` (default): for Claude, `CLAUDE_CODE_OAUTH_TOKEN` from the
+  environment, else the token file `harness login claude` wrote (default
+  `${XDG_CONFIG_HOME:-~/.config}/harness/claude-oauth-token`; `HARNESS_AUTH_DIR` or
+  `native.credential_file` relocate it); for Codex, the `auth.json` Codex's own
+  ChatGPT login wrote under `CODEX_HOME` (default `~/.codex`, or
+  `native.credential_file`). Files must be regular, at most 64 KiB and without group
+  or world permission bits. Harness never refreshes or rewrites them; it refuses a
+  Codex access token that is expired or within 15 minutes of expiry and an
+  `auth.json` whose `auth_mode` is not `chatgpt`.
+
+What the gateway injects is fixed per provider profile: `x-api-key` for Anthropic
+API keys; `Authorization: Bearer` for the Claude subscription token (Claude Code's
+own `anthropic-beta` header passes through unchanged) and for OpenAI API keys;
+`Authorization: Bearer` plus `ChatGPT-Account-ID` for the ChatGPT sign-in, whose
+requests go to `https://chatgpt.com/backend-api/codex` (`/v1/responses` becomes
+`/responses`, `/v1/models` becomes `/models`, and `store` is forced to `false`).
+The credential is sent only to the provider's own host (`api.anthropic.com`,
+`api.openai.com` or `chatgpt.com`); a different `upstream_base_url` requires the
+user to repeat that host with `--allow-upstream` on the command line. Inside the
+sandbox the CLI holds only the per-session token in either mode: Claude Code
+receives it as `CLAUDE_CODE_OAUTH_TOKEN` (subscription) or `ANTHROPIC_API_KEY`
+(API key); Codex always talks to the custom `harness_gateway` provider.
+
+A subscription sign-in is the user's own account credential. Anthropic documents
+`claude setup-token` for automation and states that Claude.ai subscription
+credentials may not be used by third-party products; Harness runs the unmodified
+Claude Code and relays only its own requests through the documented
+`ANTHROPIC_BASE_URL` proxy path. OpenAI documents reusing a ChatGPT sign-in only for
+trusted private automation. Either vendor can change these positions; an upstream
+401/403 stops the run (`execution_failed`) instead of retrying, and a subscription
+has no spending cap, so the hard request, token, session and wall limits are the
+only brakes.
 
 Sessions authenticate with random per-session tokens that are useless outside
 the gateway and revoked when the session ends. Only fixed routes are forwarded
 (Anthropic `POST /v1/messages`, `/v1/messages/count_tokens`, `GET /v1/models`;
-OpenAI `POST /v1/responses`, `GET /v1/models`) with fixed query values, as
+OpenAI `POST /v1/responses`, `GET /v1/models`, which the ChatGPT profile maps to
+the backend paths above) with fixed query values, as
 uncompressed JSON naming the configured model. Client credentials and hop-by-hop
 headers are dropped. Refusals are non-retryable 400s; both CLIs were observed to
 stop after one. An upstream 401/403 stops the gateway and the run
-(`execution_failed`) instead of letting the CLI retry. Subscription logins
-(ChatGPT, Claude.ai), Bedrock and Vertex are not supported for native runs.
+(`execution_failed`) instead of letting the CLI retry. Bedrock and Vertex are not
+supported for native runs.
 
 | Limit | Enforcement |
 | --- | --- |
 | Provider requests (`budget.max_model_calls`) | Hard. Reserved under a lock before forwarding; never exceeded. |
 | Native sessions, concurrency, wall time | Hard, in the run budget; a stop cancels every running session. |
 | Tokens (`native.max_total_tokens`) | Checked before each request; one in-flight response can overshoot. |
-| Estimated cost (`budget.max_estimated_cost_usd`) | Observed tokens × configured prices (cache writes at 2× input), checked before each request. An estimate, not a provider billing cap. |
+| Estimated cost (`budget.max_estimated_cost_usd`) | Observed tokens × configured prices (cache writes at 2× input), checked before each request. An estimate, not a provider billing cap; required in `api_key` mode, optional (`0` disables it) with a subscription, which the plan meters instead. |
 | Partial or interrupted responses | Charged at the request's declared maximum, else one token per relayed byte plus 4096. |
 | Session transcript | Hard byte bound; an output flood ends the session as incomplete. |
 
@@ -206,12 +243,6 @@ provider key, a gateway token, an AWS, GitHub or Slack token shape, a private
 key block, a bearer token, or an assigned `api_key`/`password` value) is refused
 before the project is read; redaction stays defense in depth. The live project
 is never written before an explicit adoption.
-
-The separate research suite retains benchmark-specific integration assets. Its
-model-backed reference command requires `HARNESS_ALLOW_REFERENCE_EXECUTION=1`
-and an externally isolated research environment. That opt-in is not a sandbox.
-Some retained vendor launchers contain reference permission-bypass flags. They
-are not called by the product CLI or shared Skills.
 
 ## Validation integrity
 

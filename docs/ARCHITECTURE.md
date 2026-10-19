@@ -11,10 +11,11 @@
 | `core/` | Existing proposal, probe, composition, selection, and experimental experience semantics. | Experimental selection never writes the user's project and is never eligibility. |
 | `project/runner.py` | Probe Linux isolation; supervise offline checks and native host sessions in Bubblewrap; build the verified Codex/Claude argv profiles; the in-sandbox loopback forwarder. | Holds no credential; enforces no provider quota itself. |
 | `project/native.py` | Host profiles, sandboxed sessions, event normalization, workspace capture, run budget (wall clock, sessions, concurrency, cancellation), the native proposer channel and independent validation. | Mechanics only: no planning, selection, eligibility or adoption. |
-| `project/gateway.py` | The only provider route: per-session tokens, credential injection, route/model allowlist, hard request cap, metered token and estimated-cost limits. | Cost is an estimate from configured prices, not a billing cap. |
+| `project/gateway.py` | The only provider route: per-session tokens, credential injection per provider profile (API key or subscription sign-in), route/model allowlist, hard request cap, metered token and estimated-cost limits. | Cost is an estimate from configured prices, not a billing cap. |
+| `project/codex_events.py` | Render Codex `exec --json` event streams into the bounded trajectory text and final message kept as evidence. | Pure parsing; starts nothing. |
 | `project/state.py` | Own private immutable identity, evidence comparison, local authentication seals and artifact integrity. | Cached records cannot receive a new execution budget. |
 | `project/promotion.py` | Load verified eligibility, compute the diff, serialize adoption, stage/write/compensate, restore recorded changes. | Requires the exact reviewed digest and unchanged approved inputs. |
-| `project/docker_cli.py` | `harness-docker`: run the unchanged CLI inside the Linux workspace image with identical-path mounts, credential names only, the network policy and fixed non-privileged container flags. | Executes only the container engine; never pulls, builds, falls back or adds `--privileged`. |
+| `project/docker_cli.py` | `harness-docker`: run the unchanged CLI inside the Linux workspace image with identical-path mounts, credential names only, the `harness-auth` sign-in volume, the network policy and fixed non-privileged container flags. | Executes only the container engine; never pulls, builds, falls back or adds `--privileged`. |
 
 ## Data flow
 
@@ -37,9 +38,11 @@ redacted output, and timings. It never uses model prose as an observed result.
 private temporary work root outside the project:
 
 1. **Preflight.** Linux sandbox probe; `native` section present; complete limits
-   (nonzero cost cap and token prices; `max_sessions` and `max_model_calls` at
-   least the forecast minimum); credential destination is the provider's own host
-   unless `--allow-upstream` names it; the credential variable is set; the host CLI
+   (nonzero cost cap and token prices in `api_key` mode; `max_sessions` and
+   `max_model_calls` at least the forecast minimum); credential destination is the
+   provider's own host unless `--allow-upstream` names it; the credential is
+   available (the subscription sign-in file or variable, or the API-key variable);
+   the host CLI
    is a root-owned system install (its directory chain has no group or world
    write) inside a directory the sandbox mounts, and reports a version inside the
    sandbox; every approved check resolves in the sandbox toolchain or the staged
@@ -48,8 +51,11 @@ private temporary work root outside the project:
 2. **Run identity.** The sealed manifest binds project, snapshot, task, config
    (including `native` and `protected_paths`), runtime source digest and host.
 3. **Gateway.** A thread in the Harness process listens on a private Unix socket
-   and holds the credential. Every session receives a random token that is
-   revoked (and its in-flight requests aborted and charged) when the session ends.
+   and holds the credential (and, for a ChatGPT sign-in, the account id). The
+   provider profile chosen by host and `auth_mode` fixes the upstream
+   (`api.anthropic.com`, `api.openai.com` or `chatgpt.com/backend-api/codex`) and
+   the header it injects. Every session receives a random token that is revoked
+   (and its in-flight requests aborted and charged) when the session ends.
 4. **Core.** The unchanged `run_task` executes k baseline rollouts, the INV/DOM
    proposals, probe rollouts, compositions and selection (trivial at `k=1`). The
    adapter's `execute` stages approved inputs plus the instruction tree in a fresh
@@ -144,11 +150,11 @@ The plugin payload contains only metadata, the three shared Skills, their local
 reference, and licensing notices. It can be copied to a host cache without a
 source checkout. The Python wheel is separately installed and version checked.
 
-Build time copies only the vendor assets listed in the audited checksum manifest
-into `harness/_assets`. The source repository keeps one canonical `third_party/`
-tree; it does not duplicate the engine in the plugin. Runtime research dependency
-checkouts and run outputs use explicit/XDG paths, while installed assets remain
-read-only. Optional research commands are separate from product workflows.
+The wheel contains the product layer, the retained `harness/core` method and the
+deterministic demo. No vendor asset, research substrate or benchmark adapter is
+bundled, and nothing is downloaded or provisioned at run time; the installed-wheel
+verification refuses a wheel that carries any of them. Runtime state uses
+explicit/XDG paths.
 
 `docker/Dockerfile` builds the Linux workspace image for the host's architecture
 (linux/arm64 or linux/amd64) from the `make dist` wheel: Ubuntu 24.04 by digest,

@@ -182,7 +182,12 @@ class FakeProvider:
 
             def do_GET(self):  # noqa: N802 - http.server API
                 self._record(b"")
-                if self.path.split("?", 1)[0].rstrip("/").endswith("/models"):
+                path = self.path.split("?", 1)[0].rstrip("/")
+                if path.endswith("/backend-api/codex/models"):
+                    # The ChatGPT backend catalog shape; empty means "use the bundled models".
+                    self._send(200, json.dumps({"models": []}).encode(), "application/json")
+                    return
+                if path.endswith("/models"):
                     listing = {"object": "list", "data": [], "has_more": False}
                     self._send(200, json.dumps(listing).encode(), "application/json")
                     return

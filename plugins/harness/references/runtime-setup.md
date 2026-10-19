@@ -72,8 +72,9 @@ condition to fix, never one to bypass.
 - Model-backed refinement: runs only through `harness refine --allow-model-calls`
   with a reviewed native configuration section, on non-root Linux with a passing
   sandbox probe and a root-owned system install of the host CLI. The provider
-  credential is an API key the user exports; the Harness gateway keeps it out of
-  the sandbox and enforces the request cap. Live native acceptance for this build
+  credential is the user's Claude.ai or ChatGPT sign-in stored by `harness login`
+  (default) or an API key they export; the Harness gateway keeps it out of the
+  sandbox and enforces the request cap. Live native acceptance for this build
   is still pending, so treat real runs as supervised. The dry run makes zero
   model calls and runs no candidate command.
 - Existing-candidate evaluation: uses approved deterministic checks and must

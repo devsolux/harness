@@ -1,221 +1,14 @@
-"""CodexSubstrate: codex-cli (config.CODEX_VERSION) as a solver substrate.
+"""Render Codex `exec --json` event streams for evidence: trajectory text and final message.
 
-Carries the c1..c8 surface (CODEX_SURFACE), the one install mode (codex_root: AGENTS.md,
-.agents, scripts and .codex copied to the workspace root, where `codex exec -C <ws>` finds
-them), the `codex exec` flag contract, and the codex thread-item trajectory renderer.
-Per-deployment differences are values in Install.extras, never subclasses.
+Kept from the former research substrate because native validation records a bounded,
+redacted trajectory and the assistant's final message for every Codex rollout. Pure
+parsing: no process is started and no file outside the given events path is read.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import socket
-import tempfile
 from pathlib import Path
-from typing import Mapping
-
-from .. import config
-from ..core import runmark as RM
-from ..core import tree as HT
-from ..core.tree import SurfaceSpec
-from .base import Install, Launcher, RunRequest
-
-CODEX_SURFACE = SurfaceSpec(
-    name="codex",
-    always_on=("AGENTS.md",),
-    always_on_max=8_000,
-    always_on_cap_reason=(
-        "AGENTS.md is injected whole into EVERY turn, and codex additionally "
-        "truncates it silently at 32,768 bytes"
-    ),
-    skill_dir=".agents/skills",
-    skill_name_rule="overrides_dir",
-    trigger_hint=(
-        'Fix it by adding a trigger line naming `{name}` to AGENTS.md, e.g. "When '
-        "<the situation this skill handles>, read .agents/skills/{name}/SKILL.md "
-        'and follow it."'
-    ),
-    autotrigger_file="AGENTS.md",
-    trigger_line="- When {desc}, read .agents/skills/{name}/SKILL.md and follow it.\n",
-    subagent_requires_mode=False,
-    plugin_dir=None,
-    hooks_file=".codex/hooks.json",
-    hook_events=frozenset(
-        {
-            "PreToolUse",
-            "PostToolUse",
-            "PermissionRequest",
-            "PreCompact",
-            "PostCompact",
-            "SessionStart",
-            "SubagentStart",
-            "SubagentStop",
-            "UserPromptSubmit",
-            "Stop",
-        }
-    ),
-    compile_skill_scripts=True,
-    reject_empty_always_on=True,
-    stubs=(
-        (
-            "scripts/README.md",
-            "<!-- c7: deterministic helpers, run as `python3 scripts/<name>.py`. "
-            "Add one by emitting scripts/<name>.py. -->\n",
-        ),
-        (
-            "sub_agents/README.md",
-            "<!-- c5: delegated codex agent roles, each spawned in its OWN context. Add one as "
-            "sub_agents/<name>/AGENT.md with frontmatter `description:`; the runner installs it "
-            "as a [agents.<name>] role. -->\n",
-        ),
-        (
-            ".codex/README.md",
-            "<!-- c8: codex lifecycle hooks -- the only lever that acts INSIDE the tool loop, "
-            "so the model cannot skip it. Add ONE file, .codex/hooks.json, Claude-Code hook "
-            'schema: {"hooks": {"PostToolUse": [{"matcher": "Bash", "hooks": [{"type": '
-            '"command", "command": "..."}]}]}}. A PostToolUse command that prints '
-            '{"decision":"block","reason":"..."} feeds the reason back to the model. -->\n',
-        ),
-        (
-            ".agents/skills/README.md",
-            "<!-- c6: reusable workflows. Add one as .agents/skills/<name>/SKILL.md with YAML "
-            "frontmatter: `description:` is REQUIRED (no frontmatter = skill silently dropped); "
-            "`name:` is optional and must match the directory. Only name+description are "
-            "advertised to the agent; the body is read on demand. -->\n",
-        ),
-    ),
-)
-
-
-CODEX_ROOT_ENTRIES = ("AGENTS.md", ".agents", "scripts", ".codex")
-
-
-class CodexSubstrate:
-    """codex-cli behind the one Substrate interface."""
-
-    name = "cx"
-
-    def __init__(self, launcher: Launcher | None = None):
-        self._launcher = launcher
-
-    def surface(self) -> SurfaceSpec:
-        return CODEX_SURFACE
-
-    def materialise(self, tree_dir: Path, spec, ctx: Mapping[str, str]) -> Install:
-        """Stage exactly the codex_root entries for a copy to the workspace root; there is
-        no render step, because the CLI injects AGENTS.md itself."""
-        if spec.install_mode != "codex_root":
-            raise ValueError(
-                f"install_mode {spec.install_mode!r} is not the codex mode; this substrate "
-                f"has exactly one: 'codex_root'"
-            )
-        tree_dir = Path(tree_dir)
-        if not HT.is_tree(CODEX_SURFACE, tree_dir):
-            raise ValueError(f"{tree_dir} is not a codex harness tree (no AGENTS.md)")
-        staged = Path(tempfile.mkdtemp(prefix="adapt-cx-root-"))
-        for entry in CODEX_ROOT_ENTRIES:
-            src = tree_dir / entry
-            if not src.exists():
-                continue
-            if src.is_dir():
-                shutil.copytree(src, staged / entry)
-            else:
-                shutil.copy2(src, staged / entry)
-        return Install(
-            staging_dir=staged,
-            fingerprint=RM.fingerprint(tree_dir),
-            extras={
-                "install_mode": "codex_root",
-                **{k: v for k, v in ctx.items() if not k.startswith("file:")},
-            },
-        )
-
-    def exec_argv(
-        self, prompt: str, workspace: Path, model: str, *, reasoning_effort: str = "high"
-    ) -> list[str]:
-        """The reference `codex exec` argv; the real launchers build their own.
-
-        Requests the native workspace-write sandbox and denies permission escalation.
-        JSON preserves ephemeral evidence. Callers use stdin=DEVNULL and `exec_env`.
-        Vendored research launchers have their own contracts and require external isolation.
-        """
-        return [
-            str(Path(config.CODEX_DIST) / "codex"),
-            "exec",
-            prompt,
-            "--model",
-            model,
-            "-c",
-            f'model_reasoning_effort="{reasoning_effort}"',
-            "--skip-git-repo-check",
-            "--sandbox",
-            "workspace-write",
-            "-c",
-            'approval_policy="never"',
-            "--ephemeral",
-            "--json",
-            "-C",
-            str(workspace),
-            "--add-dir",
-            str(workspace),
-        ]
-
-    def exec_env(self, base_env: Mapping[str, str], *, codex_home: Path) -> dict[str, str]:
-        """The reference `codex exec` environment; the real launchers build their own.
-
-        The custom provider comes from CODEX_HOME, not a global OpenAI URL override.
-        """
-        env = dict(base_env)
-        env.pop("OPENAI_BASE_URL", None)
-        env["CODEX_HOME"] = str(codex_home)
-        env["PATH"] = str(Path(config.CODEX_DIST) / "codex-path") + os.pathsep + env.get("PATH", "")
-        return env
-
-    def execute(
-        self, task_ref: str, install: Install, run_ids: list[str], timeout: int
-    ) -> list[Path]:
-        if self._launcher is None:
-            raise RuntimeError(
-                "CodexSubstrate was constructed without a launcher body; the benchmark "
-                "adapter must supply one (it owns runner choice, CODEX_HOME flavour and "
-                "read-back locations)"
-            )
-        return self._launcher(
-            RunRequest(task_ref=task_ref, run_ids=tuple(run_ids), timeout=int(timeout)), install
-        )
-
-    def read_trajectory(
-        self, stream_path: Path, *, obs_trunc: int, max_chars: int, args_trunc: int = 2000
-    ) -> str:
-        return render_events(
-            Path(stream_path), obs_trunc=obs_trunc, max_chars=max_chars, args_trunc=args_trunc
-        )
-
-    def preflight(self, *, require_dist: bool = False, require_bridge: bool = False) -> None:
-        """Check the CLI and Responses endpoint, including container configuration."""
-        from urllib.parse import urlparse
-
-        config.require("HARNESS_CODEX_BASE_URL", needed_by="Codex Responses endpoint")
-        config.require("HARNESS_CODEX_API_KEY", needed_by="Codex endpoint authentication")
-        url = urlparse(config.CODEX_BASE_URL)
-        if url.scheme not in ("http", "https") or not url.hostname:
-            raise config.ConfigError("HARNESS_CODEX_BASE_URL must be an HTTP(S) URL")
-        binary = Path(config.CODEX_DIST) / "codex"
-        if not binary.is_file():
-            raise RuntimeError(
-                "Codex is not installed; run harness-setup <benchmark> --substrate cx"
-            )
-        if require_bridge and not config.CODEX_CONTAINER_URL:
-            raise RuntimeError(
-                "Set HARNESS_CODEX_CONTAINER_URL to a container-accessible Responses endpoint"
-            )
-        with socket.create_connection(
-            (url.hostname, url.port or (443 if url.scheme == "https" else 80)), timeout=5
-        ):
-            pass
-
 
 _TRUNC_FMT = "…(+{n} chars — render truncation)"
 _AGENTS_MD_TITLE = "# AGENTS.md instructions"
@@ -300,7 +93,8 @@ def _render_item(item: dict, lines: list[str], obs_trunc: int, args_trunc: int) 
         return
 
     if itype == "file_change":
-        changes = item.get("changes") if isinstance(item.get("changes"), list) else []
+        raw_changes = item.get("changes")
+        changes = raw_changes if isinstance(raw_changes, list) else []
         shown = ", ".join(
             f"{_clip(change.get('path'), 300)} ({change.get('kind', 'change')})"
             for change in changes[:20]

@@ -1224,6 +1224,10 @@ def build_codex_argv(
     working directory are loaded with this profile. Hooks need persisted trust,
     which an isolated CODEX_HOME never has; no bypass flag is ever passed. Its
     flags alone are not a host safety boundary; outer OS confinement is required.
+
+    The same argv serves API-key and subscription credentials: Codex always talks to
+    the custom Responses provider at the forwarder, and only the gateway knows whether
+    the upstream is the OpenAI API or the ChatGPT backend.
     """
     _native_inputs(model, executable)
     gateway = codex_gateway_overrides(gateway_base_url) if gateway_base_url else []

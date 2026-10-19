@@ -38,7 +38,7 @@ PAYLOAD = {
     "skills/review/SKILL.md",
 }
 PYTHON_ROOTS = ("harness", "tests", "scripts", "examples")
-SKIP_PARTS = {"__pycache__", ".venv", ".venv-dev", "third_party", "dependencies", ".git", "dist"}
+SKIP_PARTS = {"__pycache__", ".venv", ".venv-dev", ".git", "dist"}
 DOCUMENTS = (
     "AGENTS.md",
     "README.md",
@@ -80,14 +80,12 @@ def check_python_syntax() -> str:
         for path in _files(ROOT / name, ".py"):
             compile(path.read_bytes(), str(path), "exec", dont_inherit=True)
             count += 1
-    compile((ROOT / "setup.py").read_bytes(), "setup.py", "exec", dont_inherit=True)
     return f"{count + 1} Python files compile"
 
 
 def check_json_documents() -> str:
     paths = [
         ROOT / "release-status.json",
-        ROOT / "dependencies/ASSETS.json",
         ROOT / ".claude-plugin/marketplace.json",
         ROOT / ".agents/plugins/marketplace.json",
         *_files(PLUGIN, ".json"),
@@ -265,39 +263,6 @@ def check_release_identity() -> str:
     return f"versions agree; release_ready={report['release_ready']}; outstanding={blocked}"
 
 
-def check_provenance() -> str:
-    import check_provenance
-
-    output = io.StringIO()
-    with contextlib.redirect_stdout(output):
-        status = check_provenance.main()
-    if status != 0:
-        raise CheckFailure(output.getvalue().strip())
-    return output.getvalue().strip()
-
-
-def check_pins() -> str:
-    """Every recorded upstream pin must match the authoritative harness/config.py."""
-    import check_outdated
-
-    from harness import config
-
-    pins = config.DEPENDENCY_PINS
-    table = check_outdated.pinned_table()
-    if table != pins:
-        raise CheckFailure(f"dependencies/PINNED.md table {table} != harness/config.py {pins}")
-    for name in ("NOTICE", "plugins/harness/NOTICE"):
-        text = (ROOT / name).read_text(encoding="utf-8")
-        recorded = dict(
-            re.findall(
-                r"^\d+\. ([A-Za-z0-9._-]+)\n(?:.*\n){0,1}?\s+Pinned:\s+([0-9a-f]{40})", text, re.M
-            )
-        )
-        if recorded != pins:
-            raise CheckFailure(f"{name} Pinned: lines {recorded} != harness/config.py {pins}")
-    return f"{len(pins)} pins agree in config.py, PINNED.md, NOTICE and the plugin NOTICE"
-
-
 def check_scenarios() -> str:
     from harness.project import cli
     from harness.project.run_config import RunConfig, native_template, template
@@ -381,7 +346,7 @@ def _run_tool(name: str, argv: list[str]) -> str:
 
 
 def check_ruff() -> str:
-    return _run_tool("ruff", ["check", "harness", "tests", "scripts", "setup.py"])
+    return _run_tool("ruff", ["check", "harness", "tests", "scripts"])
 
 
 def check_pyright() -> str:
@@ -424,8 +389,6 @@ CHECKS: dict[str, tuple[Callable[[], str], bool]] = {
     "routes": (check_routes, False),
     "links": (check_links, False),
     "release_identity": (check_release_identity, False),
-    "provenance": (check_provenance, False),
-    "pins": (check_pins, False),
     "scenarios": (check_scenarios, False),
     "evidence_paths": (check_evidence_paths, False),
     "shell": (check_shell, False),

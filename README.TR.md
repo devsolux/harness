@@ -62,7 +62,6 @@ Araştırma çekirdeği öneri, deneme, birleştirme ve deneysel seçimden sorum
 | Mevcut aday değerlendirmesi | Tekrarlanan temel çizgi/aday kontrolleri | Çalışan bir Linux sandbox'ı gerekir |
 | İnceleme ve benimseme | Mühürlü kayıtlar, fark incelemesi, yazılan özet, yedekler, geri alma/kurtarma | Asla otomatik değildir |
 | Eklenti paketleme | Tek paylaşılan Skill paketi, Claude ve Codex katalogları | Herkese açık Git marketplace kurulumu doğrulanmadı |
-| Araştırma kıyaslamaları | Korunan bağdaştırıcılar ve isteğe bağlı komutlar | Rastgele projeler için güvenli bir yürütücü **değildir** |
 
 ## Gereksinimler
 
@@ -70,7 +69,7 @@ Araştırma çekirdeği öneri, deneme, birleştirme ve deneysel seçimden sorum
 - Kurulu, sürümü eşleşen bir Harness wheel'i.
 - `evaluate` ve yerel `refine` için: `harness doctor` kontrolünden geçen çalışan bir **Bubblewrap** sandbox'ına sahip **root olmayan bir Linux hesabı**. Eksik yalıtım güvenli biçimde başarısız olur; güvensiz bir geri dönüş yoktur.
 - **macOS** (Apple Silicon veya Intel) üzerinde ya da Bubblewrap bulunmayan bir Linux ana makinesinde: **Linux çalışma alanı imajı** (`make docker-build`, ardından `harness` yerine `harness-docker`). Değiştirilmemiş çalışma zamanını Docker içinde Ubuntu 24.04 üzerinde Bubblewrap ile çalıştırır; konteyner Linux ana makinesinin yerine geçer, bir sandbox değildir. Bkz. [INSTALL.md](docs/INSTALL.md#run-on-macos-or-without-bubblewrap-the-linux-workspace-image).
-- Yerel `refine` için: ana makine CLI'sının `/usr` veya `/opt` altında **root'a ait sistem kurulumu** (`~/.local/bin` gibi kullanıcının yazabildiği kurulumlar reddedilir), kendi terminalinizde dışa aktardığınız bir sağlayıcı **API anahtarı** ve incelenmiş bir `native` yapılandırma bölümü. Abonelik oturumları yerel iyileştirme için desteklenmez.
+- Yerel `refine` için: ana makine CLI'sının `/usr` veya `/opt` altında **root'a ait sistem kurulumu** (`~/.local/bin` gibi kullanıcının yazabildiği kurulumlar reddedilir), **Claude.ai veya ChatGPT abonelik oturumunuz** (`harness login claude` veya `harness login codex`, varsayılan) ya da kendi terminalinizde dışa aktardığınız bir sağlayıcı **API anahtarı** ve incelenmiş bir `native` yapılandırma bölümü.
 - Eklenti kurulumu Python çalışma zamanını, ana makine CLI'sını veya kimlik bilgilerini **kurmaz**.
 
 ## Hızlı başlangıç: Çevrimdışı çalışma zamanı
@@ -98,6 +97,7 @@ içinden:
 make docker-build
 make docker-doctor
 harness-docker doctor --json
+harness-docker login claude   # or: harness-docker login codex
 ```
 
 `docker-build`, `make dist`'in az önce ürettiği wheel'den `harness:1.0.0` imajını (ve
@@ -107,9 +107,10 @@ yürütülebilir denetimlerinden geçen, root'a ait Claude Code 2.1.292 ve Codex
 0.163.0 kurulumları. `harness-docker` (wheel ile kurulur) değiştirilmemiş `harness`
 komutunu bu imajın içinde çalıştırır: projeyi, görevi, yapılandırmayı ve adayı gerçek
 mutlak yollarında bağlar (komut uygulama veya geri yükleme yapmıyorsa salt okunur),
-çalışma durumunu `harness-state` adlı birimde tutar, sağlayıcı kimlik bilgilerini
-yalnızca değişken adıyla ve yalnızca `doctor` ile `refine` komutlarına aktarır ve
-model çağıran bir `refine` dışında konteynere ağ vermez. Aşağıdaki bölümlerdeki her
+çalışma durumunu `harness-state` adlı birimde, abonelik oturumlarını `harness-auth`
+adlı birimde tutar, API anahtarlarını yalnızca değişken adıyla ve yalnızca `doctor` ile
+`refine` komutlarına aktarır ve `login` ile model çağıran bir `refine` dışında
+konteynere ağ vermez. Aşağıdaki bölümlerdeki her
 komutun başına `harness` yerine `harness-docker` yazın; `diff`, `adopt`, `rollback`
 ve `recover` ayrıca komuttan önce `--mount /mutlak/proje` gerektirir (`diff` için
 `:ro` yeterlidir), çünkü projeyi komut satırı değil çalıştırma kaydı adlandırır. Konteyner Linux ana makinesinin
@@ -127,7 +128,7 @@ harness init --project /absolute/project --host codex --native-model MODEL \
   --output /absolute/work/harness-config.json
 ```
 
-İlk komut çevrimdışı bir yapılandırmayı **yazdırır**; ikincisi incelenebilir bir `native` bölümüyle yeni bir dosya yazar ve mevcut bir dosyanın üzerine asla yazmaz. Her ikisi de üst düzeydeki `README.md` dosyasını ve `tests/` altındaki her dosyayı girdi olarak önerir (test dosyalarını ayrıca `protected_paths` olarak, sembolik bağlantıları izlemeden) ve var olmayan her önerilen girdiyi `missing_paths` içinde listeler; denetimlerinizin içe aktardığı her kaynak dosyayı ekleyin. Görevi, tam `input_paths`, `editable_paths` ve `protected_paths` listelerini, kabul komutlarını, tekrarları ve her bütçe alanını inceleyin. Sağlayıcının **güncel token fiyatlarını** ve sıfırdan büyük bir `budget.max_estimated_cost_usd` değerini girmelisiniz; bunlar sıfır olduğu sürece yerel yürütme reddedilir.
+İlk komut çevrimdışı bir yapılandırmayı **yazdırır**; ikincisi incelenebilir bir `native` bölümüyle yeni bir dosya yazar ve mevcut bir dosyanın üzerine asla yazmaz. Her ikisi de üst düzeydeki `README.md` dosyasını ve `tests/` altındaki her dosyayı girdi olarak önerir (test dosyalarını ayrıca `protected_paths` olarak, sembolik bağlantıları izlemeden) ve var olmayan her önerilen girdiyi `missing_paths` içinde listeler; denetimlerinizin içe aktardığı her kaynak dosyayı ekleyin. Görevi, tam `input_paths`, `editable_paths` ve `protected_paths` listelerini, kabul komutlarını, tekrarları ve her bütçe alanını inceleyin. `init`, `native.auth_mode: subscription` yazar (bir anahtar için `--auth-mode api_key` ekleyin). `api_key` modunda sağlayıcının **güncel token fiyatlarını** ve sıfırdan büyük bir `budget.max_estimated_cost_usd` değerini girmelisiniz; bunlar sıfır olduğu sürece yerel yürütme reddedilir. Abonelikte sıfır kalabilirler, çünkü kullanımı plan ölçer.
 
 | Alan | Anlamı |
 | --- | --- |
@@ -137,7 +138,9 @@ harness init --project /absolute/project --host codex --native-model MODEL \
 | `budget.max_concurrency` | Eşzamanlı yerel oturumlar için katı sınır |
 | `native.max_sessions` | Yerel CLI oturumları için katı sınır (çalıştırmalar, öneriler, doğrulama) |
 | `native.max_total_tokens` | İstekler arasında uygulanan token sınırı |
-| `native.credential_env` | API anahtarı değişkeninin adı (asla değeri değil): `OPENAI_API_KEY`/`CODEX_API_KEY` (Codex), `ANTHROPIC_API_KEY` (Claude) veya `HARNESS_<NAME>_API_KEY` |
+| `native.auth_mode` | `subscription` (varsayılan): `harness login` ile saklanan Claude.ai veya ChatGPT oturumu, planla ölçülür; ya da `api_key` |
+| `native.credential_env` | `api_key` modu: API anahtarı değişkeninin adı (asla değeri değil): `OPENAI_API_KEY`/`CODEX_API_KEY` (Codex), `ANTHROPIC_API_KEY` (Claude) veya `HARNESS_<NAME>_API_KEY`. Abonelik modu: Claude için `CLAUDE_CODE_OAUTH_TOKEN`, Codex için ayarlanmaz |
+| `native.credential_file` | Oturum dosyasının isteğe bağlı mutlak yolu (varsayılan `~/.config/harness/claude-oauth-token`; Codex: `$CODEX_HOME/auth.json`) |
 | `protected_paths` | Her doğrulama kontrolünden önce geri yüklenen onaylı girdiler (genellikle kabul testleri) |
 
 Yalnızca açıkça listelenen talimat dosyaları düzenlenebilir. Dizinler, glob'lar, sembolik bağlantılar, gizli bilgiler, hook'lar, MCP ayarları ve diğer ana makine yapılandırmaları izin verilen yüzeyin dışındadır. Doğrulama komutları kabuk dizgeleri değil **argüman dizileridir**.
@@ -162,7 +165,7 @@ harness refine --project /absolute/project \
   --mode parallel --k 1 --allow-model-calls --json
 ```
 
-Önce `native.credential_env` ile adlandırılan kimlik bilgisini kendi terminalinizde dışa aktarın. Harness değiştirilmemiş temel çizgiyi, mevcut Propose–Probe–Compose özyinelemesini ve seçimini, ardından bağımsız doğrulamayı çalıştırır: temel çizginin ve seçilen adayın taze, dönüşümlü yerel çalıştırmaları ve her birinin ardından ağsız bir sandbox'ta onaylı kontroller. `--allow-model-calls` olmadan ücretli hiçbir şey çalışmaz. Kimlik bilgisi üst süreçte kalır; her sandbox oturumu iptal edilebilir bir token alır. Varsayılan olmayan bir `native.upstream_base_url` ayrıca `--allow-upstream HOST` gerektirir. Canlı projeye yazılmaz.
+Önce `harness login claude` veya `harness login codex` ile bir kez oturum açın (ya da `api_key` modunda `native.credential_env` ile adlandırılan kimlik bilgisini kendi terminalinizde dışa aktarın). Harness değiştirilmemiş temel çizgiyi, mevcut Propose–Probe–Compose özyinelemesini ve seçimini, ardından bağımsız doğrulamayı çalıştırır: temel çizginin ve seçilen adayın taze, dönüşümlü yerel çalıştırmaları ve her birinin ardından ağsız bir sandbox'ta onaylı kontroller. `--allow-model-calls` olmadan anahtarınızı ücretlendiren veya plan kotanızı kullanan hiçbir şey çalışmaz. Kimlik bilgisi üst süreçte kalır; her sandbox oturumu iptal edilebilir bir token alır. Varsayılan olmayan bir `native.upstream_base_url` ayrıca `--allow-upstream HOST` gerektirir. Canlı projeye yazılmaz.
 
 ### 4. Mevcut bir adayı değerlendirin
 
@@ -227,7 +230,7 @@ make release-status
 
 `setup`, Python 3.12 ve sabitlenmiş araçlarla `.venv` oluşturur; `check` sözdizimi, şema, rota, bağlantı, senaryo, Ruff ve Pyright kontrollerini çalıştırır; `test` çekirdek grubu yalıtılmış temiz bir kaynak kopyasında çalıştırır; `test-host` gerçek CLI'larla ücretsiz sadakat denemelerini çalıştırır; `dist` ve `verify-dist` wheel ile sdist'i oluşturur ve doğrular; `docker-build` ve `docker-test` bu wheel'den Linux çalışma alanı imajını oluşturur ve yalnızca Linux'ta çalışabilen sandbox testleri ile canlı yerel başlatma dahil her test grubunu imajın içinde çalıştırır.
 
-**Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS arm64, Python 3.12.15):** çekirdek grup 216 çalıştırıldı, 209 geçti, 7 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 4/4; görüntüleme 2/2; `make test-all` 222 çalıştırıldı, 215 geçti, yalnızca Linux'ta çalışabilen 7 test atlandı; `make check` 16/16; ürün katmanında %85 kapsama (önceki revizyon). Linux çalışma alanı imajının içinde (Docker Desktop, arm64, Claude Code 2.1.292 ve Codex 0.163.0): `make docker-test` 223 çalıştırıldı, 223 geçti, 0 atlandı; Bubblewrap testleri, canlı yerel başlatma ve her iki gerçek CLI'nin ağ geçidi üzerinden Bubblewrap içinde çalışması dahil; gönderilen örneğin `harness-docker evaluate` sonucu `improved`. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
+**Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS arm64, Python 3.12.15):** çekirdek grup 221 çalıştırıldı, 212 geçti, 9 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 6/6 (API anahtarı ve abonelik profilleri); `make test-all` 227 çalıştırıldı, 218 geçti, yalnızca Linux'ta çalışabilen 9 test atlandı; `make check` 14/14; ürün katmanında %85 kapsama (önceki revizyon). Linux çalışma alanı imajının içinde (Docker Desktop, arm64, Claude Code 2.1.292 ve Codex 0.163.0): `make docker-test` 228 çalıştırıldı, 228 geçti, 0 atlandı; Bubblewrap testleri, canlı yerel başlatma ve her iki gerçek CLI'nin her iki kimlik doğrulama modunda ağ geçidi üzerinden Bubblewrap içinde çalışması dahil; gönderilen örneğin `harness-docker evaluate` sonucu `improved`. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
 
 **Doğrulanmadı:** CI dışında desteklenen root olmayan bir Linux ana makinesinde canlı kabul, kimliği doğrulanmış sağlayıcı trafiği, herkese açık marketplace kurulumu ve yukarı akış kaynaklarının tam kökeni. Bunlar başarı değil, sürüm engelleridir.
 

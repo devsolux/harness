@@ -1,13 +1,13 @@
 {
-  "build": "1.0.0 Linux workspace image revision (harness-docker, container-aware doctor, real CLIs inside Bubblewrap)",
-  "runtime_source_sha256": "b5dc78ac3d827a0dcd2032e80d5fcdf509180bb29ee78571200b165b4164ec00",
-  "command": "python scripts/run_tests.py --group {core,host,rendering,all} --evidence ...",
+  "build": "1.0.0 subscription sign-in and legacy cleanup revision (native.auth_mode subscription|api_key, harness login, harness-docker login and the harness-auth volume, research layer removed)",
+  "runtime_source_sha256": "ad24a2d72d4e4020b9ca296b2988d8b268c9d5a092f5a01c31623545e7c39714",
+  "command": "python scripts/run_tests.py --group {core,host,all} --evidence ...",
   "groups": {
     "core": {
       "group": "core",
       "status": "passed",
-      "tests_run": 216,
-      "passed": 209,
+      "tests_run": 221,
+      "passed": 212,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -17,6 +17,14 @@
         ],
         [
           "test_claude_code_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_runs_inside_bubblewrap_through_the_gateway)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_claude_code_subscription_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_subscription_sign_in_inside_bubblewrap)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_codex_cli_chatgpt_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_chatgpt_sign_in_inside_bubblewrap)",
           "set HARNESS_LIVE_SANDBOX=1"
         ],
         [
@@ -40,48 +48,33 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 32.402,
-      "exported_source_files": 194,
+      "seconds": 33.486,
+      "exported_source_files": 110,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T20:26:28.535456+00:00"
+      "recorded_at": "2026-10-19T22:31:55.354286+00:00"
     },
     "host": {
       "group": "host",
       "status": "passed",
-      "tests_run": 4,
-      "passed": 4,
+      "tests_run": 6,
+      "passed": 6,
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 12.174,
-      "exported_source_files": 194,
+      "seconds": 13.735,
+      "exported_source_files": 110,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T20:26:40.813254+00:00"
-    },
-    "rendering": {
-      "group": "rendering",
-      "status": "passed",
-      "tests_run": 2,
-      "passed": 2,
-      "failures": [],
-      "errors": [],
-      "skipped": [],
-      "seconds": 0.267,
-      "exported_source_files": 194,
-      "python": "3.12.15",
-      "platform": "macOS-27.0.1-arm64-arm-64bit",
-      "uid": 501,
-      "recorded_at": "2026-10-19T20:26:41.332501+00:00"
+      "recorded_at": "2026-10-19T22:32:09.186356+00:00"
     },
     "all": {
       "group": "all",
       "status": "passed",
-      "tests_run": 222,
-      "passed": 215,
+      "tests_run": 227,
+      "passed": 218,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -91,6 +84,14 @@
         ],
         [
           "test_claude_code_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_runs_inside_bubblewrap_through_the_gateway)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_claude_code_subscription_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_subscription_sign_in_inside_bubblewrap)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_codex_cli_chatgpt_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_chatgpt_sign_in_inside_bubblewrap)",
           "set HARNESS_LIVE_SANDBOX=1"
         ],
         [
@@ -114,24 +115,24 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 46.674,
-      "exported_source_files": 194,
+      "seconds": 47.106,
+      "exported_source_files": 110,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-19T20:27:28.154288+00:00"
+      "recorded_at": "2026-10-19T22:32:56.416911+00:00"
     }
   },
-  "note": "Skipped tests are not passes. Host group used the development host's real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 against a loopback provider, outside Bubblewrap. The seven core/all skips are the Linux-only sandbox tests, the live native launch and the three real-CLI-inside-Bubblewrap tests; every one of them ran and passed inside the Linux workspace image (docker_workspace).",
+  "note": "Skipped tests are not passes. Host group used the development host's real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 against a loopback provider, outside Bubblewrap, in both authentication modes (API key and the subscription profiles with placeholder sign-ins). The nine core/all skips are the Linux-only sandbox tests, the live native launch and the five real-CLI-inside-Bubblewrap tests (both authentication modes per host plus Codex's inner sandbox); every one of them ran and passed inside the Linux workspace image (docker_workspace).",
   "make_test_all": {
-    "command": "python scripts/run_tests.py --group all (the make test-all recipe)",
-    "python": ".venv (make setup-render)",
-    "tests_run": 222,
-    "passed": 215,
-    "skipped": 7,
+    "command": "make test-all",
+    "python": "3.12.15",
+    "tests_run": 227,
+    "passed": 218,
+    "skipped": 9,
     "failures": 0,
     "errors": 0,
-    "note": "All four groups re-run after adding harness-docker, the container-aware doctor, the in-sandbox real-CLI tests and their tests."
+    "note": "Core and host groups in one isolated clean source copy on macOS; the nine skips are the Linux-only and live-sandbox tests listed under groups.core.skipped."
   },
   "docker_workspace": {
     "command": "make docker-test (python scripts/run_tests.py --group all inside harness:1.0.0-dev with HARNESS_LIVE_SANDBOX=1)",
@@ -139,12 +140,12 @@
     "engine": "Docker Desktop 29.8.2, kernel 7.0.14-linuxkit, aarch64, builtin seccomp profile, no AppArmor",
     "image": "harness:1.0.0-dev from docker/Dockerfile: Ubuntu 24.04 (digest-pinned), bubblewrap 0.9.0, Claude Code 2.1.292-1, Codex CLI 0.163.0, the dist/ wheel",
     "run_flags": "--rm --init --pull never --cap-drop ALL --security-opt no-new-privileges --security-opt seccomp=unconfined --security-opt systempaths=unconfined --pids-limit 4096 --network none",
-    "tests_run": 223,
-    "passed": 223,
+    "tests_run": 228,
+    "passed": 228,
     "skipped": 0,
     "failures": 0,
     "errors": 0,
-    "note": "The complete suite without environment skips, including the Bubblewrap negative tests, the shipped example in Bubblewrap, real-CLI fidelity with the image's CLIs outside and inside Bubblewrap (one rollout turn each through run_native, the forwarder and the gateway against the loopback provider), Codex's inner sandbox failing closed inside the outer namespace, and the live native launch with the stand-in CLI. A container is not a supported non-root Linux host; this closes no release gate."
+    "note": "Every group inside the dev image with HARNESS_LIVE_SANDBOX=1 and the root-owned stand-in CLI: the Bubblewrap negative tests, the shipped example in Bubblewrap, real-CLI fidelity with the image's Claude Code 2.1.292 and Codex 0.163.0 in both authentication modes outside and inside Bubblewrap, Codex's inner sandbox failing closed, and the live native launch. A container is not a supported release host."
   },
   "coverage": {
     "tool": "coverage 7.10.7 (scratch environment, not a pinned project tool)",

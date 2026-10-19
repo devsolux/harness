@@ -11,7 +11,7 @@ from pathlib import Path
 from .core import tree
 from .core.proposer import Proposer, Reply
 from .core.spec import BenchPrompts, BenchSpec, ChannelSpec, SubstrateLike
-from .substrate.opencode import OpencodeSubstrate
+from .core.tree import SurfaceSpec
 
 BASE_SCRIPT = """import csv
 import sys
@@ -24,10 +24,73 @@ print(f'Total: {total:.2f}')
 """
 
 
+# The editable surface the deterministic demo exercises (the former opencode
+# layout, kept so the demo's scripted editor and fixtures stay unchanged).
+DEMO_SURFACE = SurfaceSpec(
+    name="opencode",
+    always_on=(
+        "systemprompt.md",
+        "guardrails.md",
+        "LongTermMEMORY.md",
+        "tool_descriptions/tool_guidance.md",
+    ),
+    always_on_max=24_000,
+    always_on_cap_reason="every token here competes with the agent's own output budget",
+    skill_dir="skills",
+    skill_name_rule="must_match",
+    trigger_hint=(
+        "Fix it by adding a trigger line naming `{name}` to systemprompt.md or "
+        'guardrails.md, e.g. "When <the situation this skill handles>, load the '
+        '`{name}` skill."'
+    ),
+    autotrigger_file="guardrails.md",
+    trigger_line="- When {desc}, load the `{name}` skill.\n",
+    subagent_requires_mode=True,
+    plugin_dir="plugin",
+    hooks_file=None,
+    stubs=(
+        (
+            "scripts/README.md",
+            "<!-- c7: deterministic helpers, run as `python3 scripts/<name>.py`. "
+            "Add one by emitting scripts/<name>.py. -->\n",
+        ),
+        (
+            "sub_agents/README.md",
+            "<!-- c5: delegated subagents, invoked with the `task` tool in their OWN context. "
+            "Add one as sub_agents/<name>/AGENT.md with frontmatter `mode: subagent` and "
+            "`description:`. -->\n",
+        ),
+        (
+            "plugin/README.md",
+            "<!-- c8: OpenCode plugins. Acts INSIDE the tool loop -- the only lever that can "
+            "enforce something the model cannot skip. Add one as plugin/<name>.ts. -->\n",
+        ),
+        (
+            "skills/README.md",
+            "<!-- c6: reusable workflows loaded on demand via the `skill` tool. Add one as "
+            "skills/<name>/SKILL.md with frontmatter `name:` matching the directory and a "
+            "`description:`. -->\n",
+        ),
+    ),
+)
+
+
+class DemoSubstrate:
+    """The demo's substrate: a surface description only; nothing is installed or run.
+
+    The name labels the demo's run namespace (``demo-stub-<mode><k>``).
+    """
+
+    name = "stub"
+
+    def surface(self) -> SurfaceSpec:
+        return DEMO_SURFACE
+
+
 class DemoAdapter:
     def __init__(self, root: Path):
         self.root = root
-        self.substrate: SubstrateLike = OpencodeSubstrate()
+        self.substrate: SubstrateLike = DemoSubstrate()
         channel = ChannelSpec("opencode", "local/deterministic")
         self.spec = BenchSpec(
             name="demo",

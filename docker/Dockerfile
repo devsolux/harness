@@ -95,7 +95,8 @@ RUN if id ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \
  && (getent group "${HARNESS_GID}" >/dev/null || groupadd -g "${HARNESS_GID}" workspace) \
  && useradd -u "${HARNESS_UID}" -g "${HARNESS_GID}" -m -s /bin/bash workspace \
  && install -d -m 0700 -o workspace -g "${HARNESS_GID}" \
-      /home/workspace/.local /home/workspace/.local/state /home/workspace/.local/state/harness
+      /home/workspace/.local /home/workspace/.local/state /home/workspace/.local/state/harness \
+      /home/workspace/.harness-auth /home/workspace/.harness-auth/codex
 
 ENV DISABLE_UPDATES=1 \
     DISABLE_AUTOUPDATER=1 \
@@ -105,13 +106,13 @@ USER workspace
 CMD ["harness", "--help"]
 
 # Development stage for `make docker-test` and `make docker-shell`: the exact pinned
-# development tools, the Office rendering extra, and the stand-in native CLI in the
-# root-owned location hosted CI uses, so the live native sandbox test can run here.
+# development tools and the stand-in native CLI in the root-owned location hosted CI
+# uses, so the live native sandbox test can run here.
 FROM runtime AS dev
 USER root
-COPY requirements-dev.txt requirements-render.txt /tmp/
-RUN /opt/harness/venv/bin/pip install -r /tmp/requirements-dev.txt -r /tmp/requirements-render.txt \
- && rm -f /tmp/requirements-dev.txt /tmp/requirements-render.txt
+COPY requirements-dev.txt /tmp/
+RUN /opt/harness/venv/bin/pip install -r /tmp/requirements-dev.txt \
+ && rm -f /tmp/requirements-dev.txt
 COPY --chmod=0755 tests/support/fake_native_cli.py /usr/lib/harness-ci/harness-fake-native-cli
 RUN chown -R root:root /usr/lib/harness-ci && chmod 0755 /usr/lib/harness-ci
 USER workspace

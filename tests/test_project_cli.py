@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -572,3 +573,116 @@ class DoctorContainerTests(unittest.TestCase):
         context = runner.container_context()
         self.assertIsInstance(context["detected"], bool)
         self.assertIsInstance(context["evidence"], list)
+
+
+class SubscriptionCliTests(unittest.TestCase):
+    """init --auth-mode, harness login and doctor readiness for subscription sign-ins."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(os.path.realpath(temporary.name))
+        self.project = self.root / "repo"
+        self.project.mkdir()
+        (self.project / "README.md").write_text("Project source\n")
+
+    def run_cli(self, *arguments, environ=None, tty=False) -> tuple[int, dict, str]:
+        output = io.StringIO()
+        patched_env = {k: v for k, v in os.environ.items() if not k.endswith("API_KEY") and k != "CLAUDE_CODE_OAUTH_TOKEN"}
+        patched_env.update(environ or {})
+        with (
+            patch.dict(os.environ, patched_env, clear=True),
+            patch.object(sys.stdin, "isatty", return_value=tty),
+            contextlib.redirect_stdout(output),
+        ):
+            status = cli.main([*arguments, "--json"])
+        text = output.getvalue()
+        return status, json.loads(text.strip().splitlines()[-1]), text
+
+    def test_init_defaults_to_the_subscription_sign_in(self):
+        status, result, _ = self.run_cli(
+            "init", "--project", str(self.project), "--host", "claude", "--native-model", "m"
+        )
+        self.assertEqual(status, 0)
+        native = result["configuration"]["native"]
+        self.assertEqual((native["auth_mode"], native["credential_env"]), ("subscription", "CLAUDE_CODE_OAUTH_TOKEN"))
+        self.assertIn("harness login claude", result["message"])
+        status, result, _ = self.run_cli(
+            "init", "--project", str(self.project), "--host", "codex", "--native-model", "m", "--auth-mode", "api_key"
+        )
+        native = result["configuration"]["native"]
+        self.assertEqual((native["auth_mode"], native["credential_env"]), ("api_key", "OPENAI_API_KEY"))
+        self.assertIn("token prices", result["message"])
+
+    def test_login_claude_stores_the_setup_token_privately_and_never_prints_it(self):
+        fake = self.root / "claude"
+        fake.write_text("#!/bin/sh\necho 'Open https://example.invalid/oauth and paste the code'\necho 'sk-ant-oat01-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0001'\n")
+        fake.chmod(0o755)
+        auth_dir = self.root / "auth"
+        status, result, text = self.run_cli(
+            "login", "claude", "--executable", str(fake), environ={"HARNESS_AUTH_DIR": str(auth_dir)}, tty=True
+        )
+        self.assertEqual(status, 0, result)
+        stored = Path(result["credential_file"])
+        self.assertEqual(stored, auth_dir / "claude-oauth-token")
+        self.assertEqual(stored.read_text().strip(), "sk-ant-oat01-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0001")
+        self.assertEqual(stat.S_IMODE(stored.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(auth_dir.stat().st_mode), 0o700)
+        self.assertNotIn("sk-ant-oat01-FAKE", text)
+        self.assertIn("<token stored by harness login>", text)
+        status, result, _ = self.run_cli("login", "claude", "--executable", str(fake), environ={"HARNESS_AUTH_DIR": str(auth_dir)}, tty=False)
+        self.assertEqual(status, 8)
+
+    def test_login_claude_redacts_a_token_split_across_terminal_chunks(self):
+        fake = self.root / "claude"
+        fake.write_text(
+            "#!/bin/sh\nprintf 'Paste code here if prompted > '\nsleep 0.3\n"
+            "printf 'ok\\nYour token: sk-ant-oat01-SPLIT'\nsleep 0.3\n"
+            "printf 'SPLITSPLITSPLITSPLITSPLIT0002\\nKeep it secret.\\n'\n"
+        )
+        fake.chmod(0o755)
+        auth_dir = self.root / "auth"
+        status, result, text = self.run_cli(
+            "login", "claude", "--executable", str(fake), environ={"HARNESS_AUTH_DIR": str(auth_dir)}, tty=True
+        )
+        self.assertEqual(status, 0, result)
+        self.assertEqual(
+            (auth_dir / "claude-oauth-token").read_text().strip(),
+            "sk-ant-oat01-SPLITSPLITSPLITSPLITSPLITSPLIT0002",
+        )
+        self.assertIn("Paste code here if prompted >", text)
+        self.assertNotIn("sk-ant-oat01-SPLIT", text)
+        self.assertEqual(text.count("<token stored by harness login>"), 1)
+        self.assertIn("Keep it secret.", text)
+
+    def test_login_codex_runs_the_device_flow_and_validates_the_resulting_file(self):
+        import base64
+
+        home = self.root / "codex-home"
+        payload = base64.urlsafe_b64encode(json.dumps({"exp": int(time.time()) + 86400}).encode()).rstrip(b"=").decode()
+        token = f"eyJhbGciOiJub25lIn0.{payload}.sig"
+        auth = json.dumps({"auth_mode": "chatgpt", "tokens": {"access_token": token, "refresh_token": "r", "account_id": "acct_fake"}, "last_refresh": "2026-10-19T00:00:00Z"})
+        fake = self.root / "codex"
+        fake.write_text(f"#!/bin/sh\ntest \"$1\" = login && test \"$2\" = --device-auth || exit 3\numask 077\nmkdir -p \"$CODEX_HOME\"\ncat > \"$CODEX_HOME/auth.json\" <<'JSON'\n{auth}\nJSON\n")
+        fake.chmod(0o755)
+        status, result, _ = self.run_cli("login", "codex", "--executable", str(fake), environ={"CODEX_HOME": str(home)}, tty=True)
+        self.assertEqual(status, 0, result)
+        self.assertEqual(result["credential_file"], str(home / "auth.json"))
+
+    def test_doctor_reports_subscription_readiness_without_reading_values(self):
+        from harness.project.run_config import native_template
+
+        config = self.root / "config.json"
+        data = native_template("claude", "m", "/usr/bin/claude", "subscription")
+        config.write_text(json.dumps(data))
+        status, result, text = self.run_cli("doctor", "--config", str(config), environ={"HARNESS_AUTH_DIR": str(self.root / "none")})
+        readiness = result["native_readiness"]
+        self.assertEqual(readiness["auth_mode"], "subscription")
+        self.assertFalse(readiness["credential_present"])
+        self.assertTrue(any("No Claude subscription sign-in" in p for p in readiness["problems"]))
+        self.assertFalse(any("price" in p for p in readiness["problems"]))
+        status, result, text = self.run_cli("doctor", "--config", str(config), environ={"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-placeholder-value"})
+        readiness = result["native_readiness"]
+        self.assertTrue(readiness["credential_present"])
+        self.assertIn("plan usage", readiness["billing"])
+        self.assertNotIn("placeholder-value", text)
