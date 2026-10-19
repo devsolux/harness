@@ -30,7 +30,7 @@ GIT_REMOTE_SSH ?= git@github.com:$(GITHUB_FULL).git
 	build verify-build package source skill dist verify-dist provenance release-status \
 	release-ready outdated probe-hosts stage-marketplace release clean \
 	repo-access install-claude install-codex update-claude update-codex install-claude-local install-codex-local validate-host \
-	docker-build docker-doctor docker-test docker-shell
+	docker-build docker-doctor docker-test docker-probe-hosts docker-shell
 
 help:
 	@printf '%s\n' \
@@ -69,6 +69,7 @@ help:
 	  '  docker-build    Build harness:$(VERSION) and harness:$(VERSION)-dev locally from the dist/ wheel' \
 	  '  docker-doctor   Run harness doctor --json inside the image (sandbox probe included)' \
 	  '  docker-test     Every test group inside the image, incl. the Linux-only and live native sandbox tests' \
+	  '  docker-probe-hosts  Real Claude Code / Codex inside Bubblewrap through the gateway; writes evidence/host-fidelity-sandbox.json' \
 	  '  docker-shell    Interactive shell in the dev image with this checkout read-only at /src' \
 	  '' \
 	  'Private GitHub repository maintenance (explicit, never run by other targets):' \
@@ -257,6 +258,15 @@ docker-test:
 		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/evidence:/src/evidence" -w /src \
 		$(DOCKER_DEV_IMAGE) /opt/harness/venv/bin/python scripts/run_tests.py --group all \
 		--evidence /src/evidence/docker-workspace.json
+
+# Real-CLI fidelity inside Bubblewrap: the image's Claude Code and Codex run through
+# run_native, the forwarder and the gateway against the loopback provider, and Codex's
+# own command sandbox is checked to fail closed; writes evidence/host-fidelity-sandbox.json.
+docker-probe-hosts:
+	$(DOCKER) run $(DOCKER_RUN_FLAGS) $(DOCKER_RUN_EXTRA) --network none \
+		-v "$(CURDIR):/src:ro" -v "$(CURDIR)/evidence:/src/evidence" -w /src \
+		$(DOCKER_DEV_IMAGE) /opt/harness/venv/bin/python scripts/probe_host_fidelity.py --sandbox \
+		--output /src/evidence/host-fidelity-sandbox.json
 
 docker-shell:
 	$(DOCKER) run $(DOCKER_RUN_FLAGS) $(DOCKER_RUN_EXTRA) -it -v "$(CURDIR):/src:ro" -w /src $(DOCKER_DEV_IMAGE) bash

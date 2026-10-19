@@ -361,8 +361,12 @@ class WorkspaceImageContractTests(unittest.TestCase):
         self.assertFalse(any("--privileged" in line for line in recipe_lines))
         for target in ("docker-build:", "docker-doctor:", "docker-test:", "docker-shell:"):
             self.assertIn(f"\n{target}", text)
-        # Host-specific additions go through DOCKER_RUN_EXTRA, never by editing the flags.
-        self.assertEqual(text.count("$(DOCKER_RUN_FLAGS) $(DOCKER_RUN_EXTRA)"), 3)
+        # Every container start uses the fixed flags plus DOCKER_RUN_EXTRA; host-specific
+        # additions never go into the flags themselves.
+        starts = [line for line in text.splitlines() if "$(DOCKER) run " in line]
+        self.assertGreaterEqual(len(starts), 4)
+        for line in starts:
+            self.assertIn("$(DOCKER_RUN_FLAGS) $(DOCKER_RUN_EXTRA)", line)
         self.assertIn("\nDOCKER_RUN_EXTRA ?=\n", text)
 
     def test_build_context_is_an_allowlist_and_the_console_script_is_declared(self):

@@ -15,8 +15,8 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
 | M0: baseline | Original tests; all 47 asset hashes audited; third-party attribution in NOTICE (the input archive digest was not retained). | Original upstream commit and first-party copyright provenance. |
 | M1: plugins | One shared Skill payload, both catalogs/manifests, schema tests, real Skill loading observed on Claude Code 2.1.282 (installed and `--plugin-dir`) and Codex 0.163.0-alpha.10.2 (installed, and after source removal); staged local marketplace. | Public Git-marketplace acceptance; Claude local installs need the staged marketplace to remain. |
 | M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Publication (hosted CI passed in runs 39262223263, 39274083864, 39287361487 and 39315929825). |
-| M3: Codex | Native rollouts and proposals through the core, gateway transport, normalized events, independent validation; real-CLI fidelity verified with a loopback provider. | Live non-root Linux run inside Bubblewrap with an authenticated provider; Codex inner-sandbox nesting. |
-| M4: Claude | Separate rollout and proposer profiles (default setting sources; no Skill tool for the proposer); tool/MCP profile assertion; real-CLI fidelity verified with a loopback provider. | Live non-root Linux run inside Bubblewrap with an authenticated provider. |
+| M3: Codex | Native rollouts and proposals through the core, gateway transport, normalized events, independent validation; real-CLI fidelity verified with a loopback provider outside Bubblewrap and, in the workspace image, inside it; Codex's inner sandbox verified to fail closed inside the outer namespace. | Live non-root Linux run inside Bubblewrap with an authenticated provider. |
+| M4: Claude | Separate rollout and proposer profiles (default setting sources; no Skill tool for the proposer); tool/MCP profile assertion; real-CLI fidelity verified with a loopback provider outside Bubblewrap and, in the workspace image, inside it. | Live non-root Linux run inside Bubblewrap with an authenticated provider. |
 | M5: state/adoption | Native identity (`native-gateway-v1`, host digest), native evidence through the unchanged eligibility rules, protected inputs, digest-bound adoption and restoration. | Execution resume stays unsupported by design. |
 | M6: release | Makefile and scripts for check/test/build/package/dist/verify, CI live-native job, documentation. | Live Linux acceptance outside CI, provenance review, protected tag, publication. |
 
@@ -33,8 +33,9 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
    host on a fixture whose baseline fails a check. Record: the native CLI version
    and digest, provider usage within limits, both trees' validation rows, the
    eligibility decision, an unchanged live project before adoption, and adoption
-   plus rollback preserving unrelated files. Confirm Codex's inner sandbox
-   initializes (or fails closed) inside the outer namespace.
+   plus rollback preserving unrelated files. Codex's inner sandbox is already known
+   to fail closed inside the outer namespace (SECURITY.md); confirm the rollout still
+   completes its edits with the real provider.
 3. **Provenance and publication.** Re-run the workflow on the release commit
    (manual `workflow_dispatch` only: `make github-workflow`), complete
    the source-rights review, tag and publish only approved bytes, and verify the

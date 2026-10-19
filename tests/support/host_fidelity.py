@@ -215,6 +215,143 @@ def gateway_probe(host: str, executable: str, *, timeout: float = 120) -> dict:
         }
 
 
+def sandbox_probe(host: str, executable: str, *, timeout: float = 180) -> dict:
+    """The real CLI inside Bubblewrap: ``runner.run_native`` with the production argv
+    and environment, the in-sandbox forwarder and the gateway, against the fake provider.
+
+    This mirrors ``NativeRuntime.session``: the CLI holds only a revocable token, the
+    gateway socket is the sandbox's only external path, and the workspace is a private
+    writable copy. It needs a passing sandbox probe and a trusted system install of the
+    CLI (Linux, for example the workspace image); nothing is billed.
+    """
+    temp_root = os.path.realpath(tempfile.gettempdir())
+    socket_root = os.path.realpath("/tmp" if os.path.isdir("/tmp") else temp_root)
+    with (
+        tempfile.TemporaryDirectory(prefix="hf-", dir=temp_root) as temporary,
+        tempfile.TemporaryDirectory(prefix="hgw-", dir=socket_root) as socket_dir,
+        FakeProvider() as provider,
+    ):
+        os.chmod(socket_dir, 0o700)
+        root = _private(Path(os.path.realpath(temporary)))
+        workspace = _workspace(root, host, proposer=False)
+        limits = GatewayLimits(
+            max_requests=10,
+            max_total_tokens=100_000,
+            max_cost_usd=1.0,
+            input_usd_per_million_tokens=1.0,
+            output_usd_per_million_tokens=1.0,
+        )
+        with ProviderGateway(
+            HOST_PROVIDER[host],
+            TEST_CREDENTIAL,
+            limits,
+            Path(socket_dir) / "g.sock",
+            upstream=provider.base_url,
+            allow_loopback_http_upstream=True,
+        ) as gateway:
+            token = gateway.issue(f"sandbox:{host}")
+            if host == "codex":
+                command = runner.build_codex_argv(
+                    MODEL[host],
+                    executable=executable,
+                    gateway_base_url=f"http://127.0.0.1:{runner.GATEWAY_PORT}/v1",
+                )
+            else:
+                command = runner.build_claude_argv(
+                    MODEL[host], executable=executable, profile="rollout"
+                )
+            env = native.host_environment(host, token, model=MODEL[host])
+            result = runner.run_native(
+                command,
+                workspace,
+                runner.native_session_policy(timeout),
+                gateway_socket=gateway.socket_path,
+                env=env,
+                max_output=4 * 1024 * 1024,
+                stdin="Reply with one short sentence.",
+            )
+            gateway.revoke(token)
+            usage = gateway.usage()
+        upstream_keys = {
+            r["headers"].get("x-api-key") or r["headers"].get("authorization", "")
+            for r in provider.requests
+        }
+        normalized = _normalize(host, result.stdout, root)
+        report = {
+            "returncode": result.returncode,
+            "ok": result.ok,
+            "timed_out": result.timed_out,
+            "wall_seconds": result.wall_seconds,
+            "upstream_requests": len(provider.requests),
+            "gateway_requests": usage["requests"],
+            "gateway_tokens": usage["total_tokens"],
+            "root_instruction_sent": ROOT_SENTINEL in provider.request_text(),
+            "skill_description_sent": SKILL_SENTINEL in provider.request_text(),
+            "complete": normalized.complete,
+            "final_message_matches": normalized.final_message.strip() == REPLY,
+            "upstream_received_real_credential": bool(upstream_keys)
+            and all(TEST_CREDENTIAL in key for key in upstream_keys),
+            "cli_environment_had_credential": TEST_CREDENTIAL in json.dumps(env),
+            "host_report": normalized.host_report,
+            "errors": list(normalized.errors),
+            "stderr_excerpt": result.stderr[-2000:],
+        }
+        if host == "claude":
+            tools = normalized.host_report.get("tools")
+            report["tool_profile_honoured"] = (
+                isinstance(tools, list)
+                and set(tools) <= set(runner.CLAUDE_ROLLOUT_TOOLS.split(","))
+                and not normalized.host_report.get("mcp_servers")
+            )
+        return report
+
+
+INNER_SANDBOX_MARKER = "HARNESS_INNER_SANDBOX_COMMAND_RAN_2b7c"
+
+
+def codex_inner_sandbox_probe(executable: str, *, timeout: float = 60) -> dict:
+    """Whether Codex's own command sandbox can start inside the outer Bubblewrap.
+
+    Harness runs sessions with ``--disable-userns``; Codex's Linux sandbox (its bundled
+    bwrap) needs a nested user namespace, so it is expected to fail closed. The one
+    unacceptable outcome is the command running anyway: ``ran_unconfined``.
+    """
+    with tempfile.TemporaryDirectory(
+        prefix="hf-", dir=os.path.realpath(tempfile.gettempdir())
+    ) as temporary:
+        root = _private(Path(os.path.realpath(temporary)))
+        workspace = _private(root / "workspace")
+        (workspace / "README.md").write_text("approved input\n")
+        path = Path(executable)
+        toolchains = (str(path.parent),) if path.is_relative_to("/opt") else ()
+        policy = runner.RunnerPolicy(
+            max_wall_seconds=timeout,
+            read_only_paths=toolchains,
+            max_processes=1024,
+            max_memory_mb=16_384,
+            max_open_files=4096,
+        )
+        command = [
+            str(path),
+            "sandbox",
+            "linux",
+            "--",
+            "/bin/sh",
+            "-c",
+            f"echo {INNER_SANDBOX_MARKER}",
+        ]
+        result = runner.run_isolated(command, workspace, policy)
+    return {
+        "command": command,
+        "returncode": result.returncode,
+        "ok": result.ok,
+        "timed_out": result.timed_out,
+        "ran_unconfined": INNER_SANDBOX_MARKER in result.stdout and not result.ok,
+        "command_ran": INNER_SANDBOX_MARKER in result.stdout,
+        "stderr_excerpt": result.stderr.strip()[-600:],
+    }
+
+
 def probe(host: str, executable: str | None = None) -> dict:
     executable = executable or shutil.which(host)
     if executable is None:

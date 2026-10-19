@@ -31,6 +31,14 @@ remain blocked; no public release or tag is claimed.
 
 ### Linux workspace image (this revision)
 
+- Real CLIs inside Bubblewrap: `host_fidelity.sandbox_probe` runs Claude Code and Codex
+  through `runner.run_native`, the forwarder and the gateway against the loopback
+  provider; `tests/test_native_sandbox_live.py` gains those two tests plus a check that
+  Codex's own command sandbox fails closed inside the outer namespace (it cannot nest
+  under `--disable-userns`; verified with Codex 0.163.0). `scripts/probe_host_fidelity.py
+  --sandbox` and `make docker-probe-hosts` record the same in
+  `evidence/host-fidelity-sandbox.json`.
+
 - `docker/Dockerfile` and `.dockerignore`: Ubuntu 24.04 (manifest digest pinned) with
   system Bubblewrap and `prlimit`, Claude Code `2.1.292-1` from Anthropic's signed apt
   repository (key fingerprint checked at build time), Codex CLI `0.163.0` from the
@@ -51,9 +59,9 @@ remain blocked; no public release or tag is claimed.
   image, summary in `evidence/docker-workspace.json`) and `docker-shell`; `docker/` and
   `.dockerignore` join the positive source inventory.
 - Recorded on the macOS arm64 development host with Docker Desktop 29.8.2:
-  `make docker-test` 220 run, 220 passed, 0 skipped (the complete suite without
-  environment skips, including the Bubblewrap negative tests and the live native
-  launch); `harness doctor` inside the image reports both real CLIs trusted and
+  `make docker-test` 223 run, 223 passed, 0 skipped (the complete suite without
+  environment skips, including the Bubblewrap negative tests, the live native launch
+  and both real CLIs inside Bubblewrap); `harness doctor` inside the image reports both real CLIs trusted and
   versioned from inside Bubblewrap; `harness-docker evaluate`, `inspect` and `diff` of
   the shipped example work from macOS. Not release evidence: a container is not a
   supported non-root Linux host, and no gate changed.

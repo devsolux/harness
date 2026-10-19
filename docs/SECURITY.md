@@ -156,10 +156,15 @@ A native session uses the offline profile with exactly these differences:
   preflight instead of failing inside the sandbox.
 
 Codex runs with its own `workspace-write` sandbox and `network_access=false` as
-defense in depth. Whether Codex's inner sandbox can initialize inside the outer
-namespace (nested user namespaces are disabled) must be verified on the release
-host; if it cannot, Codex commands fail closed, never unconfined. Claude rollouts
-have no command tool at all. Codex hooks require persisted trust that an
+defense in depth. Inside the outer namespace that inner sandbox cannot start:
+Codex 0.163.0's Linux sandbox is its bundled bwrap, which needs a nested user
+namespace, and the session profile disables those (`--disable-userns`), so
+`codex sandbox linux` fails with `Creating new namespace failed` and runs nothing
+(verified in the workspace image on arm64; `make docker-probe-hosts` and the live
+sandbox test re-check it). Model-issued shell commands in a Codex rollout therefore
+fail closed, never unconfined; like Claude rollouts, which have no command tool at
+all, Codex rollouts edit files while Harness itself runs the acceptance checks. A
+Codex release whose sandbox behaves differently needs re-verification before use. Codex hooks require persisted trust that an
 isolated CODEX_HOME never has; no bypass flag is ever passed. The staged
 workspace cannot contain `.codex/`, `.claude/settings*.json`, `.mcp.json` or
 other host configuration, because those are refused as inputs.

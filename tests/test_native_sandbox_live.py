@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -18,8 +19,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from harness.project import gateway, native, runner
+from harness.project.errors import HarnessError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from support import host_fidelity  # noqa: E402
 from support.fake_provider import FakeProvider  # noqa: E402
 
 ENABLED = os.environ.get("HARNESS_LIVE_SANDBOX") == "1"
@@ -94,6 +97,66 @@ class LiveNativeSandboxTests(unittest.TestCase):
             {r["headers"]["authorization"] for r in self.provider.requests},
             {"Bearer " + CREDENTIAL},
         )
+
+
+@unittest.skipUnless(ENABLED, "set HARNESS_LIVE_SANDBOX=1")
+class RealHostCliSandboxTests(unittest.TestCase):
+    """The real Claude Code and Codex CLI inside Bubblewrap, through the forwarder and
+    gateway, against the loopback fake provider (zero cost). Each host skips where its
+    CLI is absent or not a trusted system install; the workspace image has both."""
+
+    def probe(self, host: str) -> None:
+        status = runner.probe_sandbox()
+        if not status.available:
+            self.fail(f"Live sandbox acceptance requested but unavailable: {status.reason}")
+        found = shutil.which(host)
+        if found is None:
+            self.skipTest(f"{host} is not installed")
+        try:
+            executable = runner.trusted_native_executable(found)
+        except HarnessError as exc:
+            self.skipTest(f"{host} is not a trusted system install: {exc}")
+        report = host_fidelity.sandbox_probe(host, str(executable))
+        for name in (
+            "ok",
+            "complete",
+            "final_message_matches",
+            "root_instruction_sent",
+            "skill_description_sent",
+            "upstream_received_real_credential",
+        ):
+            with self.subTest(check=name):
+                self.assertTrue(report[name], report)
+        self.assertFalse(report["cli_environment_had_credential"], report)
+        self.assertEqual(report["gateway_requests"], report["upstream_requests"], report)
+        self.assertGreaterEqual(report["gateway_requests"], 1, report)
+        if host == "claude":
+            self.assertTrue(report["tool_profile_honoured"], report)
+
+    def test_claude_code_runs_inside_bubblewrap_through_the_gateway(self):
+        self.probe("claude")
+
+    def test_codex_cli_runs_inside_bubblewrap_through_the_gateway(self):
+        self.probe("codex")
+
+    def test_codex_inner_sandbox_cannot_nest_and_fails_closed(self):
+        """Codex's own command sandbox needs a nested user namespace, which the session
+        profile forbids (--disable-userns). It must fail closed: no command may run
+        unconfined. A Codex release that changes this needs re-verification here."""
+        status = runner.probe_sandbox()
+        if not status.available:
+            self.fail(f"Live sandbox acceptance requested but unavailable: {status.reason}")
+        found = shutil.which("codex")
+        if found is None:
+            self.skipTest("codex is not installed")
+        try:
+            executable = runner.trusted_native_executable(found)
+        except HarnessError as exc:
+            self.skipTest(f"codex is not a trusted system install: {exc}")
+        report = host_fidelity.codex_inner_sandbox_probe(str(executable))
+        self.assertFalse(report["ran_unconfined"], report)
+        self.assertFalse(report["ok"], report)
+        self.assertFalse(report["command_ran"], report)
 
 
 if __name__ == "__main__":
