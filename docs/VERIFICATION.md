@@ -136,8 +136,8 @@ with system Bubblewrap inside Docker. Containers are started with
   example evaluated in Bubblewrap, real-CLI fidelity with the image's Claude Code
   2.1.292 and Codex 0.163.0 outside and inside Bubblewrap in both authentication
   modes, Codex's inner sandbox failing closed, and the live native launch through
-  the gateway with the root-owned stand-in CLI (the hosted amd64 run below predates
-  the in-sandbox CLI tests and the subscription revision and counted 220). A first run failed two
+  the gateway with the root-owned stand-in CLI (the hosted amd64 run below counted
+  the same 228). A first run failed two
   tests because the container account was also called `harness`, so its home
   coincided with the sandbox's private `/home/harness`; the account was renamed and the
   run repeated. The first hosted amd64 run (39313893204) then failed in the image
@@ -169,46 +169,48 @@ with system Bubblewrap inside Docker. Containers are started with
 
 What this does not establish: a container is not a supported non-root Linux host, so
 it closes none of the release gates; the amd64 image was not built on this host (hosted
-run 39315929825 built and tested it on an ubuntu-24.04 runner, see Hosted CI); Linux
+run 39336264264 built and tested it on an ubuntu-24.04 runner, see Hosted CI); Linux
 hosts running the image outside CI, Podman and other engines were not tried;
 `make docker-test` results are recorded in `evidence/docker-workspace.json` as what
 they are.
 
 ## Hosted CI
 
-Manual run [39315929825](https://github.com/devsolux/harness/actions/runs/39315929825)
-(`workflow_dispatch` via `make github-workflow`, commit `99025ea`, ubuntu-24.04
-image 20261012.334.1, runner 2.337.0, Docker 28.0.4) passed all three jobs in 2m07s;
+Manual run [39336264264](https://github.com/devsolux/harness/actions/runs/39336264264)
+(`workflow_dispatch` via `make github-workflow`, commit `0c96b10`, ubuntu-24.04
+image 20261018.339.1, runner 2.337.0, Docker 28.0.4) passed all three jobs in 2m50s;
 details are in `evidence/hosted-ci.json`.
 
-- `offline`: `make check` 16/16 (27 documented routes, 85 links, 15 evidence files
-  without machine-local paths); `make test` 213 run, 209 passed, 4 skipped (the live
-  and real-sandbox tests, including the example's, run in the two Linux jobs; Claude
-  Code is not installed on the runner); release status check; clean build and
-  installed-wheel verification with an identical sdist rebuild.
+- `offline`: `make check` 14/14 (29 documented routes, 75 links, 16 evidence files
+  without machine-local paths); `make test` 221 run, 212 passed, 9 skipped (the live
+  and real-sandbox tests, including the example's and the five real-CLI-inside-Bubblewrap
+  tests, run in the two Linux jobs; Claude Code is not installed on the runner);
+  release status check; clean build and installed-wheel verification with an identical
+  sdist rebuild and no research asset in the wheel.
 - `linux-confinement`: Bubblewrap 0.9.0-1ubuntu0.3 with a `/usr/bin/bwrap`-only
   AppArmor user-namespace profile. The sandbox probe, all 24
-  `test_project_runner` tests, the new shipped-example step and the live native
-  launch through the gateway (stand-in CLI in root-owned `/usr/lib/harness-ci`,
-  loopback provider, zero cost) passed. The example step ran both
-  `ShippedExampleTests` with no skip: `harness evaluate` on
-  `examples/instruction-policy` inside Bubblewrap reported `improved` (baseline 0,
-  candidate 1 of 1 checks) with no model call.
-
-- `linux-workspace-image` (new): Docker 28.0.4 on linux/amd64. The runner restricts
-  unprivileged user namespaces, so the job loaded the `harness-docker` AppArmor
-  profile and applied it with `--security-opt apparmor=harness-docker`.
-  `make docker-build` built `harness:1.0.0` and `harness:1.0.0-dev` for amd64 (Claude
-  Code 2.1.292-1 from the signed apt repository, the x86_64 Codex 0.163.0 tarball
-  checksum OK, account `workspace` created with the runner's UID/GID 1001).
+  `test_project_runner` tests, the shipped-example step (`harness evaluate` on
+  `examples/instruction-policy` inside Bubblewrap, no skip, no model call) and the live
+  native launch through the gateway (stand-in CLI in root-owned `/usr/lib/harness-ci`,
+  loopback provider, zero cost) passed.
+- `linux-workspace-image`: Docker 28.0.4 on linux/amd64 with the `harness-docker`
+  AppArmor profile. `make docker-build` built `harness:1.0.0` and `harness:1.0.0-dev`
+  for amd64 (Claude Code 2.1.292-1 from the signed apt repository, the x86_64 Codex
+  0.163.0 tarball checksum OK, account `workspace` with the runner's UID/GID 1001).
   `make docker-doctor` inside the image: container detected, sandbox probe passed,
   `/usr/bin/claude` and `/opt/codex/bin/codex` trusted and reporting
   `2.1.292 (Claude Code)` and `codex-cli 0.163.0` from inside Bubblewrap.
-  `make docker-test`: 220 run, 220 passed, 0 skipped in 65 s (the complete suite,
-  including the Bubblewrap negative tests, the shipped example, real-CLI fidelity
-  with the image's CLIs and the live native launch); the summary is retained as the
+  `make docker-test`: 228 run, 228 passed, 0 skipped in 109 s, the same complete suite
+  as on this Mac, including both real CLIs inside Bubblewrap in both authentication
+  modes and Codex's inner sandbox failing closed; the summary is retained as the
   artifact `harness-docker-workspace-amd64`. The image is therefore verified on both
-  architectures: arm64 on this Mac, amd64 on the runner. It closes no release gate.
+  architectures with the subscription revision: arm64 on this Mac, amd64 on the runner.
+  It closes no release gate.
+
+The previous passing run, 39315929825 (commit `99025ea`), had the same three jobs
+before the subscription sign-in revision and the research-layer removal: `make check`
+16/16, `make test` 213 run, 209 passed, 4 skipped, and the first amd64 workspace-image
+job with `make docker-test` 220 run, 220 passed, 0 skipped in 65 s.
 
 The first run of that job, 39313893204 (commit `3db2962`), failed in
 `make docker-build` while creating the container account: the runner's GID 1001 was
@@ -248,7 +250,7 @@ describes the previous build and is kept as history.
 | `evidence/test-results.json` | Core and host group counts, skips and environment for this build. |
 | `evidence/unit-tests.txt` | Core group log for this build. |
 | `evidence/static-checks.json` | `make check` results and plugin drift check. |
-| `evidence/hosted-ci.json` | Hosted CI run 39315929825: per-job results including the amd64 workspace image, test counts, runner and tool versions, and the earlier runs (the failed first workspace-image run 39313893204 with its cause, 39287361487, 39274083864, 39262223263 and the two failed early runs). |
+| `evidence/hosted-ci.json` | Hosted CI run 39336264264: per-job results including the amd64 workspace image with both authentication modes, test counts, runner and tool versions, and the earlier runs (39315929825, the failed first workspace-image run 39313893204 with its cause, 39287361487, 39274083864, 39262223263 and the two failed early runs). |
 | `evidence/host-fidelity.json` | Real-CLI fidelity in both authentication modes (API key, and the subscription profiles with placeholder sign-ins) and plugin Skill-loading probes (outside Bubblewrap, on the development host). |
 | `evidence/host-fidelity-sandbox.json` | `make docker-probe-hosts`: the image's Claude Code and Codex inside Bubblewrap through `run_native`, the forwarder and the gateway against the loopback provider, in both authentication modes, plus Codex's inner sandbox failing closed. |
 | `evidence/docker-workspace.json` | `make docker-test` inside the Linux workspace image on this host: every group, 228 run, 228 passed, 0 skipped (the `run_tests.py` summary; the image and flags are described above). |

@@ -29,6 +29,12 @@ remain blocked; no public release or tag is claimed.
   routes; host fidelity (`make test-host`, `make probe-hosts`), the in-sandbox probes
   (`make docker-probe-hosts`) and `tests/test_native_sandbox_live.py` run each real
   CLI in both authentication modes with placeholder credentials.
+- Hosted CI run 39336264264 (`workflow_dispatch`, commit `0c96b10`) passed all three
+  jobs on ubuntu-24.04: `make check` 14/14 and the core group 221 run, 212 passed,
+  9 environment skips in `offline`; the sandbox tests, the shipped example and the
+  live native launch in `linux-confinement`; and the amd64 workspace image with
+  `make docker-test` 228 run, 228 passed, 0 skipped, including both real CLIs inside
+  Bubblewrap in both authentication modes. Recorded in `evidence/hosted-ci.json`.
 - Legacy research layer removed: `harness/benchmarks`, `harness/substrate`,
   `harness/cli` and its console scripts (`harness-research`, `-judge`, `-report`,
   `-setup`, `-check`, `-bridge`), `harness/install.py`, `harness/preflight.py`,
