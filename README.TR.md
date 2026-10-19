@@ -9,7 +9,7 @@
 **Diller:** [English](README.md) · [Deutsch](README.DE.md) · **Türkçe**
 
 > [!IMPORTANT]
-> **Sürüm durumu: ENGELLİ — üretime hazır değil.** Yerel Codex ve Claude Code iyileştirmesi uçtan uca **uygulanmıştır** (sandbox içinde ana makine yürütmesi, kimlik bilgisini yalıtan sağlayıcı ağ geçidi, katı istek sınırları, bağımsız doğrulama, özete bağlı benimseme). Ana makine sadakati gerçek CLI'larla bir geri döngü (loopback) sağlayıcısına karşı doğrulandı. Desteklenen root olmayan bir Linux ana makinesinde kimliği doğrulanmış bir sağlayıcıyla canlı kabul **henüz yapılmadı**; barındırılan CI, kaynak hakları incelemesi ve herkese açık yayın hâlâ açıktır. [Sürüm kapılarına](docs/RELEASE.md) ve [doğrulama kanıtlarına](docs/VERIFICATION.md) bakın.
+> **Sürüm durumu: ENGELLİ — üretime hazır değil.** Yerel Codex ve Claude Code iyileştirmesi uçtan uca **uygulanmıştır** (sandbox içinde ana makine yürütmesi, kimlik bilgisini yalıtan sağlayıcı ağ geçidi, katı istek sınırları, bağımsız doğrulama, özete bağlı benimseme). Ana makine sadakati gerçek CLI'larla bir geri döngü (loopback) sağlayıcısına karşı doğrulandı. Barındırılan CI, Bubblewrap sandbox testleri ve Ubuntu 24.04 üzerinde vekil bir CLI ile canlı yerel başlatma dahil olmak üzere geçti. Desteklenen root olmayan bir Linux ana makinesinde kimliği doğrulanmış bir sağlayıcıyla canlı kabul **henüz yapılmadı**; kaynak hakları incelemesi ve herkese açık yayın hâlâ açıktır. [Sürüm kapılarına](docs/RELEASE.md) ve [doğrulama kanıtlarına](docs/VERIFICATION.md) bakın.
 
 ## Genel bakış
 
@@ -198,7 +198,7 @@ make release-status
 
 **Bu teslimatın geliştirme ana makinesinde kaydedilenler (macOS, Python 3.12.15):** çekirdek grup 179 çalıştırıldı, 176 geçti, 3 ortam kaynaklı atlandı; Claude Code 2.1.282 ve Codex 0.163.0-alpha.10.2 ile ana makine sadakati 4/4; görüntüleme 2/2; `make test-all` 185 çalıştırıldı, 182 geçti, yalnızca Linux'ta çalışabilen 3 test atlandı; `make check` 14/14; ürün katmanında %85 kapsama. Tam komutlar ve sınırlar [VERIFICATION.md](docs/VERIFICATION.md) dosyasındadır.
 
-**Doğrulanmadı:** Linux'ta canlı Bubblewrap kabulü, kimliği doğrulanmış sağlayıcı trafiği, barındırılan CI, herkese açık marketplace kurulumu ve yukarı akış kaynaklarının tam kökeni. Bunlar başarı değil, sürüm engelleridir.
+**Doğrulanmadı:** CI dışında desteklenen root olmayan bir Linux ana makinesinde canlı kabul, kimliği doğrulanmış sağlayıcı trafiği, herkese açık marketplace kurulumu ve yukarı akış kaynaklarının tam kökeni. Bunlar başarı değil, sürüm engelleridir.
 
 ## Dokümantasyon ve sürüm hazırlığı
 

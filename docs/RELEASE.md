@@ -13,17 +13,20 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
 | --- | --- | --- |
 | M0: baseline | Original tests; all 47 asset hashes audited; third-party attribution in NOTICE (the input archive digest was not retained). | Original upstream commit and first-party copyright provenance. |
 | M1: plugins | One shared Skill payload, both catalogs/manifests, schema tests, real Skill loading observed on Claude Code 2.1.282 (installed and `--plugin-dir`) and Codex 0.163.0-alpha.10.2 (installed, and after source removal); staged local marketplace. | Public Git-marketplace acceptance; Claude local installs need the staged marketplace to remain. |
-| M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Hosted CI and publication. |
+| M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Publication (hosted CI passed in run 39262223263). |
 | M3: Codex | Native rollouts and proposals through the core, gateway transport, normalized events, independent validation; real-CLI fidelity verified with a loopback provider. | Live non-root Linux run inside Bubblewrap with an authenticated provider; Codex inner-sandbox nesting. |
 | M4: Claude | Separate rollout and proposer profiles (default setting sources; no Skill tool for the proposer); tool/MCP profile assertion; real-CLI fidelity verified with a loopback provider. | Live non-root Linux run inside Bubblewrap with an authenticated provider. |
 | M5: state/adoption | Native identity (`native-gateway-v1`, host digest), native evidence through the unchanged eligibility rules, protected inputs, digest-bound adoption and restoration. | Execution resume stays unsupported by design. |
-| M6: release | Makefile and scripts for check/test/build/package/dist/verify, CI live-native job, documentation. | Hosted CI execution, live Linux acceptance, provenance review, protected tag, publication. |
+| M6: release | Makefile and scripts for check/test/build/package/dist/verify, CI live-native job, documentation. | Live Linux acceptance outside CI, provenance review, protected tag, publication. |
 
 ## Work required before a production release
 
 1. **Live Linux acceptance.** On a non-root Linux host whose sandbox probe passes,
    run the CI `linux-confinement` job (real Bubblewrap negative tests plus
    `tests/test_native_sandbox_live.py`) and record the result. A skip is a blocker.
+   The hosted ubuntu-24.04 runner passed it in run 39262223263
+   (`evidence/hosted-ci.json`); a supported non-root host outside CI is still
+   required.
 2. **Authenticated native acceptance, per host.** With an explicitly authorized,
    small budget and the provider's real prices, run one controlled `refine` per
    host on a fixture whose baseline fails a check. Record: the native CLI version
@@ -31,8 +34,8 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
    eligibility decision, an unchanged live project before adoption, and adoption
    plus rollback preserving unrelated files. Confirm Codex's inner sandbox
    initializes (or fails closed) inside the outer namespace.
-3. **Hosted CI, provenance, publication.** Run the workflow on GitHub (manual
-   `workflow_dispatch` only: `gh workflow run ci.yml --ref main`), complete
+3. **Provenance and publication.** Re-run the workflow on the release commit
+   (manual `workflow_dispatch` only: `gh workflow run ci.yml --ref main`), complete
    the source-rights review, tag and publish only approved bytes, and verify the
    public marketplace installs on clean hosts.
 

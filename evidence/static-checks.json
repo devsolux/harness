@@ -8,7 +8,7 @@
       },
       "json_documents": {
         "status": "passed",
-        "detail": "17 JSON documents parse with unique keys"
+        "detail": "18 JSON documents parse with unique keys"
       },
       "plugin_manifests": {
         "status": "passed",
@@ -32,7 +32,7 @@
       },
       "release_identity": {
         "status": "passed",
-        "detail": "versions agree; release_ready=False; outstanding=['real_linux_confinement', 'native_provider_transport', 'native_codex_refinement', 'native_claude_refinement', 'clean_host_plugins', 'source_rights', 'hosted_ci', 'public_release']"
+        "detail": "versions agree; release_ready=False; outstanding=['real_linux_confinement', 'native_provider_transport', 'native_codex_refinement', 'native_claude_refinement', 'clean_host_plugins', 'source_rights', 'public_release']"
       },
       "provenance": {
         "status": "passed",

@@ -9,7 +9,7 @@
 **Sprachen:** [English](README.md) · **Deutsch** · [Türkçe](README.TR.md)
 
 > [!IMPORTANT]
-> **Release-Status: BLOCKIERT – nicht produktionsreif.** Die native Optimierung für Codex und Claude Code ist durchgängig **implementiert** (Host-Ausführung in der Sandbox, Provider-Gateway mit Credential-Isolation, harte Request-Limits, unabhängige Validierung, an den Digest gebundene Übernahme). Die Host-Treue wurde mit den echten CLIs gegen einen Loopback-Provider geprüft. Eine Live-Abnahme auf einem unterstützten Nicht-Root-Linux-Host mit authentifiziertem Provider steht **noch aus**; Hosted CI, Rechteprüfung der Quellen und Veröffentlichung sind offen. Siehe [Release-Gates](docs/RELEASE.md) und [Verifikationsnachweise](docs/VERIFICATION.md).
+> **Release-Status: BLOCKIERT – nicht produktionsreif.** Die native Optimierung für Codex und Claude Code ist durchgängig **implementiert** (Host-Ausführung in der Sandbox, Provider-Gateway mit Credential-Isolation, harte Request-Limits, unabhängige Validierung, an den Digest gebundene Übernahme). Die Host-Treue wurde mit den echten CLIs gegen einen Loopback-Provider geprüft. Hosted CI ist bestanden, einschließlich der Bubblewrap-Sandbox-Tests und eines nativen Live-Starts mit einer Platzhalter-CLI unter Ubuntu 24.04. Eine Live-Abnahme auf einem unterstützten Nicht-Root-Linux-Host mit authentifiziertem Provider steht **noch aus**; Rechteprüfung der Quellen und Veröffentlichung sind offen. Siehe [Release-Gates](docs/RELEASE.md) und [Verifikationsnachweise](docs/VERIFICATION.md).
 
 ## Überblick
 
@@ -198,7 +198,7 @@ make release-status
 
 **Erfasst auf dem Entwicklungshost dieser Lieferung (macOS, Python 3.12.15):** Kerngruppe 179 ausgeführt, 176 bestanden, 3 umgebungsbedingt übersprungen; Host-Treue 4/4 mit Claude Code 2.1.282 und Codex 0.163.0-alpha.10.2; Rendering 2/2; `make test-all` 185 ausgeführt, 182 bestanden, 3 nur unter Linux ausführbare übersprungen; `make check` 14/14; 85 % Abdeckung der Produktschicht. Exakte Befehle und Grenzen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
 
-**Nicht verifiziert:** Live-Abnahme von Bubblewrap unter Linux, authentifizierter Provider-Verkehr, Hosted CI, öffentliche Marketplace-Installation und vollständige Herkunft der Upstream-Quellen. Dies sind Release-Blocker, keine Erfolge.
+**Nicht verifiziert:** Live-Abnahme auf einem unterstützten Nicht-Root-Linux-Host außerhalb der CI, authentifizierter Provider-Verkehr, öffentliche Marketplace-Installation und vollständige Herkunft der Upstream-Quellen. Dies sind Release-Blocker, keine Erfolge.
 
 ## Dokumentation und Freigabestatus
 

@@ -14,7 +14,7 @@
       "id": "offline_contracts",
       "status": "passed",
       "evidence": "evidence/test-results.json",
-      "reason": "Isolated clean source copy on the development host (macOS, Python 3.12.15): core group 179 run, 176 passed, 0 failures/errors, 3 environment skips; rendering 2/2; make check 14/14 including ruff and pyright. Not a Linux CI run (see hosted_ci)."
+      "reason": "Isolated clean source copy on the development host (macOS, Python 3.12.15): core group 180 run, 177 passed, 0 failures/errors, 3 environment skips; host 4/4; rendering 2/2; make check 15/15 including ruff and pyright. The same core group passed on Linux in hosted CI run 39262223263 (see hosted_ci)."
     },
     {
       "id": "wheel_and_sdist",
@@ -32,7 +32,7 @@
       "id": "real_linux_confinement",
       "status": "blocked",
       "evidence": "evidence/sandbox-validation.json",
-      "reason": "Hosted ubuntu-24.04 run 39259464608 passed the sandbox probe and all 22 test_project_runner tests with real Bubblewrap (AppArmor userns profile for /usr/bin/bwrap). The live native launch test has not passed yet, and no supported non-root Linux host outside CI was validated. The previous unprivileged Linux attempt was blocked by the host's private /proc mount restriction (EPERM)."
+      "reason": "Hosted CI run 39262223263 passed the Bubblewrap probe, all 22 runner tests and the live native launch (stand-in CLI, loopback provider) on ubuntu-24.04 with a /usr/bin/bwrap-only AppArmor user-namespace profile (evidence/hosted-ci.json). Still required: acceptance on a supported non-root Linux host outside CI. The previous unprivileged Linux attempt was blocked by the host's private /proc mount restriction (EPERM)."
     },
     {
       "id": "native_provider_transport",
@@ -78,9 +78,9 @@
     },
     {
       "id": "hosted_ci",
-      "status": "pending",
-      "evidence": ".github/workflows/ci.yml",
-      "reason": "Run 39258216072 (push, ff5bccd): offline passed; linux-confinement failed at the sandbox probe (ubuntu-24.04 AppArmor restricts unprivileged user namespaces). Run 39259464608 (workflow_dispatch, 2584d7d) with a /usr/bin/bwrap-only AppArmor profile: offline passed; linux-confinement passed the probe and 22 runner tests, then the live native test failed closed on the stand-in CLI's /usr/local/bin directory chain. The stand-in now installs under /usr/lib/harness-ci; not re-run."
+      "status": "passed",
+      "evidence": "evidence/hosted-ci.json",
+      "reason": "Manual run 39262223263 (workflow_dispatch, commit e1b63de, ubuntu-24.04 image 20261012.601) passed: offline (make check 15/15; make test 180 run, 177 passed, 3 skipped; clean build and installed-wheel verification) and linux-confinement (sandbox probe, 22 runner tests and the live native launch with a stand-in CLI and loopback provider). Earlier failed runs 39258216072 and 39259464608 are recorded in the evidence."
     },
     {
       "id": "public_release",

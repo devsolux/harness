@@ -9,7 +9,7 @@
 **Languages:** **English** · [Deutsch](README.DE.md) · [Türkçe](README.TR.md)
 
 > [!IMPORTANT]
-> **Release status: BLOCKED — not production-ready.** Native Codex and Claude Code refinement is **implemented** end to end (sandboxed host execution, credential-isolated provider gateway, hard request limits, independent validation, digest-bound adoption) and its host fidelity was verified with the real CLIs against a loopback provider. It has **not** yet passed live acceptance on a supported non-root Linux host with an authenticated provider, and hosted CI, source-rights review and public publication are still open. See the [release gates](docs/RELEASE.md) and [verification evidence](docs/VERIFICATION.md).
+> **Release status: BLOCKED — not production-ready.** Native Codex and Claude Code refinement is **implemented** end to end (sandboxed host execution, credential-isolated provider gateway, hard request limits, independent validation, digest-bound adoption) and its host fidelity was verified with the real CLIs against a loopback provider. Hosted CI passed, including the Bubblewrap sandbox tests and a live native launch with a stand-in CLI on Ubuntu 24.04. It has **not** yet passed live acceptance on a supported non-root Linux host with an authenticated provider, and source-rights review and public publication are still open. See the [release gates](docs/RELEASE.md) and [verification evidence](docs/VERIFICATION.md).
 
 ## Overview
 
@@ -198,7 +198,7 @@ make release-status
 
 **Recorded on this delivery's development host (macOS, Python 3.12.15):** core group 179 run, 176 passed, 3 environment skips; host fidelity 4/4 with Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; rendering 2/2; `make test-all` 185 run, 182 passed, 3 Linux-only skips; `make check` 14/14; 85% coverage of the product layer. See [VERIFICATION.md](docs/VERIFICATION.md) for exact commands and limits.
 
-**Not verified:** live Bubblewrap acceptance on Linux, authenticated provider traffic, hosted CI, public marketplace installation and complete upstream provenance. These are release blockers, not successes.
+**Not verified:** live acceptance on a supported non-root Linux host outside CI, authenticated provider traffic, public marketplace installation and complete upstream provenance. These are release blockers, not successes.
 
 ## Documentation and release readiness
 

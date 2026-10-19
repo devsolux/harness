@@ -79,24 +79,32 @@ validation.
 Claude Code keeps retrying an upstream 401, so the gateway stops the run itself;
 both CLIs stop after one non-retryable 400.
 
+## Hosted CI
+
+Manual run [39262223263](https://github.com/devsolux/harness/actions/runs/39262223263)
+(`workflow_dispatch`, commit `e1b63de`, ubuntu-24.04 image 20261012.601)
+passed; details are in `evidence/hosted-ci.json`.
+
+- `offline`: `make check` 15/15; `make test` 180 run, 177 passed, 3 skipped (the
+  live and real-sandbox tests run in `linux-confinement`; Claude Code is not
+  installed); clean build and installed-wheel verification.
+- `linux-confinement`: Bubblewrap 0.9.0 with a `/usr/bin/bwrap`-only AppArmor
+  user-namespace profile. The sandbox probe, all 22 `test_project_runner` tests
+  and the live native launch through the gateway (stand-in CLI, loopback
+  provider, zero cost) passed.
+
+Two earlier runs failed and led to the fixes: 39258216072 (AppArmor restricted
+unprivileged user namespaces, so the sandbox probe failed) and 39259464608 (the
+runner's `/usr/local/bin` is world-writable, `root:root 777`, so the live test
+failed closed on the stand-in CLI's directory).
+
 ## Not verified
 
-Live Bubblewrap acceptance and the live native test on Linux; Codex inner-sandbox
-nesting; authenticated provider traffic and real prices; model-quality
-improvement on real tasks; hosted CI; public marketplace installation; upstream
-provenance. The first hosted run (push-triggered run 39258216072 on commit
-`ff5bccd`) passed `offline` and failed `linux-confinement` at the sandbox probe:
-the ubuntu-24.04 runner's AppArmor restricts unprivileged user namespaces
-(`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`). The workflow
-now loads a `/usr/bin/bwrap`-only AppArmor profile and runs on
-`workflow_dispatch` only. The dispatched run 39259464608 on commit `2584d7d`
-passed `offline` (`make check` 15/15; `make test` 180 run, 177 passed, 3
-skipped; clean build and installed-wheel verification) and, in
-`linux-confinement`, the sandbox probe and all 22 `test_project_runner` tests
-with real Bubblewrap. The live native test then failed closed: the stand-in CLI's
-`/usr/local/bin` directory chain did not pass the root-owned, no-public-write
-check. CI now installs it under `/usr/lib/harness-ci`; that has not run yet.
-Earlier Linux evidence (`sandbox-validation.json`,
+Live acceptance on a supported non-root Linux host outside CI; the real Codex
+CLI and Claude Code inside the sandbox; Codex inner-sandbox nesting;
+authenticated provider traffic and real prices; model-quality improvement on
+real tasks; public marketplace installation; upstream provenance. Earlier Linux
+evidence (`sandbox-validation.json`,
 `host-cli-validation.json`, `host-plugin-installation.json`, `baseline-tests.txt`)
 describes the previous build and is kept as history.
 
@@ -107,6 +115,7 @@ describes the previous build and is kept as history.
 | `evidence/test-results.json` | Core, host and rendering group counts, skips and environment for this build. |
 | `evidence/unit-tests.txt` | Core group log for this build. |
 | `evidence/static-checks.json` | `make check` results and plugin drift check. |
+| `evidence/hosted-ci.json` | Hosted CI run 39262223263: per-job results, test counts, runner and tool versions, earlier failed runs. |
 | `evidence/host-fidelity.json` | Real-CLI fidelity and plugin Skill-loading probes. |
 | `evidence/distribution.json` | Wheel/sdist verification for this build. |
 | `evidence/sandbox-validation.json` | Previous build: Linux sandbox attempt blocked by private `/proc` mount restriction. |

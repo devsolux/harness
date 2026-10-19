@@ -25,6 +25,9 @@ remain blocked; no public release or tag is claimed.
   `run_tests.py`, `build_plugin.py`, `clean.py`, `probe_host_fidelity.py`; new
   `test-host`, `test-all`, `dist`, `verify-dist`, `provenance`, `release-status`,
   `release-ready`, `stage-marketplace`, `setup-render`.
+- Hosted CI run 39262223263 (`workflow_dispatch`, `e1b63de`) passed both jobs,
+  including real Bubblewrap tests and the live native launch on ubuntu-24.04;
+  recorded in `evidence/hosted-ci.json` (`hosted_ci` gate passed).
 
 ### Dependencies
 
