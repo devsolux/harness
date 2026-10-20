@@ -14,7 +14,7 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
 | --- | --- | --- |
 | M0: baseline | Original tests; the Apache-2.0 license in LICENSE and the provenance gap in the `source_rights` gate (the input archive digest was not retained). | Original upstream commit and first-party copyright provenance for `harness/core`. |
 | M1: plugins | One shared Skill payload, both catalogs/manifests, schema tests, real Skill loading observed on Claude Code 2.1.282 (installed and `--plugin-dir`) and Codex 0.163.0-alpha.10.2 (installed, and after source removal); staged local marketplace. | Public Git-marketplace acceptance; Claude local installs need the staged marketplace to remain. |
-| M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Publication (hosted CI passed in runs 39262223263, 39274083864, 39287361487, 39315929825 and 39336264264). |
+| M2: distribution | Canonical CLI, zero required dependencies, clean export, installed-wheel verification. | Publication (hosted CI passed in runs 39262223263, 39274083864, 39287361487, 39315929825, 39336264264 and 39436695122). |
 | M3: Codex | Native rollouts and proposals through the core, gateway transport, normalized events, independent validation; real-CLI fidelity verified with a loopback provider outside Bubblewrap and, in the workspace image, inside it, in both authentication modes (API key and the ChatGPT sign-in profile); Codex's inner sandbox verified to fail closed inside the outer namespace. | Live non-root Linux run inside Bubblewrap with an authenticated provider (API key or ChatGPT sign-in). |
 | M4: Claude | Separate rollout and proposer profiles (default setting sources; no Skill tool for the proposer); tool/MCP profile assertion; real-CLI fidelity verified with a loopback provider outside Bubblewrap and, in the workspace image, inside it, in both authentication modes (API key and the Claude.ai subscription token profile). | Live non-root Linux run inside Bubblewrap with an authenticated provider (API key or Claude.ai sign-in). |
 | M5: state/adoption | Native identity (`native-gateway-v1`, host digest), native evidence through the unchanged eligibility rules, protected inputs, digest-bound adoption and restoration. | Execution resume stays unsupported by design. |
@@ -26,7 +26,7 @@ gate remains unresolved. Editing the record is not a substitute for evidence.
    run the CI `linux-confinement` job (real Bubblewrap negative tests plus
    `tests/test_native_sandbox_live.py`) and record the result. A skip is a blocker.
    The hosted ubuntu-24.04 runner passed it in runs 39262223263, 39274083864,
-   39287361487, 39315929825 and 39336264264 (`evidence/hosted-ci.json`); a supported non-root host
+   39287361487, 39315929825, 39336264264 and 39436695122 (`evidence/hosted-ci.json`); a supported non-root host
    outside CI is still required.
 2. **Authenticated native acceptance, per host.** With an explicitly authorized,
    small budget and the provider's real prices, run one controlled `refine` per

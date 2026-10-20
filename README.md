@@ -416,7 +416,7 @@ Linux workspace image, including the Linux-only sandbox tests. `dist` and
 | `make test-host` | 6/6 real-CLI fidelity probes, both hosts and both authentication modes |
 | `make docker-test` (Linux workspace image) | 251 run, 251 passed, 0 skipped |
 | `harness-docker build` (installed wheel, macOS arm64) | Image built; label identical to `make docker-build` |
-| Hosted CI (ubuntu-24.04) | Run 39336264264: all three jobs passed |
+| Hosted CI (ubuntu-24.04) | Run 39436695122: all three jobs passed |
 
 Exact commands, versions and counts are in [VERIFICATION.md](docs/VERIFICATION.md).
 

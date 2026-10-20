@@ -440,7 +440,7 @@ Mitwirkende und Agents stehen in [AGENTS.md](AGENTS.md).
 | `make test-host` | 6/6 Treue-Proben mit echten CLIs, beide Hosts und beide Anmeldemodi |
 | `make docker-test` (Linux-Workspace-Image) | 251 ausgeführt, 251 bestanden, 0 übersprungen |
 | `harness-docker build` (installiertes Wheel, macOS arm64) | Image gebaut; Label identisch mit `make docker-build` |
-| Hosted CI (ubuntu-24.04) | Lauf 39336264264: alle drei Jobs bestanden |
+| Hosted CI (ubuntu-24.04) | Lauf 39436695122: alle drei Jobs bestanden |
 
 Exakte Befehle, Versionen und Zahlen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
 

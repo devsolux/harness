@@ -430,7 +430,7 @@ için kurallar [AGENTS.md](AGENTS.md) içindedir.
 | `make test-host` | 6/6 gerçek CLI sadakat yoklaması, iki ana makine ve iki kimlik doğrulama modu |
 | `make docker-test` (Linux çalışma alanı imajı) | 251 çalıştı, 251 geçti, 0 atlandı |
 | `harness-docker build` (kurulu wheel, macOS arm64) | İmaj oluşturuldu; etiket `make docker-build` ile aynı |
-| Barındırılan CI (ubuntu-24.04) | Çalıştırma 39336264264: üç işin tümü geçti |
+| Barındırılan CI (ubuntu-24.04) | Çalıştırma 39436695122: üç işin tümü geçti |
 
 Kesin komutlar, sürümler ve sayılar [VERIFICATION.md](docs/VERIFICATION.md) içindedir.
 

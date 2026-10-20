@@ -5,6 +5,18 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Hosted CI run 39436695122 (this revision)
+
+- Run 39436695122 (`workflow_dispatch`, commit `1f65632`) passed all three jobs on
+  ubuntu-24.04 in 3m09s: `make check` 14/14 and the core group 244 run, 235 passed, 9
+  environment skips in `offline`; the sandbox tests, the shipped example and the live
+  native launch in `linux-confinement`; and the amd64 workspace image with `make
+  docker-test` 251 run, 251 passed, 0 skipped. The retained artifact's `SHA256SUMS`
+  equals the one built on this Mac, so wheel and sdist are byte-identical across Linux
+  amd64 and macOS arm64. Recorded in `evidence/hosted-ci.json` (the previous run
+  39336264264 moved to `earlier_runs`), VERIFICATION.md, RELEASE.md and the README
+  status tables.
+
 ### Adoption confirmation in a real terminal (this revision)
 
 - `adopt`, `rollback` and `recover` could not be confirmed in any terminal: `_confirm`
