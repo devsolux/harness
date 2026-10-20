@@ -18,6 +18,7 @@ LOCAL_MARKETPLACE ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/harness/marketp
 # written beside the checkout; publishing them is the maintainer's manual step.
 PUBLIC_PLUGIN_DIR ?= $(abspath ../harness-plugin)
 PUBLIC_RELEASE_DIR ?= $(abspath ../harness-plugin-release)
+PUBLIC_GITHUB ?= devsolux/harness-plugin
 
 # Distribution identity: install with $(PLUGIN)@$(MARKETPLACE).
 PLUGIN := harness
@@ -31,7 +32,8 @@ GIT_REMOTE_SSH ?= git@github.com:$(GITHUB_FULL).git
 
 .PHONY: help setup doctor check lint test test-host test-all \
 	build verify-build package source skill dist verify-dist release-status \
-	release-ready probe-hosts stage-marketplace public-plugin release clean \
+	release-ready probe-hosts stage-marketplace public-plugin public-plugin-create \
+	public-plugin-push public-release release clean \
 	repo-access install-claude install-codex update-claude update-codex install-claude-local install-codex-local validate-host \
 	docker-build docker-doctor docker-test docker-probe-hosts docker-shell
 
@@ -65,6 +67,11 @@ help:
 	  '  validate-host   Run strict Claude CLI validation; absence is an error' \
 	  '  public-plugin   Write the public plugin repository to $$(PUBLIC_PLUGIN_DIR) and its' \
 	  '                  release assets to $$(PUBLIC_RELEASE_DIR); validate strictly; NO publishing' \
+	  '' \
+	  'Release to the public plugin repository $$(PUBLIC_GITHUB) (only for a release the user asked for):' \
+	  '  public-plugin-push  Commit the exported tree from the pushed source commit; push main, fast-forward only' \
+	  '  public-release      Tag and release v$$(VERSION) with the verified wheel and SHA256SUMS; never replaces one' \
+	  '  public-plugin-create  Create the public repository once; refuses when it exists' \
 	  '' \
 	  'Linux workspace image (Docker; for macOS and hosts without Bubblewrap):' \
 	  '  docker-build    Build harness:$(VERSION) and harness:$(VERSION)-dev locally from the dist/ wheel' \
@@ -204,6 +211,19 @@ public-plugin: verify-build
 	$(PYTHON) scripts/build_plugin.py --release-assets "$(PUBLIC_RELEASE_DIR)"
 	claude plugin validate --strict "$(PUBLIC_PLUGIN_DIR)"
 	claude plugin validate --strict "$(PUBLIC_PLUGIN_DIR)/plugins/$(PLUGIN)"
+
+# The public repository changes only with a release (AGENTS.md): never on an ordinary
+# commit, and make github-push never touches it. PUBLIC_COMMIT_FILE adds a commit body.
+PUBLIC_MESSAGE = $(if $(PUBLIC_COMMIT_FILE),--message-file "$(PUBLIC_COMMIT_FILE)")
+
+public-plugin-create: public-plugin
+	$(PYTHON) scripts/public_plugin.py create "$(PUBLIC_PLUGIN_DIR)" --repository "$(PUBLIC_GITHUB)" $(PUBLIC_MESSAGE)
+
+public-plugin-push: public-plugin
+	$(PYTHON) scripts/public_plugin.py push "$(PUBLIC_PLUGIN_DIR)" --repository "$(PUBLIC_GITHUB)" $(PUBLIC_MESSAGE)
+
+public-release: public-plugin
+	$(PYTHON) scripts/public_plugin.py release "$(PUBLIC_PLUGIN_DIR)" --assets "$(PUBLIC_RELEASE_DIR)" --repository "$(PUBLIC_GITHUB)"
 
 # -----------------------------------------------------------------------------
 # Linux workspace image — the unchanged runtime on Ubuntu 24.04 for hosts without

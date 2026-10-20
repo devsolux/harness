@@ -1,7 +1,8 @@
 # Harness release decision
 
-**Decision: do not publish or advertise this artifact as production ready.**
-The requested name/version are applied consistently. Native Codex and
+**Decision (maintainer, 2026-10-20): publish 1.0.0 through the public plugin
+repository `devsolux/harness-plugin` with the open gates stated; do not advertise it
+as production ready.** The requested name/version are applied consistently. Native Codex and
 Claude Code refinement is implemented and hosted CI passes, but live acceptance
 on a supported host with an authenticated provider is still missing, so this is
 not a completed two-host refinement release. `release-status.json` is the machine-readable gate
@@ -107,7 +108,9 @@ the `v1.0.0` tag only from those approved bytes. Authenticate any published chec
 or signature through the maintainer's trusted release channel. The four desired
 public install commands remain proposed until that process succeeds.
 
-Agents never tag, release or publish (see [AGENTS.md](../AGENTS.md)). Source
+Agents publish only as [AGENTS.md](../AGENTS.md) describes: for a release the user
+asked for, `make public-plugin-push` and `make public-release`; they never submit to
+the plugin directories or edit the gate record. Source
 changes reach GitHub only through `make github-push`, which refuses a branch
 other than `main` (`GITHUB_COMMIT_FILE` supplies a multi-line message), and the
 workflow runs only when dispatched with `make github-workflow`, which runs
@@ -126,22 +129,33 @@ Claude directory can review a private repository but publishes only a public one
 a submission's repository and folder cannot change later, so submit from
 `devsolux/harness-plugin`, never from the private repository.
 
-Agents only run `make public-plugin`. Every later step is the maintainer's, by hand.
+The public repository changes only with a release, never with an ordinary commit
+(`make github-push` never touches it). Agents run steps 1 to 3 only for a release the
+user asked for in the conversation; steps 4 to 6 stay the maintainer's.
 
-1. **Build and export.** Run `make release`, then `make public-plugin`. It writes the
+1. **Build and export.** For a new version, raise it in `pyproject.toml` and run
+   `make build`: a version whose tag exists is never changed. Run `make release` and
+   push the result with `make github-push`. `make public-plugin` writes the
    repository tree to `PUBLIC_PLUGIN_DIR` (default `../harness-plugin`) and the release
    assets to `PUBLIC_RELEASE_DIR` (default `../harness-plugin-release`), refuses a
    destination that holds anything it does not write (a `.git` directory excepted, so a
    checkout of the public repository is updated in place), accepts only the wheel that
    `SHA256SUMS` and `evidence/distribution.json` both record, and runs
    `claude plugin validate --strict` on the repository and on the plugin folder.
-2. **Create the public repository.** In `PUBLIC_PLUGIN_DIR`, initialize `main`, commit
-   the tree and create `devsolux/harness-plugin` as a public repository from it
-   (`gh repo create devsolux/harness-plugin --public --source=. --remote=origin --push`).
-   Review the tree first: it must contain nothing but the exported files.
-3. **Release the runtime.** Create the `v1.0.0` release of `devsolux/harness-plugin` with
-   exactly the two files in `PUBLIC_RELEASE_DIR`, then download both from the release
-   into an empty directory and check them with `sha256sum -c SHA256SUMS`.
+2. **Push the public repository.** `make public-plugin-push` refuses unless this
+   checkout is clean and at `origin/main`, exports the tree into the public checkout,
+   commits it as "Harness plugin <version>" naming the source commit, and pushes `main`
+   fast-forward only (never forced). It refuses a changed plugin under a version whose
+   tag `v<version>` exists. `make public-plugin-create` creates the repository once,
+   and refuses when it exists: public, issues on (the listing's support URL), wiki off,
+   topics set, and commits under the account's GitHub noreply address.
+3. **Release the runtime.** `make public-release` refuses unless the public checkout is
+   exactly the export at `origin/main`, then creates tag and GitHub Release
+   `v<version>` at that commit with exactly the two files in `PUBLIC_RELEASE_DIR` and
+   notes built from `publication.release_notes`, the install commands, the wheel's
+   SHA-256 and the plugin README's status. It downloads both assets and compares them
+   byte for byte. An existing tag is refused: a release is never replaced, moved or
+   deleted.
 4. **Verify clean hosts.** On a host without this checkout, add the marketplace with
    `claude plugin marketplace add https://github.com/devsolux/harness-plugin`, install
    `harness@devsolux-harness`, and do the same with Codex. Record the result as evidence
@@ -150,7 +164,8 @@ Agents only run `make public-plugin`. Every later step is the maintainer's, by h
    [claude.ai/directory/manage](https://claude.ai/directory/manage), select **Submit
    new** and **Plugin bundle**, and enter repository `devsolux/harness-plugin`, plugin
    path `plugins/harness` and the tracked branch `main`. **Validate**, fix every
-   blocking finding in the private repository, export and push again, then complete the
+   blocking finding in the private repository and publish the fix as a release (steps
+   1 to 3), then complete the
    listing, data handling and compliance steps and submit. The compliance
    acknowledgements include the right to distribute the code, which the open
    `source_rights` review must settle first. A generic or brand-like name such as

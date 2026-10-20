@@ -400,9 +400,10 @@ codex plugin add harness@devsolux-harness
 ```
 
 `make public-plugin`, bu deponun içeriğini ve sürüm dosyalarını checkout dışına yazar
-ve doğrular. Bunların yayımlanması ve eklentinin Claude ile OpenAI eklenti dizinlerine
-gönderilmesi elle yapılan adımlardır; bkz.
-[RELEASE.md](docs/RELEASE.md#marketplace-publication).
+ve doğrular. Herkese açık depo yalnızca bir sürümle değişir: her sürüm içeriği
+`make public-plugin-push` ile gönderir ve wheel dosyasını `make public-release` ile
+yayımlar. Eklentinin Claude ile OpenAI eklenti dizinlerine gönderilmesi elle yapılan bir
+adımdır; bkz. [RELEASE.md](docs/RELEASE.md#marketplace-publication).
 
 Bir checkout'tan, `make install-claude-local` ve `make install-codex-local` önce
 checkout dışında kendi kendine yeten bir marketplace hazırlar

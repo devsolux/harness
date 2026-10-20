@@ -15,25 +15,43 @@ instructions and a document disagree, fix the document in the same change.
 
 ## Commit, push and release
 
-- **No automatic releases.** Agents never release: no tags, no GitHub releases
-  (`gh release`), no package uploads (PyPI, `twine`, `uv publish`), no marketplace
-  submissions, no upload of `dist/` artifacts and no edits to the gates or
-  `release_ready` in `release-status.json`. A release is a manual maintainer
-  decision.
+- **No automatic releases.** A release is the maintainer's decision for one version,
+  stated in the current conversation; nothing releases on a commit, a push or a CI run.
+  Agents never upload packages (PyPI, `twine`, `uv publish`), never submit to the
+  Claude or OpenAI plugin directories, never upload `dist/` artifacts other than
+  through `make public-release`, and never edit the gates or `release_ready` in
+  `release-status.json`.
 - `make dist`, `make package` / `source` / `skill` and `make release` only build
   and verify locally and publish nothing. Run them for verification; their output
   is not a release.
-- The source repository stays private; the plugin is published from the separate
-  public repository `devsolux/harness-plugin`, whose `v1.0.0` release carries the
-  wheel. `make public-plugin` (after `make release`) only writes that repository's
-  tree to `PUBLIC_PLUGIN_DIR` and its release assets to `PUBLIC_RELEASE_DIR`,
-  outside the checkout, and validates them. Agents never create, push or release
-  that repository and never submit to the Claude or OpenAI plugin directories; the
-  maintainer does each step by hand (docs/RELEASE.md).
-- The only outward-facing action an agent may take is to commit and push `main`
-  with `make github-push`, and only when the user asks for it in the current
-  conversation. One approval covers one push.
-- Do not run `git commit`, `git push`, `git tag` or `gh repo create` directly.
+- **Public plugin repository.** The source repository stays private. Users get the
+  plugin from the public repository `devsolux/harness-plugin` (checkout in
+  `PUBLIC_PLUGIN_DIR`, default `../harness-plugin`): the Claude directory follows its
+  `main`, and its releases carry the wheel. It changes **only with a release, never
+  with an ordinary commit**; `make github-push` never touches it. Every release must
+  update it, in this order, and only for a release the user asked for in the current
+  conversation (one approval covers one release):
+  1. For a new version, raise it in `pyproject.toml` and run `make build`: a version
+     whose tag `v<version>` exists is never changed. Run `make release`, then commit
+     and push this repository with `make github-push`.
+  2. `make public-plugin-push` exports the tree from that clean, pushed commit,
+     commits it as "Harness plugin <version>" naming the source commit, and pushes
+     `main` fast-forward only. It refuses a changed plugin under a released version.
+  3. `make public-release` creates tag and GitHub Release `v<version>` at the pushed
+     public commit with exactly the verified wheel and its `SHA256SUMS`, then downloads
+     both and compares them. It refuses an existing tag; a release is never replaced,
+     moved or deleted.
+  `make public-plugin` only writes and validates the tree and the release assets
+  locally. `make public-plugin-create` creates the repository once (public, issues
+  on, wiki off, commits under the account's GitHub noreply address) and refuses when
+  it exists; never create another. Updating the directory listings stays the maintainer's step
+  (docs/RELEASE.md).
+- The only outward-facing actions an agent may take are `make github-push` when the
+  user asks for it in the current conversation (one approval covers one push), and
+  `make public-plugin-push` and `make public-release` for a release the user asked
+  for.
+- Do not run `git commit`, `git push`, `git tag`, `gh release` or `gh repo create`
+  directly; the make targets carry the guards.
   `make github-push` runs `verify-build`, refuses a branch other than `main` and a
   stale generated plugin, stages **everything** (`git add -A`), commits and pushes
   `origin main`.
@@ -99,6 +117,7 @@ instructions and a document disagree, fix the document in the same change.
 | `make release-status` | Outstanding release gates. Never edit gates to make this pass. |
 | `make github-pull` / `make github-push` | Fast-forward `main` / commit everything and push `main`; push only when the user asks. |
 | `make public-plugin` | Write the public plugin repository and its release assets outside the checkout and validate them; publishes nothing. |
+| `make public-plugin-push` / `make public-release` | Release only: push the exported tree to `devsolux/harness-plugin`, then tag and release `v<version>` with the verified wheel. |
 | `make github-workflow` | Start one hosted CI run of `origin/main`; only when the user asks (uses Actions minutes). |
 
 ## Safety rules (non-negotiable)

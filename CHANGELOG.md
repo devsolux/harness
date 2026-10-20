@@ -5,6 +5,25 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Releases update the public plugin repository (this revision)
+
+- AGENTS.md: the public repository `devsolux/harness-plugin` changes only with a release
+  the user asked for, never with an ordinary commit (`make github-push` never touches
+  it), and every release must update it: raise the version for a new release,
+  `make release` and `make github-push`, then `make public-plugin-push` and
+  `make public-release`. Agents may run the last two only for such a release; they still
+  never submit to the plugin directories or edit the gate record.
+- `scripts/public_plugin.py` with `make public-plugin-create` (once: public, issues on,
+  wiki off, topics, commits under the account's GitHub noreply address),
+  `make public-plugin-push` (exports from the clean, pushed source commit, commits
+  "Harness plugin <version>" naming it, pushes `main` fast-forward only, refuses a changed
+  plugin under a released version) and `make public-release` (tags the pushed public
+  commit, uploads exactly the verified wheel and `SHA256SUMS`, downloads and compares
+  them, never replaces a tag). `tests/test_public_plugin.py` covers each refusal against
+  local bare repositories and a stand-in `gh`.
+- docs/RELEASE.md records the maintainer's decision to publish 1.0.0 through the public
+  repository with the open gates stated, and the release steps.
+
 ### OpenAI desktop-only listing (this revision)
 
 - `plugins/harness/plugin.json` carries the OpenAI plugin directory listing in

@@ -11,6 +11,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -23,6 +24,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_plugin  # noqa: E402
+import public_plugin  # noqa: E402
 import validate_skill  # noqa: E402
 
 PUBLIC = "https://github.com/devsolux/harness-plugin"
@@ -250,6 +252,215 @@ class ReleaseAssetTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             self.assets()
         self.assertIn("make release", str(raised.exception))
+
+
+SOURCE = "a" * 40
+# Git without the user's configuration (signing, hooks, templates) and with a fixed identity.
+GIT_ENVIRONMENT = {
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_SYSTEM": os.devnull,
+    "GIT_AUTHOR_NAME": "Test",
+    "GIT_AUTHOR_EMAIL": "test@example.invalid",
+    "GIT_COMMITTER_NAME": "Test",
+    "GIT_COMMITTER_EMAIL": "test@example.invalid",
+}
+
+
+def git(cwd: Path, *arguments: str) -> str:
+    return subprocess.run(
+        ["git", *arguments], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+@unittest.skipUnless(shutil.which("git"), "git is not installed")
+class PublishTests(unittest.TestCase):
+    """The public repository changes only by fast-forward pushes of the export."""
+
+    def setUp(self):
+        environment = patch.dict(os.environ, GIT_ENVIRONMENT)
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.temporary = Path(tempfile.mkdtemp(prefix="harness-publish-")).resolve()
+        self.addCleanup(shutil.rmtree, self.temporary, True)
+        self.origin = self.temporary / "origin.git"
+        git(self.temporary, "init", "--quiet", "--bare", "-b", "main", str(self.origin))
+        self.public = self.temporary / "harness-plugin"
+        quietly(build_plugin.export_public_repository, self.public)
+        git(self.public, "init", "--quiet", "-b", "main")
+        git(self.public, "remote", "add", "origin", str(self.origin))
+        self.remotes = {str(self.origin)}
+
+    def push(self, **options):
+        return quietly(
+            lambda: public_plugin.push(
+                self.public, remotes=self.remotes, source=SOURCE, **options
+            )
+        )
+
+    def published(self, *arguments: str) -> str:
+        return git(self.origin, *arguments)
+
+    def test_the_first_push_publishes_the_export_with_its_source_commit(self):
+        status, _ = self.push()
+        self.assertEqual(status, 0)
+        message = self.published("log", "-1", "--format=%B", "main")
+        self.assertTrue(message.startswith("Harness plugin 1.0.0\n"), message)
+        self.assertIn(f"Exported from source commit {SOURCE}.", message)
+        files = set(self.published("ls-tree", "-r", "--name-only", "main").splitlines())
+        self.assertEqual(files, tree(self.public))
+        self.assertIn("plugins/harness/plugin.json", files)
+
+    def test_an_unchanged_tree_pushes_nothing(self):
+        self.push()
+        status, output = self.push()
+        self.assertEqual(status, 0)
+        self.assertIn("nothing to push", output)
+        self.assertEqual(self.published("rev-list", "--count", "main"), "1")
+
+    def changed_readme(self):
+        readme = self.temporary / "README.md"
+        readme.write_text("# Older public README\n")
+        return patch.object(build_plugin, "PUBLIC_README", readme)
+
+    def test_a_changed_plugin_under_an_unreleased_version_is_pushed(self):
+        with self.changed_readme():
+            self.push()
+        self.push()
+        self.assertEqual(self.published("rev-list", "--count", "main"), "2")
+
+    def test_a_changed_plugin_under_a_released_version_is_refused(self):
+        with self.changed_readme():
+            self.push()
+        git(self.public, "tag", "v1.0.0")
+        git(self.public, "push", "--quiet", "origin", "v1.0.0")
+        with self.assertRaises(public_plugin.PublishError) as raised:
+            self.push()
+        self.assertIn("raise the version", str(raised.exception))
+        self.assertEqual(self.published("rev-list", "--count", "main"), "1")
+
+    def test_a_foreign_origin_is_refused(self):
+        self.remotes = {"https://github.com/devsolux/harness-plugin.git"}
+        with self.assertRaises(public_plugin.PublishError):
+            self.push()
+        self.assertEqual(self.published("for-each-ref"), "")
+
+    def test_a_public_checkout_behind_origin_is_refused_never_forced(self):
+        self.push()
+        other = self.temporary / "other"
+        git(self.temporary, "clone", "--quiet", str(self.origin), str(other))
+        (other / "NOTES.md").write_text("pushed elsewhere\n")
+        git(other, "add", "NOTES.md")
+        git(other, "commit", "--quiet", "-m", "elsewhere")
+        git(other, "push", "--quiet", "origin", "main")
+        remote = self.published("rev-parse", "main")
+        with self.assertRaises(public_plugin.PublishError) as raised:
+            self.push()
+        self.assertIn("pull --ff-only", str(raised.exception))
+        self.assertEqual(self.published("rev-parse", "main"), remote)
+
+    def test_the_source_must_be_clean_and_pushed(self):
+        source = self.temporary / "source"
+        origin = self.temporary / "source.git"
+        git(self.temporary, "init", "--quiet", "--bare", "-b", "main", str(origin))
+        git(self.temporary, "clone", "--quiet", str(origin), str(source))
+        (source / "README.md").write_text("source\n")
+        git(source, "add", "README.md")
+        git(source, "commit", "--quiet", "-m", "first")
+        git(source, "push", "--quiet", "origin", "main")
+        self.assertEqual(public_plugin.source_commit(source), git(source, "rev-parse", "HEAD"))
+        (source / "scratch.txt").write_text("untracked\n")
+        with self.assertRaises(public_plugin.PublishError):
+            public_plugin.source_commit(source)
+        git(source, "add", "scratch.txt")
+        git(source, "commit", "--quiet", "-m", "local only")
+        with self.assertRaises(public_plugin.PublishError):
+            public_plugin.source_commit(source)
+
+    def assets(self) -> Path:
+        dist = self.temporary / "dist"
+        dist.mkdir()
+        content = b"PK synthetic wheel\n"
+        (dist / WHEEL).write_bytes(content)
+        digest = hashlib.sha256(content).hexdigest()
+        sums = self.temporary / "SHA256SUMS"
+        sums.write_text(f"{digest}  dist/{WHEEL}\n")
+        record = self.temporary / "distribution.json"
+        record.write_text(json.dumps({"artifacts": {f"dist/{WHEEL}": digest}}))
+        for name, value in (("DIST", dist), ("SUMS", sums), ("DISTRIBUTION", record)):
+            patcher = patch.object(build_plugin, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return self.temporary / "release"
+
+    def fake_gh(self, alter: bool = False):
+        calls = []
+
+        def gh(*arguments):
+            calls.append(arguments)
+            if arguments[:2] == ("release", "create"):
+                self.uploaded = [Path(path) for path in arguments[3:5]]
+            elif arguments[:2] == ("release", "download"):
+                target = Path(arguments[arguments.index("--dir") + 1])
+                for path in self.uploaded:
+                    content = path.read_bytes()
+                    (target / path.name).write_bytes(content + (b"x" if alter else b""))
+            return ""
+
+        return calls, patch.object(public_plugin, "_gh", side_effect=gh)
+
+    def release(self, assets: Path):
+        return quietly(
+            lambda: public_plugin.release(self.public, assets, remotes=self.remotes)
+        )
+
+    def test_a_release_tags_the_pushed_tree_and_verifies_its_assets(self):
+        self.push()
+        assets = self.assets()
+        calls, gh = self.fake_gh()
+        with gh:
+            status, _ = self.release(assets)
+        self.assertEqual(status, 0)
+        create = calls[0]
+        self.assertEqual(create[:3], ("release", "create", "v1.0.0"))
+        self.assertEqual(create[create.index("--target") + 1], self.published("rev-parse", "main"))
+        notes = Path(create[create.index("--notes-file") + 1])
+        self.assertFalse(notes.exists(), "the notes file lives in a removed temporary directory")
+        self.assertEqual(calls[1][:3], ("release", "download", "v1.0.0"))
+
+    def test_release_notes_name_the_install_digest_and_status(self):
+        self.push()
+        notes = public_plugin.release_notes(
+            self.public, "devsolux/harness-plugin", "1.0.0", "f" * 64
+        )
+        self.assertIn("claude plugin marketplace add https://github.com/devsolux/harness-plugin", notes)
+        self.assertIn("f" * 64, notes)
+        self.assertIn("## Status\n\nVersion 1.0.0.", notes)
+
+    def test_a_release_whose_downloaded_assets_differ_fails(self):
+        self.push()
+        assets = self.assets()
+        _, gh = self.fake_gh(alter=True)
+        with gh, self.assertRaises(public_plugin.PublishError):
+            self.release(assets)
+
+    def test_an_existing_tag_is_never_replaced(self):
+        self.push()
+        git(self.public, "tag", "v1.0.0")
+        git(self.public, "push", "--quiet", "origin", "v1.0.0")
+        calls, gh = self.fake_gh()
+        with gh, self.assertRaises(public_plugin.PublishError) as raised:
+            self.release(self.assets())
+        self.assertIn("never replaced", str(raised.exception))
+        self.assertEqual(calls, [])
+
+    def test_an_unpushed_public_tree_is_not_released(self):
+        with self.changed_readme():
+            self.push()
+        calls, gh = self.fake_gh()
+        with gh, self.assertRaises(public_plugin.PublishError) as raised:
+            self.release(self.assets())
+        self.assertIn("make public-plugin-push", str(raised.exception))
+        self.assertEqual(calls, [])
 
 
 if __name__ == "__main__":

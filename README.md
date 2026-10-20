@@ -386,9 +386,10 @@ codex plugin add harness@devsolux-harness
 ```
 
 `make public-plugin` writes that repository's tree and its release assets outside the
-checkout and validates them. Publishing them and submitting the plugin to the Claude and
-OpenAI plugin directories are manual steps; see
-[RELEASE.md](docs/RELEASE.md#marketplace-publication).
+checkout and validates them. The public repository changes only with a release: each
+release pushes the tree with `make public-plugin-push` and publishes the wheel with
+`make public-release`. Submitting the plugin to the Claude and OpenAI plugin directories
+is a manual step; see [RELEASE.md](docs/RELEASE.md#marketplace-publication).
 
 From a checkout, `make install-claude-local` and `make install-codex-local` stage a
 self-contained marketplace outside the checkout first (`make stage-marketplace`). Both
