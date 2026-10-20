@@ -14,8 +14,9 @@ release the maintainer asked for, never with an ordinary commit:
                                    and compare them byte for byte
 
 Each step refuses rather than guesses: a dirty or unpushed source checkout, a foreign
-origin, a public checkout that is not at origin/main, a changed plugin under a version
-that is already released, an existing tag. Nothing here force-pushes, moves or deletes a
+origin, a public checkout that is not at origin/main, a changed Skill, manifest,
+reference or icon under a version that is already released (its READMEs alone may
+change, in a documentation commit that leaves the tag where it is), an existing tag. Nothing here force-pushes, moves or deletes a
 tag, replaces a release or edits release-status.json.
 """
 
@@ -38,6 +39,16 @@ import build_plugin  # noqa: E402
 REPOSITORY = "devsolux/harness-plugin"
 DESCRIPTION = "Harness plugin for Claude Code and Codex: marketplace, Skills and runtime releases"
 TOPICS = "claude-code,codex,agent-plugins,coding-agents"
+# The only files a push may change under a released version: they describe the plugin
+# without changing what it runs. Skills, manifests, references and icons need a new one.
+DOCUMENTATION = frozenset(
+    {
+        "README.md",
+        "plugins/harness/README.md",
+        "plugins/harness/README.DE.md",
+        "plugins/harness/README.TR.md",
+    }
+)
 
 
 class PublishError(Exception):
@@ -160,13 +171,19 @@ def push(
             return 0
     else:
         tag = f"v{version}"
+        title = f"Harness plugin {version}"
         if _released(directory, tag):
-            _git(directory, "reset", "--quiet")
-            raise PublishError(
-                f"{tag} is already released and the plugin changed; raise the version "
-                "(pyproject.toml, make build, make release) for the next release"
-            )
-        message = f"Harness plugin {version}\n\nExported from source commit {commit}.\n"
+            changed = _git(directory, "diff", "--cached", "--name-only").splitlines()
+            functional = sorted(path for path in changed if path not in DOCUMENTATION)
+            if functional:
+                _git(directory, "reset", "--quiet")
+                raise PublishError(
+                    f"{tag} is already released and {functional[:5]} changed; raise the "
+                    "version (pyproject.toml, make build, make release) for the next release"
+                )
+            # The READMEs describe the released plugin without changing it; the tag stays.
+            title += f": documentation ({tag} unchanged)"
+        message = f"{title}\n\nExported from source commit {commit}.\n"
         if message_file is not None:
             message += "\n" + message_file.read_text(encoding="utf-8")
         _git(directory, "commit", "--quiet", "-F", "-", input=message)

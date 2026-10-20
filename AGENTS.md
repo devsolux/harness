@@ -27,19 +27,27 @@ instructions and a document disagree, fix the document in the same change.
 - **Public plugin repository.** The source repository stays private. Users get the
   plugin from the public repository `devsolux/harness-plugin` (checkout in
   `PUBLIC_PLUGIN_DIR`, default `../harness-plugin`): the Claude directory follows its
-  `main`, and its releases carry the wheel. It changes **only with a release, never
-  with an ordinary commit**; `make github-push` never touches it. Every release must
+  `main`, and its releases carry the wheel. It changes **only with a release or a
+  documentation update the user asked for, never with an ordinary commit**;
+  `make github-push` never touches it. Every release must
   update it, in this order, and only for a release the user asked for in the current
   conversation (one approval covers one release):
   1. For a new version, raise it in `pyproject.toml` and run `make build`: a version
      whose tag `v<version>` exists is never changed. After a release, a change to the
      plugin or to a wheel input (the `harness` package, `README.md`, `pyproject.toml`)
      belongs to the next version: at the released version the local wheel would no
-     longer match the published one. Run `make release`, then commit
+     longer match the published one. The one exception is documentation: the
+     plugin's `README.md`, `README.DE.md` and `README.TR.md` and the public root
+     README may go out under the released version (below). Run `make release`, then commit
      and push this repository with `make github-push`.
   2. `make public-plugin-push` exports the tree from that clean, pushed commit,
      commits it as "Harness plugin <version>" naming the source commit, and pushes
-     `main` fast-forward only. It refuses a changed plugin under a released version.
+     `main` fast-forward only. Under a released version it refuses any changed file
+     except those READMEs; a README-only change is committed as "Harness plugin
+     <version>: documentation (v<version> unchanged)", and the tag and release stay
+     where they are. Such a documentation update needs no release, only the user's
+     request for it in the current conversation (one approval covers one push), after
+     the source is pushed with `make github-push`.
   3. `make public-release` creates tag and GitHub Release `v<version>` at the pushed
      public commit with exactly the verified wheel and its `SHA256SUMS`, then downloads
      both and compares them. It refuses an existing tag; a release is never replaced,
@@ -50,8 +58,9 @@ instructions and a document disagree, fix the document in the same change.
   it exists; never create another. Updating the directory listings stays the maintainer's step
   (docs/RELEASE.md).
 - The only outward-facing actions an agent may take are `make github-push` when the
-  user asks for it in the current conversation (one approval covers one push), and
+  user asks for it in the current conversation (one approval covers one push),
   `make public-plugin-push` and `make public-release` for a release the user asked
+  for, and `make public-plugin-push` alone for a documentation update the user asked
   for.
 - Do not run `git commit`, `git push`, `git tag`, `gh release` or `gh repo create`
   directly; the make targets carry the guards.

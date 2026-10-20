@@ -145,8 +145,11 @@ user asked for in the conversation; steps 4 to 6 stay the maintainer's.
 2. **Push the public repository.** `make public-plugin-push` refuses unless this
    checkout is clean and at `origin/main`, exports the tree into the public checkout,
    commits it as "Harness plugin <version>" naming the source commit, and pushes `main`
-   fast-forward only (never forced). It refuses a changed plugin under a version whose
-   tag `v<version>` exists. `make public-plugin-create` creates the repository once,
+   fast-forward only (never forced). Under a version whose tag `v<version>` exists it
+   refuses any changed file except the plugin's three READMEs and the root README: a
+   README-only change goes out as "Harness plugin <version>: documentation
+   (v<version> unchanged)" without a new version, and the tag and release stay where
+   they are. `make public-plugin-create` creates the repository once,
    and refuses when it exists: public, issues on (the listing's support URL), wiki off,
    topics set, and commits under the account's GitHub noreply address.
 3. **Release the runtime.** `make public-release` refuses unless the public checkout is

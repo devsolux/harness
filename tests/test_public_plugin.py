@@ -360,15 +360,42 @@ class PublishTests(unittest.TestCase):
         self.push()
         self.assertEqual(self.published("rev-list", "--count", "main"), "2")
 
-    def test_a_changed_plugin_under_a_released_version_is_refused(self):
-        with self.changed_readme():
-            self.push()
+    def changed_skill(self):
+        payload, _ = quietly(build_plugin._payload)
+        older = {**payload, "skills/setup/SKILL.md": payload["skills/setup/SKILL.md"] + b"\nOld\n"}
+        return patch.object(build_plugin, "_payload", lambda: older)
+
+    def release_tag(self):
         git(self.public, "tag", "v1.0.0")
         git(self.public, "push", "--quiet", "origin", "v1.0.0")
+
+    def test_a_changed_skill_under_a_released_version_is_refused(self):
+        with self.changed_skill():
+            self.push()
+        self.release_tag()
         with self.assertRaises(public_plugin.PublishError) as raised:
             self.push()
         self.assertIn("raise the version", str(raised.exception))
+        self.assertIn("plugins/harness/skills/setup/SKILL.md", str(raised.exception))
         self.assertEqual(self.published("rev-list", "--count", "main"), "1")
+        self.assertEqual(git(self.public, "diff", "--cached", "--name-only"), "")
+
+    def test_readmes_under_a_released_version_are_pushed_and_the_tag_stays(self):
+        with self.changed_readme():
+            self.push()
+        self.release_tag()
+        tagged = self.published("rev-parse", "v1.0.0")
+        status, _ = self.push()
+        self.assertEqual(status, 0)
+        self.assertEqual(self.published("rev-list", "--count", "main"), "2")
+        self.assertEqual(
+            self.published("log", "-1", "--format=%s", "main"),
+            "Harness plugin 1.0.0: documentation (v1.0.0 unchanged)",
+        )
+        self.assertEqual(
+            self.published("diff", "--name-only", "v1.0.0", "main").splitlines(), ["README.md"]
+        )
+        self.assertEqual(self.published("rev-parse", "v1.0.0"), tagged)
 
     def test_a_foreign_origin_is_refused(self):
         self.remotes = {"https://github.com/devsolux/harness-plugin.git"}

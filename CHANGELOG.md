@@ -2,10 +2,18 @@
 
 ## Unreleased
 
-Changes after the 1.0.0 release. The plugin changed, so they reach the public
-repository only with the next version (AGENTS.md).
+Changes after the 1.0.0 release. The plugin READMEs go out under 1.0.0 as a
+documentation update; everything else reaches the public repository only with the next
+version (AGENTS.md).
 
 ### Plugin README in English, German and Turkish
+
+- `make public-plugin-push` may update the READMEs under a released version: when only
+  the plugin's three READMEs or the public root README changed, it commits "Harness
+  plugin <version>: documentation (v<version> unchanged)" and leaves the tag and release
+  untouched; any other changed file under a released version is still refused.
+  AGENTS.md and docs/RELEASE.md state the rule; `tests/test_public_plugin.py` covers both
+  sides.
 
 - `plugins/harness/README.md` takes over "Why Harness", "With and without Harness",
   "When Harness is worth it" and "How it works" from the project READMEs, and
