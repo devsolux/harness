@@ -9,5 +9,7 @@ include .claude-plugin/marketplace.json .agents/plugins/marketplace.json
 recursive-include tests *.py *.json *.md
 recursive-include examples *.json *.md *.py
 recursive-include evidence *.json *.txt
+# The distribution record names this sdist's own checksum, so it stays outside it.
+exclude evidence/distribution.json
 include .github/workflows/ci.yml
 global-exclude __pycache__ *.py[cod] *.log .DS_Store

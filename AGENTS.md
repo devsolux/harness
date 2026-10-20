@@ -123,8 +123,10 @@ the change is not done until **every reference in the project** is updated and
 verified: code, tests, docs (all three READMEs), Skills, evidence and
 `CHANGELOG.md` together. `grep -rn` for the old name; nothing may remain except
 dated history in `CHANGELOG.md`. Then `make check`, `make test-all`,
-`make dist verify-dist`, and refresh `evidence/` and `SHA256SUMS` when the wheel
-changes.
+`make dist verify-dist`, which rewrite `SHA256SUMS` and `evidence/distribution.json`
+together (both builds are reproducible, so an unchanged tree leaves them unchanged and
+`make check` refuses the two disagreeing), and refresh the other `evidence/` files when
+the wheel changes.
 
 ## Evidence and documentation
 

@@ -129,8 +129,10 @@ dist: verify-build
 	cp "$(DIST_BUILD)/harness/SHA256SUMS" SHA256SUMS
 	@echo "Built dist/ from $(DIST_BUILD); SHA256SUMS updated. Nothing was published."
 
+# Writes evidence/distribution.json for exactly the verified artifacts; with the
+# reproducible sdist, an unchanged tree leaves it and SHA256SUMS unchanged.
 verify-dist:
-	$(PYTHON) scripts/verify_distribution.py --wheel dist/harness-$(VERSION)-py3-none-any.whl --sdist dist/harness-$(VERSION).tar.gz --rebuild-sdist
+	$(PYTHON) scripts/verify_distribution.py --wheel dist/harness-$(VERSION)-py3-none-any.whl --sdist dist/harness-$(VERSION).tar.gz --rebuild-sdist --evidence evidence/distribution.json
 
 # Ordered sub-makes prevent validation/package races even under make -j.
 release:
@@ -138,11 +140,11 @@ release:
 	$(MAKE) test
 	$(MAKE) build
 	$(MAKE) verify-build
+	$(MAKE) dist
+	$(MAKE) verify-dist
 	$(MAKE) package
 	$(MAKE) source
 	$(MAKE) skill
-	$(MAKE) dist
-	$(MAKE) verify-dist
 	$(MAKE) release-status
 
 clean:

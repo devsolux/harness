@@ -435,9 +435,9 @@ Mitwirkende und Agents stehen in [AGENTS.md](AGENTS.md).
 | Prüfung | Zuletzt aufgezeichnetes Ergebnis |
 | --- | --- |
 | `make check` | 14/14 Prüfungen bestanden |
-| `make test-all` (macOS arm64) | 245 ausgeführt, 236 bestanden, 9 Linux-spezifisch übersprungen |
+| `make test-all` (macOS arm64) | 249 ausgeführt, 240 bestanden, 9 Linux-spezifisch übersprungen |
 | `make test-host` | 6/6 Treue-Proben mit echten CLIs, beide Hosts und beide Anmeldemodi |
-| `make docker-test` (Linux-Workspace-Image) | 246 ausgeführt, 246 bestanden, 0 übersprungen |
+| `make docker-test` (Linux-Workspace-Image) | 250 ausgeführt, 250 bestanden, 0 übersprungen |
 | `harness-docker build` (installiertes Wheel, macOS arm64) | Image gebaut; Label identisch mit `make docker-build` |
 | Hosted CI (ubuntu-24.04) | Lauf 39336264264: alle drei Jobs bestanden |
 

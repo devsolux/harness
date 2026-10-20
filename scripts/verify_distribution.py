@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shlex
@@ -15,6 +16,8 @@ import tempfile
 import venv
 import zipfile
 from pathlib import Path, PurePosixPath
+
+import build_release
 
 
 def unique_object(pairs):
@@ -114,12 +117,24 @@ def verify(wheel: Path, sdist: Path, *, rebuild: bool) -> dict:
                 "docs/RELEASE.md",
             ):
                 checked(prefix + name in names, f"Required sdist source missing: {name}")
+            # The record of this verification names the sdist's own checksum, so it can
+            # only live next to the sdist, never inside it.
+            checked(
+                prefix + "evidence/distribution.json" not in names,
+                "The sdist must not contain its own verification record",
+            )
             archive.extractall(work / "sdist", filter="data")
         report["sdist_membership"] = "passed"
+        epoch = int(os.environ.get("SOURCE_DATE_EPOCH", build_release.SOURCE_DATE_EPOCH))
+        checked(
+            build_release.normalized_sdist(sdist, epoch) == sdist.read_bytes(),
+            "The sdist is not in its reproducible form (build_release.normalized_sdist)",
+        )
+        report["sdist_reproducible_form"] = True
         if rebuild:
             environment = dict(os.environ)
             environment.pop("PYTHONPATH", None)
-            environment.setdefault("SOURCE_DATE_EPOCH", "1792368000")
+            environment.setdefault("SOURCE_DATE_EPOCH", str(build_release.SOURCE_DATE_EPOCH))
             result = subprocess.run(
                 [
                     sys.executable,
@@ -285,9 +300,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--wheel", required=True, type=Path)
     parser.add_argument("--sdist", required=True, type=Path)
     parser.add_argument("--rebuild-sdist", action="store_true")
+    parser.add_argument(
+        "--evidence",
+        type=Path,
+        help="Also write the report with the SHA-256 of exactly these artifacts here",
+    )
     args = parser.parse_args(argv)
     report = verify(args.wheel.resolve(), args.sdist.resolve(), rebuild=args.rebuild_sdist)
     print(json.dumps(report, indent=2, sort_keys=True))
+    if args.evidence is not None:
+        # Keyed like SHA256SUMS, which `make check` compares with this record.
+        artifacts = {
+            f"dist/{path.name}": hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in (args.wheel, args.sdist)
+        }
+        record = {"artifacts": artifacts, **dict(sorted(report.items()))}
+        args.evidence.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return 0
 
 

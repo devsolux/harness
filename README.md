@@ -411,9 +411,9 @@ Linux workspace image, including the Linux-only sandbox tests. `dist` and
 | Check | Latest recorded result |
 | --- | --- |
 | `make check` | 14/14 checks passed |
-| `make test-all` (macOS arm64) | 245 run, 236 passed, 9 Linux-only skips |
+| `make test-all` (macOS arm64) | 249 run, 240 passed, 9 Linux-only skips |
 | `make test-host` | 6/6 real-CLI fidelity probes, both hosts and both authentication modes |
-| `make docker-test` (Linux workspace image) | 246 run, 246 passed, 0 skipped |
+| `make docker-test` (Linux workspace image) | 250 run, 250 passed, 0 skipped |
 | `harness-docker build` (installed wheel, macOS arm64) | Image built; label identical to `make docker-build` |
 | Hosted CI (ubuntu-24.04) | Run 39336264264: all three jobs passed |
 

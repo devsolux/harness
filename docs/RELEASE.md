@@ -71,17 +71,29 @@ From a reviewed source checkout and pinned development environment:
 make setup
 make check
 make test test-host
-make build verify-build package source skill
+make build verify-build
 make dist verify-dist
+make package source skill
 make release-status
 ```
 
 The builder accepts a new external destination, uses a positive source
 inventory, excludes transient data, builds with the
-declared exact tooling, and writes `SHA256SUMS`. The verifier uses a fresh venv
+declared exact tooling, rewrites the sdist into its reproducible form, and writes
+`SHA256SUMS`. The wheel builder clamps member times to `SOURCE_DATE_EPOCH`; the
+sdist is rewritten with sorted members, that time on every member, owner 0 without
+user or group names, modes 0644/0755 (the executable bit kept), and a gzip header
+without name or time, so the same sources give byte-identical artifacts and an
+unchanged `SHA256SUMS`. The verifier uses a fresh venv
 without network dependency installation, changes to an unrelated directory with
 a synthetic hostile `.env`, runs both deterministic
-demo modes, checks truthful doctor failure, and rebuilds a wheel from the sdist.
+demo modes, checks truthful doctor failure, rebuilds a wheel from the sdist, checks
+that the sdist is in its reproducible form, and writes `evidence/distribution.json`
+with the SHA-256 of exactly the artifacts it verified. That record is excluded from
+the sdist, which cannot contain its own checksum, and `make check` requires it to
+match `SHA256SUMS`. `make release` runs `verify-dist` before `source`, so the source
+archive holds the record of the build it accompanies, and a second `make release` of
+an unchanged tree leaves every artifact, `SHA256SUMS` and the record byte-identical.
 Development pins identify the exact tested tools; they are not a hash-locked
 supply-chain attestation.
 

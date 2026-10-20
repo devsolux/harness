@@ -8,15 +8,21 @@ outside this checkout. This command never installs, publishes, tags, or deploys.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
+import io
 import os
 import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# The fixed build time of every artifact; the wheel builder clamps to it, and the sdist
+# is rewritten to it (normalized_sdist), so identical sources give identical bytes.
+SOURCE_DATE_EPOCH = 1792368000
 SOURCE_FILES = (
     "pyproject.toml",
     "MANIFEST.in",
@@ -94,6 +100,43 @@ def clean_source(destination: Path) -> int:
     return copied
 
 
+def normalized_sdist(path: Path, epoch: int = SOURCE_DATE_EPOCH) -> bytes:
+    """The sdist at ``path`` in its reproducible form; its contents are unchanged.
+
+    ``python -m build`` records each file's checkout mtime, the build time for every
+    directory and PKG-INFO, the building account's uid, gid and names, filesystem order,
+    and the archive's own name and time in the gzip header, so identical sources gave a
+    different sdist on every build. Kept: every member's name, type, contents and
+    executable bit. Fixed: sorted order, ``epoch`` as every time, owner 0 without names,
+    modes 0644/0755, PAX extended headers only where a field needs one, and a gzip
+    header without name or time.
+    """
+    entries: list[tuple[tarfile.TarInfo, bytes | None]] = []
+    with tarfile.open(path, "r:gz") as source:
+        for member in sorted(source.getmembers(), key=lambda item: item.name):
+            if not (member.isfile() or member.isdir()):
+                raise ValueError(f"The sdist may hold only files and directories: {member.name}")
+            data = None
+            if member.isfile():
+                handle = source.extractfile(member)
+                assert handle is not None
+                data = handle.read()
+            info = tarfile.TarInfo(member.name)
+            info.type = member.type
+            info.mode = 0o755 if member.isdir() or member.mode & 0o111 else 0o644
+            info.mtime = epoch
+            info.uid = info.gid = 0
+            info.uname = info.gname = ""
+            info.size = 0 if data is None else len(data)
+            entries.append((info, data))
+    buffer = io.BytesIO()
+    with gzip.GzipFile(filename="", mode="wb", fileobj=buffer, mtime=0, compresslevel=9) as packed:
+        with tarfile.open(fileobj=packed, mode="w", format=tarfile.PAX_FORMAT) as archive:
+            for info, data in entries:
+                archive.addfile(info, None if data is None else io.BytesIO(data))
+    return buffer.getvalue()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -110,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     count = clean_source(source)
     environment = dict(os.environ)
     environment.pop("PYTHONPATH", None)
-    environment.setdefault("SOURCE_DATE_EPOCH", "1792368000")
+    epoch = int(environment.setdefault("SOURCE_DATE_EPOCH", str(SOURCE_DATE_EPOCH)))
     subprocess.run(
         [
             sys.executable,
@@ -126,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
         env=environment,
         check=True,
     )
+    for sdist in (source / "dist").glob("*.tar.gz"):
+        sdist.write_bytes(normalized_sdist(sdist, epoch))
     artifacts = sorted((source / "dist").iterdir())
     sums = "".join(
         f"{hashlib.sha256(path.read_bytes()).hexdigest()}  dist/{path.name}\n"

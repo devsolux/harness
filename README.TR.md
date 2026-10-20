@@ -424,9 +424,9 @@ için kurallar [AGENTS.md](AGENTS.md) içindedir.
 | Denetim | Son kaydedilen sonuç |
 | --- | --- |
 | `make check` | 14/14 denetim geçti |
-| `make test-all` (macOS arm64) | 245 çalıştı, 236 geçti, 9 Linux'a özgü atlandı |
+| `make test-all` (macOS arm64) | 249 çalıştı, 240 geçti, 9 Linux'a özgü atlandı |
 | `make test-host` | 6/6 gerçek CLI sadakat yoklaması, iki ana makine ve iki kimlik doğrulama modu |
-| `make docker-test` (Linux çalışma alanı imajı) | 246 çalıştı, 246 geçti, 0 atlandı |
+| `make docker-test` (Linux çalışma alanı imajı) | 250 çalıştı, 250 geçti, 0 atlandı |
 | `harness-docker build` (kurulu wheel, macOS arm64) | İmaj oluşturuldu; etiket `make docker-build` ile aynı |
 | Barındırılan CI (ubuntu-24.04) | Çalıştırma 39336264264: üç işin tümü geçti |
 

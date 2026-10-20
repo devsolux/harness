@@ -5,6 +5,37 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Reproducible sdist (this revision)
+
+- `make dist` gave a different sdist on every build although its contents were
+  byte-identical: `python -m build` stored each file's checkout mtime, the build time
+  for every directory and `PKG-INFO`, the building account's uid, gid and user and
+  group names (the maintainer's local account name was in every sdist), filesystem
+  order, and the archive's name and time in the gzip header. `scripts/build_release.py`
+  now rewrites the sdist (`normalized_sdist`): sorted members, `SOURCE_DATE_EPOCH` on
+  every member, owner 0 without names, modes 0644/0755 keeping the executable bit, PAX
+  extended headers only where needed, and a gzip header without name or time. Two
+  consecutive `make dist` runs now give byte-identical wheel and sdist, so a local
+  release no longer rewrites `SHA256SUMS`; the wheel was already reproducible and is
+  unchanged.
+- `evidence/distribution.json` names the sdist's own checksum, so it is excluded from
+  the sdist (`MANIFEST.in`). `make verify-dist` writes it (`--evidence`) for exactly the
+  artifacts it verified, checks that the sdist holds no such record and is in its
+  reproducible form (`sdist_reproducible_form`), and `make check` (`release_identity`)
+  refuses a `SHA256SUMS` that names other artifacts than the record.
+- `make release` runs `dist verify-dist` before `package source skill`, so the source
+  zip packs the record of the build it accompanies; before, the first release zipped
+  the previous record and only a second run caught up.
+- New `tests/test_release_artifacts.py`: two archives differing in member times, order,
+  owner, modes and gzip header normalize to the same bytes, keep names, contents and
+  executable bits, stay a fixed point, and refuse links; the record stays outside the
+  sdist.
+- Verified on this Mac: two consecutive `make dist` runs of one tree gave identical
+  `SHA256SUMS` (wheel unchanged from the previous release); `make verify-dist` wrote
+  the record with `sdist_reproducible_form` true; `make check` 14/14; `make test` 243
+  run, 234 passed, 9 skipped; `make test-all` 249 run, 240 passed, 9 Linux-only skips;
+  `make docker-test` 250 run, 250 passed, 0 skipped.
+
 ### Installed users, model selection and accuracy (this revision)
 
 - `harness doctor` and the `evaluate`/`refine` refusals point an installed user at

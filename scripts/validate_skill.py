@@ -281,7 +281,23 @@ def check_release_identity() -> str:
     if status != 0 or report["problems"]:
         raise CheckFailure("release-status.json: " + "; ".join(report["problems"]))
     blocked = [gate["id"] for gate in report["outstanding_gates"]]
-    return f"versions agree; release_ready={report['release_ready']}; outstanding={blocked}"
+    # Both name the same build: `make dist` writes SHA256SUMS, `make verify-dist` the record.
+    sums = {
+        name: digest
+        for digest, name in (
+            line.split() for line in (ROOT / "SHA256SUMS").read_text().splitlines() if line.strip()
+        )
+    }
+    recorded = json.loads((ROOT / "evidence" / "distribution.json").read_text())["artifacts"]
+    if sums != recorded:
+        raise CheckFailure(
+            "SHA256SUMS and evidence/distribution.json name different artifacts; run "
+            "make dist verify-dist"
+        )
+    return (
+        f"versions agree; release_ready={report['release_ready']}; outstanding={blocked}; "
+        "SHA256SUMS matches evidence/distribution.json"
+    )
 
 
 def check_scenarios() -> str:
