@@ -35,7 +35,18 @@ missing provenance; public distribution remains gated on that review.
 
 Use the provided wheel or a wheel from a trusted, published release. Verify
 its checksum against that exact release's `SHA256SUMS` before installing.
-Inspect the checksum file and ensure it names the expected wheel:
+Inspect the checksum file and ensure it names the expected wheel. The published
+wheel and its `SHA256SUMS` are the assets of the `v1.0.0` release of the public
+plugin repository
+[devsolux/harness-plugin](https://github.com/devsolux/harness-plugin/releases/tag/v1.0.0);
+download both into an empty directory first:
+
+```bash
+curl -fLO https://github.com/devsolux/harness-plugin/releases/download/v1.0.0/harness-1.0.0-py3-none-any.whl
+curl -fLO https://github.com/devsolux/harness-plugin/releases/download/v1.0.0/SHA256SUMS
+```
+
+Then verify and install (on macOS use `shasum -a 256 -c SHA256SUMS`):
 
 ```bash
 sha256sum --check SHA256SUMS
@@ -60,16 +71,9 @@ unspecified package index. The name alone does not identify the reviewed
 artifact. For a development build, use the repository's documented build
 checks and install the resulting wheel after verification.
 
-After the target repository and protected `v1.0.0` tag are published and
-verified, an alternative is:
-
-```bash
-uv tool install --python 3.12 'git+https://github.com/devsolux/harness.git@v1.0.0'
-```
-
-A verified wheel hash or full release commit provides stronger pinning than a
-tag alone. A missing release must not silently become an installation from
-`main`.
+The source repository is private, so there is no Git installation alternative.
+A missing release must not silently become an installation from a branch or a
+package index.
 
 ## Run on macOS or without Bubblewrap: the Linux workspace image
 
@@ -270,7 +274,7 @@ make install-claude-local
 make install-codex-local
 ```
 
-`stage-marketplace` copies both catalogs and the exact seven-file payload to
+`stage-marketplace` copies both catalogs and the exact ten-file payload to
 `${XDG_DATA_HOME:-~/.local/share}/harness/marketplace` (override with
 `LOCAL_MARKETPLACE=...`) and refuses destinations inside the checkout. Recorded
 behavior with disposable host homes ([host-fidelity.json](../evidence/host-fidelity.json)):
@@ -301,17 +305,19 @@ setup workflow. Record the actual CLI versions in release evidence.
 
 ## Public marketplace commands
 
-These are the intended public commands **after** the `devsolux/harness`
-repository and matching release payload have been published and native host
-installation has passed:
+The source repository `devsolux/harness` stays private. These are the intended
+public commands **after** the public plugin repository `devsolux/harness-plugin`
+(written by `make public-plugin`, see
+[RELEASE.md](RELEASE.md#marketplace-publication)) and its matching release have been
+published and native host installation has passed:
 
 ```bash
 # Claude Code
-claude plugin marketplace add https://github.com/devsolux/harness
+claude plugin marketplace add https://github.com/devsolux/harness-plugin
 claude plugin install harness@devsolux-harness
 
 # Codex CLI
-codex plugin marketplace add devsolux/harness
+codex plugin marketplace add devsolux/harness-plugin
 codex plugin add harness@devsolux-harness
 ```
 

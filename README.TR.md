@@ -383,18 +383,26 @@ Tam [güvenlik modelini](docs/SECURITY.md) ve [mimariyi](docs/ARCHITECTURE.md) o
 ## Claude Code ve Codex için eklenti
 
 Eklenti, ana makineye özgü manifestlerle tek bir paylaşılan `setup` / `refine` /
-`review` Skill yükü taşır. **Bunlar amaçlanan herkese açık kurulum komutlarıdır;
-herkese açık bir sürüm yayımlanmadı veya doğrulanmadı:**
+`review` Skill yükü taşır. Kaynak deposu özeldir: eklenti, `v1.0.0` sürümü çalışma
+zamanı wheel dosyasını ve `SHA256SUMS` dosyasını taşıyan ayrı ve herkese açık
+[devsolux/harness-plugin](https://github.com/devsolux/harness-plugin) deposundan
+yayımlanır. **Bunlar amaçlanan herkese açık kurulum komutlarıdır; herkese açık bir sürüm
+yayımlanmadı veya doğrulanmadı:**
 
 ```bash
 # Claude Code (doğrulanmış herkese açık bir sürümden sonra)
-claude plugin marketplace add https://github.com/devsolux/harness
+claude plugin marketplace add https://github.com/devsolux/harness-plugin
 claude plugin install harness@devsolux-harness
 
 # Codex CLI (doğrulanmış herkese açık bir sürümden sonra)
-codex plugin marketplace add devsolux/harness
+codex plugin marketplace add devsolux/harness-plugin
 codex plugin add harness@devsolux-harness
 ```
+
+`make public-plugin`, bu deponun içeriğini ve sürüm dosyalarını checkout dışına yazar
+ve doğrular. Bunların yayımlanması ve eklentinin Claude ile OpenAI eklenti dizinlerine
+gönderilmesi elle yapılan adımlardır; bkz.
+[RELEASE.md](docs/RELEASE.md#marketplace-publication).
 
 Bir checkout'tan, `make install-claude-local` ve `make install-codex-local` önce
 checkout dışında kendi kendine yeten bir marketplace hazırlar

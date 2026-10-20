@@ -1,7 +1,7 @@
 {
   "artifacts": {
-    "dist/harness-1.0.0-py3-none-any.whl": "da8f932a96b506da3c72b9ef36b7f5f09acbb153e787ebf8a6d420c36e90f947",
-    "dist/harness-1.0.0.tar.gz": "55bfeb7d93e4ef617539135f3fcef06ef629fb03c8f9f3367a5f850765f10c9a"
+    "dist/harness-1.0.0-py3-none-any.whl": "8b95aaade2e17a0c89d7ed00cdac28b74153402be94803bc711b7f56f755ae09",
+    "dist/harness-1.0.0.tar.gz": "7ebcdc28616ce1f8f44f185b2ac8118092f440146f95e96073a9795e70557a0b"
   },
   "demo_parallel": {
     "command": "demo",

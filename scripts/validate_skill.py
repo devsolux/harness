@@ -31,6 +31,9 @@ PAYLOAD = {
     ".claude-plugin/plugin.json",
     "plugin.json",
     "LICENSE",
+    "README.md",
+    "assets/composer-icon.svg",
+    "assets/logo.svg",
     "references/runtime-setup.md",
     "skills/setup/SKILL.md",
     "skills/refine/SKILL.md",
@@ -47,6 +50,7 @@ DOCUMENTS = (
     "docs",
     "examples/instruction-policy/README.md",
     "plugins/harness",
+    "plugins/public-repository-README.md",
 )
 
 
@@ -123,6 +127,7 @@ def check_plugin_manifests() -> str:
     onboarding = manifest["extensions"]["com.openai"]["onboardingSkill"]
     if not (PLUGIN / onboarding).resolve().is_relative_to(PLUGIN):
         raise CheckFailure("Codex onboarding Skill escapes the plugin payload")
+    _check_openai_listing(manifest["extensions"]["com.openai"])
     claude_catalog = _json(ROOT / ".claude-plugin/marketplace.json")
     codex_catalog = _json(ROOT / ".agents/plugins/marketplace.json")
     if claude_catalog["name"] != codex_catalog["name"]:
@@ -131,7 +136,45 @@ def check_plugin_manifests() -> str:
     codex_source = (ROOT / codex_catalog["plugins"][0]["source"]["path"]).resolve()
     if claude_source != PLUGIN or codex_source != PLUGIN:
         raise CheckFailure("Both catalogs must resolve to the one shared plugin payload")
-    return f"schema-valid manifests and catalogs for harness {version}"
+    return (
+        f"schema-valid manifests and catalogs for harness {version}; desktop-only OpenAI "
+        "listing within the directory limits"
+    )
+
+
+# The OpenAI plugin directory's listing limits (developers.openai.com/plugins/deploy/submission).
+_LISTING_LIMITS = {"displayName": 30, "shortDescription": 30, "longDescription": 4000,
+                   "developerName": 80}
+
+
+def _check_openai_listing(openai: dict) -> None:
+    """The desktop-only, Skills-only listing OpenAI reviews from the portable manifest."""
+    if openai.get("requires_local_executor") is not True:
+        raise CheckFailure("Harness runs local programs: set requires_local_executor to true")
+    interface = openai.get("interface", {})
+    for field, limit in _LISTING_LIMITS.items():
+        if not 0 < len(interface.get(field, "")) <= limit:
+            raise CheckFailure(f"OpenAI listing {field} must have 1-{limit} characters")
+    if not interface.get("category"):
+        raise CheckFailure("OpenAI listing needs a category")
+    prompts, capabilities = interface.get("defaultPrompt", []), interface.get("capabilities", [])
+    if len(prompts) > 3 or any(not 0 < len(prompt) <= 128 for prompt in prompts):
+        raise CheckFailure("OpenAI listing allows up to 3 default prompts of 1-128 characters")
+    if len(capabilities) > 20 or any(not 0 < len(item) <= 120 for item in capabilities):
+        raise CheckFailure("OpenAI listing allows up to 20 capabilities of 1-120 characters")
+    for field in ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"):
+        if field in interface and not interface[field].startswith("https://"):
+            raise CheckFailure(f"OpenAI listing {field} must be an https URL")
+    for field in ("logo", "composerIcon"):
+        relative = interface.get(field, "")
+        icon = (PLUGIN / relative).resolve()
+        if not relative.startswith("./assets/") or not icon.is_relative_to(PLUGIN):
+            raise CheckFailure(f"OpenAI listing {field} must be a path below ./assets/")
+        if not icon.is_file() or icon.stat().st_size > 5 * 1024 * 1024:
+            raise CheckFailure(f"OpenAI listing {field} is missing or larger than 5 MiB")
+        match = re.search(r'viewBox="0 0 (\d+) (\d+)"', icon.read_text(encoding="utf-8"))
+        if icon.suffix != ".svg" or not match or match[1] != match[2] or int(match[1]) < 48:
+            raise CheckFailure(f"OpenAI listing {field} must be a square SVG of at least 48 px")
 
 
 def check_plugin_payload() -> str:
@@ -151,6 +194,11 @@ def check_plugin_payload() -> str:
         )
     if (PLUGIN / "LICENSE").read_bytes() != (ROOT / "LICENSE").read_bytes():
         raise CheckFailure("plugins/harness/LICENSE differs from the root LICENSE")
+    # The Claude directory lists the plugin README and blocks one under 40 words, not
+    # counting code blocks.
+    prose = re.sub(r"```.*?```", "", (PLUGIN / "README.md").read_text(encoding="utf-8"), flags=re.S)
+    if len(prose.split()) < 40:
+        raise CheckFailure("plugins/harness/README.md needs at least 40 words outside code blocks")
     return f"exact {len(PAYLOAD)}-file payload without links or executable files"
 
 

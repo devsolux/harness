@@ -12,7 +12,18 @@ environment, not the user's application environment. Prepare an absolute path
 to a reviewed `harness-1.0.0-py3-none-any.whl` and verify its SHA-256 against the
 matching, trusted release checksum before asking for installation approval.
 
-For example, after obtaining that wheel and verifying its checksum:
+The published wheel and its checksum file are assets of the `v1.0.0` release of
+the public plugin repository, https://github.com/devsolux/harness-plugin. With the
+user's approval for the download, fetch both into a new, empty directory and
+verify the wheel there (on macOS use `shasum -a 256 -c SHA256SUMS`):
+
+```bash
+curl -fLO https://github.com/devsolux/harness-plugin/releases/download/v1.0.0/harness-1.0.0-py3-none-any.whl
+curl -fLO https://github.com/devsolux/harness-plugin/releases/download/v1.0.0/SHA256SUMS
+sha256sum -c SHA256SUMS
+```
+
+A failed or missing checksum line stops the setup. Then install the verified wheel:
 
 ```bash
 uv tool install --python 3.12 /absolute/path/to/harness-1.0.0-py3-none-any.whl
@@ -28,17 +39,12 @@ or replacing an existing runtime also needs the user's authorization if it
 was not already given. Do not install an unrelated package named `harness`
 from a public package index.
 
-Use a full verified release commit or a wheel hash for release reproducibility.
-The planned tag `v1.0.0` is not evidence of publication. Only after the
-repository and protected tag have actually been published and verified may a
-user choose the Git installation alternative:
-
-```bash
-uv tool install --python 3.12 'git+https://github.com/devsolux/harness.git@v1.0.0'
-```
-
-Never replace a missing release with `main`, an arbitrary branch, or an
-unverified wheel. If version `1.0.0` is unavailable, report that prerequisite.
+Use the wheel's hash for release reproducibility. The planned release `v1.0.0`
+is not evidence of publication: a missing release or a download error means the
+runtime is unavailable. The source repository is private, so there is no Git
+installation alternative. Never replace a missing release with a branch, a
+package index lookup, or an unverified wheel. If version `1.0.0` is
+unavailable, report that prerequisite.
 
 ## Hosts without a Linux sandbox
 

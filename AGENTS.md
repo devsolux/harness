@@ -23,6 +23,13 @@ instructions and a document disagree, fix the document in the same change.
 - `make dist`, `make package` / `source` / `skill` and `make release` only build
   and verify locally and publish nothing. Run them for verification; their output
   is not a release.
+- The source repository stays private; the plugin is published from the separate
+  public repository `devsolux/harness-plugin`, whose `v1.0.0` release carries the
+  wheel. `make public-plugin` (after `make release`) only writes that repository's
+  tree to `PUBLIC_PLUGIN_DIR` and its release assets to `PUBLIC_RELEASE_DIR`,
+  outside the checkout, and validates them. Agents never create, push or release
+  that repository and never submit to the Claude or OpenAI plugin directories; the
+  maintainer does each step by hand (docs/RELEASE.md).
 - The only outward-facing action an agent may take is to commit and push `main`
   with `make github-push`, and only when the user asks for it in the current
   conversation. One approval covers one push.
@@ -91,6 +98,7 @@ instructions and a document disagree, fix the document in the same change.
 | `make dist` / `make verify-dist` | Clean wheel + sdist outside the checkout; installed-wheel verification. |
 | `make release-status` | Outstanding release gates. Never edit gates to make this pass. |
 | `make github-pull` / `make github-push` | Fast-forward `main` / commit everything and push `main`; push only when the user asks. |
+| `make public-plugin` | Write the public plugin repository and its release assets outside the checkout and validate them; publishes nothing. |
 | `make github-workflow` | Start one hosted CI run of `origin/main`; only when the user asks (uses Actions minutes). |
 
 ## Safety rules (non-negotiable)
@@ -122,7 +130,11 @@ instructions and a document disagree, fix the document in the same change.
 
 - `plugins/harness/LICENSE` and both manifest `version` fields are generated: edit
   the root `LICENSE` or `pyproject.toml`, then run `make build`. The plugin payload
-  is exactly seven files. The project ships no `NOTICE` file.
+  is exactly ten files; its `README.md` is the Claude directory listing and must name
+  everything the plugin runs, sends and fetches, and the root `plugin.json` carries the
+  desktop-only OpenAI listing (`requires_local_executor`, the `interface` fields within
+  the directory's limits, the two `assets/` icons), which `make check` enforces. `plugins/public-repository-README.md`
+  becomes the public repository's root README. The project ships no `NOTICE` file.
 - Versions must agree everywhere (runtime, `pyproject.toml`, both plugin manifests,
   `release-status.json`); `make check` enforces it.
 - Keep `README.md`, `README.DE.md` and `README.TR.md` factually identical; update

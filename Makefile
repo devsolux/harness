@@ -14,6 +14,10 @@ endif
 # Local installs register this self-contained copy, so the plugin keeps loading after
 # the checkout moves (Claude Code stops loading a local marketplace whose source vanished).
 LOCAL_MARKETPLACE ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/harness/marketplace
+# The public plugin repository (devsolux/harness-plugin) and its release assets are
+# written beside the checkout; publishing them is the maintainer's manual step.
+PUBLIC_PLUGIN_DIR ?= $(abspath ../harness-plugin)
+PUBLIC_RELEASE_DIR ?= $(abspath ../harness-plugin-release)
 
 # Distribution identity: install with $(PLUGIN)@$(MARKETPLACE).
 PLUGIN := harness
@@ -27,7 +31,7 @@ GIT_REMOTE_SSH ?= git@github.com:$(GITHUB_FULL).git
 
 .PHONY: help setup doctor check lint test test-host test-all \
 	build verify-build package source skill dist verify-dist release-status \
-	release-ready probe-hosts stage-marketplace release clean \
+	release-ready probe-hosts stage-marketplace public-plugin release clean \
 	repo-access install-claude install-codex update-claude update-codex install-claude-local install-codex-local validate-host \
 	docker-build docker-doctor docker-test docker-probe-hosts docker-shell
 
@@ -59,6 +63,8 @@ help:
 	  '  stage-marketplace  Copy a self-contained marketplace to $$(LOCAL_MARKETPLACE)' \
 	  '  install-claude-local / install-codex-local  Install from the staged local marketplace' \
 	  '  validate-host   Run strict Claude CLI validation; absence is an error' \
+	  '  public-plugin   Write the public plugin repository to $$(PUBLIC_PLUGIN_DIR) and its' \
+	  '                  release assets to $$(PUBLIC_RELEASE_DIR); validate strictly; NO publishing' \
 	  '' \
 	  'Linux workspace image (Docker; for macOS and hosts without Bubblewrap):' \
 	  '  docker-build    Build harness:$(VERSION) and harness:$(VERSION)-dev locally from the dist/ wheel' \
@@ -191,6 +197,13 @@ install-codex-local: stage-marketplace
 validate-host: verify-build
 	claude plugin validate --strict .
 	claude plugin validate --strict plugins/$(PLUGIN)
+
+# Run after make release: the release assets are the wheel that verify-dist recorded.
+public-plugin: verify-build
+	$(PYTHON) scripts/build_plugin.py --public-repo "$(PUBLIC_PLUGIN_DIR)"
+	$(PYTHON) scripts/build_plugin.py --release-assets "$(PUBLIC_RELEASE_DIR)"
+	claude plugin validate --strict "$(PUBLIC_PLUGIN_DIR)"
+	claude plugin validate --strict "$(PUBLIC_PLUGIN_DIR)/plugins/$(PLUGIN)"
 
 # -----------------------------------------------------------------------------
 # Linux workspace image — the unchanged runtime on Ubuntu 24.04 for hosts without

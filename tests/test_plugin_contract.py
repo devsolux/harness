@@ -80,7 +80,8 @@ class PluginContractTests(unittest.TestCase):
             self.assertEqual(manifest["name"], project["name"])
             self.assertEqual(manifest["version"], project["version"])
             self.assertEqual(manifest["license"], project["license"])
-            self.assertEqual(manifest["repository"], "https://github.com/devsolux/harness")
+            # The source repository is private; users reach the public plugin repository.
+            self.assertEqual(manifest["repository"], "https://github.com/devsolux/harness-plugin")
             self.assertTrue(manifest["description"])
             self.assertTrue(manifest["author"]["name"])
         self.assertEqual(claude["displayName"], "Harness")
@@ -99,6 +100,8 @@ class PluginContractTests(unittest.TestCase):
             "skills",
             "references",
             "LICENSE",
+            "README.md",
+            "assets",
         }
         self.assertLessEqual({path.name for path in PLUGIN.iterdir()}, allowed_top_level)
         self.assertEqual(
@@ -110,7 +113,7 @@ class PluginContractTests(unittest.TestCase):
             self.assertTrue(path.resolve().is_relative_to(PLUGIN.resolve()))
             if path.is_file():
                 self.assertTrue(
-                    path.name == "LICENSE" or path.suffix in {".md", ".json"}
+                    path.name == "LICENSE" or path.suffix in {".md", ".json", ".svg"}
                 )
         for manifest in (
             _json(PLUGIN / "plugin.json"),
@@ -120,7 +123,16 @@ class PluginContractTests(unittest.TestCase):
                 {"hooks", "mcpServers", "apps", "agents", "commands"}.isdisjoint(manifest)
             )
         extension = _json(PLUGIN / "plugin.json")["extensions"]["com.openai"]
-        self.assertEqual(set(extension), {"onboardingSkill", "interface"})
+        # Desktop-only: OpenAI lists the Skills-only plugin for local execution.
+        self.assertEqual(
+            set(extension),
+            {"onboardingSkill", "requires_local_executor", "interface", "publication"},
+        )
+        self.assertIs(extension["requires_local_executor"], True)
+        self.assertTrue(
+            {"hooks", "apps", "mcpServers"}.isdisjoint(extension),
+            "OpenAI's public directory refuses hooks and app references",
+        )
 
     def test_shared_skills_have_portable_frontmatter(self):
         skills = PLUGIN / "skills"

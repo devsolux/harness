@@ -5,6 +5,46 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### OpenAI desktop-only listing (this revision)
+
+- `plugins/harness/plugin.json` carries the OpenAI plugin directory listing in
+  `extensions.com.openai`: `requires_local_executor: true` (Harness runs local programs,
+  so OpenAI lists it as a desktop-only, Skills-only plugin), a subtitle cut to the
+  30-character limit, a long description, capabilities, default prompts, website and
+  support URLs of the public plugin repository, a brand color, `logo` and `composerIcon`,
+  and `publication.release_notes`.
+- Two original square SVG icons in `plugins/harness/assets/`; the plugin payload is now
+  ten files, and the plugin README shows the logo.
+- `make check` enforces the listing: the local-executor flag, the directory's field limits,
+  https URLs, and icons that are square SVGs of at least 48 px below `./assets/`.
+  `tests/test_plugin_contract.py` states the extension keys, including that no hooks or app
+  references are declared, which the public directory refuses.
+- docs/RELEASE.md: the OpenAI steps now list what is prepared and what stays manual
+  (identity verification, allowlisting through an OpenAI representative, the Skills-only
+  ZIP upload). Review test cases and a demo recording are needed only for MCP review, not
+  for this Skills-only plugin.
+
+### Public plugin repository for the marketplaces (this revision)
+
+- The source repository stays private; the plugin is published from the separate public
+  repository `devsolux/harness-plugin`, whose `v1.0.0` release is to carry the wheel and
+  a `SHA256SUMS` naming it. Both manifests' `repository` now name it, and
+  `references/runtime-setup.md` and docs/INSTALL.md download the wheel from that release
+  and verify it; the Git installation from the private repository is gone.
+- The plugin payload gains `plugins/harness/README.md`, the Claude directory listing, and names everything the plugin runs, sends and fetches. `make check` blocks a
+  README under 40 words outside code blocks, as the directory does.
+- `make public-plugin` (`scripts/build_plugin.py --public-repo` and `--release-assets`)
+  writes the public repository's tree (both catalogs, the payload,
+  `plugins/public-repository-README.md` as its README, the LICENSE, a `.gitignore`) and
+  the release assets outside the checkout, refuses entries it does not write except
+  `.git`, accepts only the wheel that `SHA256SUMS` and `evidence/distribution.json` both
+  record, and validates the result with `claude plugin validate --strict`. It publishes
+  nothing. `tests/test_public_plugin.py` states the contract.
+- docs/RELEASE.md: the manual marketplace steps for the maintainer (public repository,
+  release, clean-host check, Claude directory, and what the OpenAI desktop-only listing
+  still needs). AGENTS.md, README.md, README.DE.md and README.TR.md name the public
+  repository. `release-status.json` is unchanged.
+
 ### Agent workflow (this revision)
 
 - AGENTS.md: run `make release` before every `make github-push` (which rebuilds none

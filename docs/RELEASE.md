@@ -113,6 +113,75 @@ other than `main` (`GITHUB_COMMIT_FILE` supplies a multi-line message), and the
 workflow runs only when dispatched with `make github-workflow`, which runs
 `gh workflow run ci.yml --ref main` against the pushed `origin/main`.
 
+## Marketplace publication
+
+The source repository `devsolux/harness` stays private. Users reach the plugin through
+the separate public repository `devsolux/harness-plugin`, which holds only both
+catalogs, the ten-file plugin payload, a root README
+(`plugins/public-repository-README.md`) and the LICENSE. Its `v1.0.0` release carries
+the wheel and a `SHA256SUMS` that names it. The wheel is pure Python, so everyone who
+downloads it can read the runtime; what stays private is the history, the tests, the
+evidence and the development tooling. Both directories need a public source: the
+Claude directory can review a private repository but publishes only a public one, and
+a submission's repository and folder cannot change later, so submit from
+`devsolux/harness-plugin`, never from the private repository.
+
+Agents only run `make public-plugin`. Every later step is the maintainer's, by hand.
+
+1. **Build and export.** Run `make release`, then `make public-plugin`. It writes the
+   repository tree to `PUBLIC_PLUGIN_DIR` (default `../harness-plugin`) and the release
+   assets to `PUBLIC_RELEASE_DIR` (default `../harness-plugin-release`), refuses a
+   destination that holds anything it does not write (a `.git` directory excepted, so a
+   checkout of the public repository is updated in place), accepts only the wheel that
+   `SHA256SUMS` and `evidence/distribution.json` both record, and runs
+   `claude plugin validate --strict` on the repository and on the plugin folder.
+2. **Create the public repository.** In `PUBLIC_PLUGIN_DIR`, initialize `main`, commit
+   the tree and create `devsolux/harness-plugin` as a public repository from it
+   (`gh repo create devsolux/harness-plugin --public --source=. --remote=origin --push`).
+   Review the tree first: it must contain nothing but the exported files.
+3. **Release the runtime.** Create the `v1.0.0` release of `devsolux/harness-plugin` with
+   exactly the two files in `PUBLIC_RELEASE_DIR`, then download both from the release
+   into an empty directory and check them with `sha256sum -c SHA256SUMS`.
+4. **Verify clean hosts.** On a host without this checkout, add the marketplace with
+   `claude plugin marketplace add https://github.com/devsolux/harness-plugin`, install
+   `harness@devsolux-harness`, and do the same with Codex. Record the result as evidence
+   for the `clean_host_plugins` gate; the export itself closes no gate.
+5. **Claude directory.** On a paid Claude plan, open
+   [claude.ai/directory/manage](https://claude.ai/directory/manage), select **Submit
+   new** and **Plugin bundle**, and enter repository `devsolux/harness-plugin`, plugin
+   path `plugins/harness` and the tracked branch `main`. **Validate**, fix every
+   blocking finding in the private repository, export and push again, then complete the
+   listing, data handling and compliance steps and submit. The compliance
+   acknowledgements include the right to distribute the code, which the open
+   `source_rights` review must settle first. A generic or brand-like name such as
+   `harness` can be held for a reviewer; a hold is not a rejection.
+6. **OpenAI plugin directory.** Harness runs local programs, so OpenAI lists it only
+   as a desktop-only, Skills-only plugin: it shows a **Desktop only** badge and installs
+   from the ChatGPT desktop app. The portable manifest `plugins/harness/plugin.json`
+   carries the listing in `extensions.com.openai`: `requires_local_executor: true`; the
+   `interface` fields within the directory's limits (display name and subtitle at most
+   30 characters, long description at most 4000, developer name at most 80; `make check`
+   enforces them), five capabilities, three default prompts, the public repository as
+   website and support URL, the brand color, and `logo` and `composerIcon` (square SVGs
+   in `assets/`; replace them with your own artwork if you have it); and
+   `publication.release_notes`. A Skills-only plugin needs no review test cases, demo
+   recording, privacy policy or terms of service, which OpenAI requires only for MCP
+   review; screenshots are optional and none is included. The maintainer's steps:
+   - Publish the public repository and its release first (steps 2 and 3): the listing's
+     URLs and the setup Skill's download point at them.
+   - In the OpenAI Platform, select the owning organization and project. Submitting
+     needs the owner role or Apps Management write access, and individual or business
+     identity verification. The directory shows the verified developer identity, so set
+     `developerName` to match it.
+   - Local execution is limited to approved partners: send the organization ID to your
+     OpenAI representative and wait for the allowlisting.
+   - In the plugin submission portal, select **Create plugin**, **Skills only** and
+     **Upload ZIP**, and upload `dist/harness-plugin-1.0.0.zip` from `make package`. Its
+     single folder `harness/` holds the portable manifest, whose inline
+     `extensions.com.openai` takes precedence over any compatibility manifest. Resolve
+     every validation and scan finding, review the listing, complete the policy
+     attestations and submit for review; after approval, publish from the portal.
+
 ## Official reference snapshots
 
 The implementation consulted the supplied plan and developer guide plus primary
@@ -120,6 +189,8 @@ documentation. Vendored schema provenance is recorded beside its test fixture.
 
 - [OpenAI plugin packaging](https://developers.openai.com/plugins/build/plugins)
 - [Claude plugin reference](https://code.claude.com/docs/en/plugins-reference)
+- [Submit a plugin to the Claude directory](https://claude.com/docs/plugins/submit) and its [pre-submission checklist](https://claude.com/docs/plugins/pre-submission-checklist)
+- [OpenAI plugin submission](https://developers.openai.com/plugins/deploy/submission) and [desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only)
 - [Bubblewrap source and security model](https://github.com/containers/bubblewrap)
 - [Checkout action v7.0.1](https://github.com/actions/checkout/commit/3d3c42e5aac5ba805825da76410c181273ba90b1)
 - [Setup Python action v7.0.0](https://github.com/actions/setup-python/commit/5fda3b95a4ea91299a34e894583c3862153e4b97)

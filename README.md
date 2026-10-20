@@ -369,18 +369,26 @@ Read the complete [security model](docs/SECURITY.md) and
 ## Plugin for Claude Code and Codex
 
 The plugin carries one shared `setup` / `refine` / `review` Skill payload with
-host-specific manifests. **These are the intended public install commands; no public
-release has been published or verified:**
+host-specific manifests. The source repository is private: the plugin is published
+from the separate public repository
+[devsolux/harness-plugin](https://github.com/devsolux/harness-plugin), whose `v1.0.0`
+release carries the runtime wheel and its `SHA256SUMS`. **These are the intended public
+install commands; no public release has been published or verified:**
 
 ```bash
 # Claude Code (after a verified public release)
-claude plugin marketplace add https://github.com/devsolux/harness
+claude plugin marketplace add https://github.com/devsolux/harness-plugin
 claude plugin install harness@devsolux-harness
 
 # Codex CLI (after a verified public release)
-codex plugin marketplace add devsolux/harness
+codex plugin marketplace add devsolux/harness-plugin
 codex plugin add harness@devsolux-harness
 ```
+
+`make public-plugin` writes that repository's tree and its release assets outside the
+checkout and validates them. Publishing them and submitting the plugin to the Claude and
+OpenAI plugin directories are manual steps; see
+[RELEASE.md](docs/RELEASE.md#marketplace-publication).
 
 From a checkout, `make install-claude-local` and `make install-codex-local` stage a
 self-contained marketplace outside the checkout first (`make stage-marketplace`). Both
