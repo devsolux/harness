@@ -217,10 +217,13 @@ DOCKER_BUILD_ARGS := $(if $(DOCKER_PLATFORM),--platform $(DOCKER_PLATFORM),) \
 	--build-arg HARNESS_VERSION=$(VERSION) \
 	--build-arg HARNESS_UID=$(DOCKER_UID) --build-arg HARNESS_GID=$(DOCKER_GID)
 
-# The image installs the wheel that dist just built, so the two cannot drift.
+# The image installs the wheel that dist just built, so the two cannot drift. Both
+# images carry that wheel's content digest, which harness-docker checks before every
+# run; installed users build the runtime image with `harness-docker build` instead.
 docker-build: dist
-	$(DOCKER) build $(DOCKER_BUILD_ARGS) --target runtime -t $(DOCKER_IMAGE) -f docker/Dockerfile .
-	$(DOCKER) build $(DOCKER_BUILD_ARGS) --target dev -t $(DOCKER_DEV_IMAGE) -f docker/Dockerfile .
+	labels="$$($(PYTHON) -m harness.project.docker_image dist/harness-$(VERSION)-py3-none-any.whl)" && \
+	$(DOCKER) build $(DOCKER_BUILD_ARGS) $$labels --target runtime -t $(DOCKER_IMAGE) -f harness/project/Dockerfile . && \
+	$(DOCKER) build $(DOCKER_BUILD_ARGS) $$labels --target dev -t $(DOCKER_DEV_IMAGE) -f harness/project/Dockerfile .
 	@echo "Built $(DOCKER_IMAGE) and $(DOCKER_DEV_IMAGE) locally. Nothing was published."
 
 docker-doctor:

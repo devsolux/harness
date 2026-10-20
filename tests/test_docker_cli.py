@@ -14,13 +14,14 @@ import json
 import os
 import re
 import shlex
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from harness import __version__
-from harness.project import docker_cli
+from harness.project import docker_cli, docker_image
 from harness.project.errors import HarnessError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -323,13 +324,36 @@ class WrapperCommandTests(unittest.TestCase):
         errors = io.StringIO()
         with (
             patch.object(docker_cli.shutil, "which", return_value="/usr/local/bin/docker"),
-            patch.object(docker_cli, "image_present", return_value=False),
+            patch.object(docker_image, "image_labels", return_value=None),
             patch.object(docker_cli.subprocess, "call", side_effect=AssertionError("ran")),
             contextlib.redirect_stderr(errors),
         ):
             status = docker_cli.main(self.evaluate_arguments()[:-1], self.environ)
         self.assertEqual(status, 3)
+        self.assertIn("never pulled", errors.getvalue())
+        self.assertIn("harness-docker build", errors.getvalue())
         self.assertIn("make docker-build", errors.getvalue())
+
+    def test_main_refuses_an_image_without_this_harness(self):
+        running = "sha256:" + "a" * 64
+        for labels, message in (
+            ({}, "does not record which Harness it contains"),
+            ({docker_image.DIGEST_LABEL: "sha256:" + "b" * 64}, "contains a different Harness"),
+        ):
+            output = io.StringIO()
+            with (
+                patch.object(docker_cli.shutil, "which", return_value="/usr/local/bin/docker"),
+                patch.object(docker_image, "image_labels", return_value=labels),
+                patch.object(docker_image, "running_digest", return_value=running),
+                patch.object(docker_cli.subprocess, "call", side_effect=AssertionError("ran")),
+                contextlib.redirect_stdout(output),
+            ):
+                status = docker_cli.main(self.evaluate_arguments(), self.environ)
+            self.assertEqual(status, 3)
+            error = json.loads(output.getvalue())["error"]
+            self.assertEqual(error["code"], "unsupported_environment")
+            self.assertIn(message, error["message"])
+            self.assertIn("harness-docker build", error["message"])
 
     def test_main_runs_the_engine_and_returns_its_exit_status(self):
         calls = []
@@ -338,20 +362,122 @@ class WrapperCommandTests(unittest.TestCase):
             calls.append(command)
             return 6
 
+        inspected = []
+
+        def labels(engine, image):
+            inspected.append((engine, image))
+            return {docker_image.DIGEST_LABEL: docker_image.running_digest()}
+
         with (
             patch.object(docker_cli.shutil, "which", return_value="/usr/local/bin/docker"),
-            patch.object(docker_cli, "image_present", return_value=True),
+            patch.object(docker_image, "image_labels", side_effect=labels),
             patch.object(docker_cli.subprocess, "call", side_effect=fake_call),
         ):
             status = docker_cli.main(self.evaluate_arguments(), self.environ)
         self.assertEqual(status, 6)
+        self.assertEqual(inspected, [("/usr/local/bin/docker", docker_cli.IMAGE)])
         self.assertEqual(calls[0][0], "/usr/local/bin/docker")
         self.assertEqual(calls[0][-1], "--json")
+
+    def fake_stage(self, digest: str):
+        staged = []
+
+        def stage(context):
+            staged.append(context)
+            (context / "dist").mkdir()
+            (context / "dist" / docker_image.WHEEL).write_bytes(b"wheel")
+            (context / "Dockerfile").write_text("FROM scratch AS runtime\n")
+            return digest
+
+        return staged, stage
+
+    def test_build_show_prints_the_runtime_build_and_runs_nothing(self):
+        digest = "sha256:" + "c" * 64
+        staged, stage = self.fake_stage(digest)
+        output = io.StringIO()
+        with (
+            patch.object(docker_image, "stage_context", side_effect=stage),
+            patch.object(docker_cli.subprocess, "call", side_effect=AssertionError("ran")),
+            patch.object(docker_cli.shutil, "which", side_effect=AssertionError("looked up")),
+            contextlib.redirect_stdout(output),
+        ):
+            status = docker_cli.main(["--show", "--image", "harness:mine", "build"], self.environ)
+        self.assertEqual(status, 0)
+        printed = shlex.split(output.getvalue())
+        context = staged[0]
+        self.assertEqual(
+            printed,
+            docker_image.build_command(
+                "docker", "harness:mine", context, digest, uid=os.getuid(), gid=os.getgid()
+            ),
+        )
+        self.assertEqual(printed[:4], ["docker", "build", "--target", "runtime"])
+        self.assertIn(f"{docker_image.DIGEST_LABEL}={digest}", printed)
+        self.assertFalse(context.exists())
+
+    def test_build_runs_the_engine_and_reports_the_image_it_built(self):
+        digest = "sha256:" + "d" * 64
+        staged, stage = self.fake_stage(digest)
+        calls = []
+
+        def fake_call(command, **kwargs):
+            calls.append((command, kwargs))
+            self.assertTrue((staged[0] / "dist" / docker_image.WHEEL).is_file())
+            return 0
+
+        output = io.StringIO()
+        with (
+            patch.object(docker_image, "stage_context", side_effect=stage),
+            patch.object(docker_cli.shutil, "which", return_value="/usr/local/bin/docker"),
+            patch.object(docker_cli.subprocess, "call", side_effect=fake_call),
+            contextlib.redirect_stdout(output),
+        ):
+            status = docker_cli.main(["build", "--json"], self.environ)
+        self.assertEqual(status, 0)
+        command, kwargs = calls[0]
+        self.assertEqual(command[:2], ["/usr/local/bin/docker", "build"])
+        self.assertIs(kwargs["stdout"], sys.stderr)
+        self.assertFalse(staged[0].exists())
+        self.assertEqual(
+            json.loads(output.getvalue()),
+            {
+                "command": "build",
+                "image": docker_cli.IMAGE,
+                "version": __version__,
+                "content_digest": digest,
+                "published": False,
+            },
+        )
+
+    def test_build_failures_and_refusals(self):
+        staged, stage = self.fake_stage("sha256:" + "e" * 64)
+        cases = (
+            (["build"], {"which": None}, 3, "is not on PATH"),
+            (["build"], {"call": 1}, 9, "was not built"),
+            (["build"], {"uid": 0}, 3, "non-root account"),
+            (["build", "--foo"], {}, 2, "takes only --json"),
+            (["--mount", "/tmp", "build"], {}, 2, "mounts nothing"),
+        )
+        for arguments, setup, status, message in cases:
+            errors = io.StringIO()
+            with (
+                patch.object(docker_image, "stage_context", side_effect=stage),
+                patch.object(
+                    docker_cli.shutil, "which", return_value=setup.get("which", "/usr/bin/docker")
+                ),
+                patch.object(docker_cli.subprocess, "call", return_value=setup.get("call", 0)),
+                patch.object(docker_cli.os, "getuid", return_value=setup.get("uid", 501)),
+                contextlib.redirect_stderr(errors),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(docker_cli.main(arguments, self.environ), status, arguments)
+            self.assertIn(message, errors.getvalue())
 
     def test_help_and_bad_wrapper_usage(self):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertEqual(docker_cli.main(["--help"], self.environ), 0)
+        self.assertIn("harness-docker build", output.getvalue())
         self.assertIn("make docker-build", output.getvalue())
         errors = io.StringIO()
         with contextlib.redirect_stderr(errors):
@@ -362,7 +488,7 @@ class WrapperCommandTests(unittest.TestCase):
 class WorkspaceImageContractTests(unittest.TestCase):
     """The image definition and Make targets keep the documented, fail-closed shape."""
 
-    dockerfile = (ROOT / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "harness" / "project" / "Dockerfile").read_text(encoding="utf-8")
 
     def test_base_image_and_host_clis_are_pinned(self):
         self.assertRegex(
@@ -422,6 +548,32 @@ class WorkspaceImageContractTests(unittest.TestCase):
         pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('harness-docker = "harness.project.docker_cli:main"', pyproject)
         self.assertEqual(docker_cli.IMAGE, f"harness:{__version__}")
+
+    def test_one_packaged_dockerfile_and_both_builders_label_the_image(self):
+        # The image definition ships in the wheel (package data and sdist) so that
+        # `harness-docker build` needs no checkout; the Makefile builds from the same file.
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('[tool.setuptools.package-data]\n"harness.project" = ["Dockerfile"]', pyproject)
+        self.assertIn("include harness/project/Dockerfile", (ROOT / "MANIFEST.in").read_text())
+        self.assertFalse((ROOT / "docker").exists())
+        text = (ROOT / "Makefile").read_text(encoding="utf-8")
+        builds = [line for line in text.splitlines() if "$(DOCKER) build " in line]
+        self.assertEqual(len(builds), 2)
+        for line in builds:
+            self.assertIn("$$labels", line)
+            self.assertIn("-f harness/project/Dockerfile .", line)
+        self.assertIn(
+            'labels="$$($(PYTHON) -m harness.project.docker_image '
+            'dist/harness-$(VERSION)-py3-none-any.whl)"',
+            text,
+        )
+        self.assertNotIn("docker/Dockerfile", text)
+        self.assertIn(
+            "COPY dist/harness-${HARNESS_VERSION}-py3-none-any.whl /tmp/", self.dockerfile
+        )
+        self.assertEqual(
+            docker_image.WHEEL, f"harness-{__version__}-py3-none-any.whl"
+        )
 
 
 if __name__ == "__main__":

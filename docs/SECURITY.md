@@ -97,7 +97,7 @@ isolation tests must pass on each release platform; a skipped test is a blocker.
 ## The Linux workspace image (Docker)
 
 Hosts without a Linux sandbox (macOS, Linux without Bubblewrap) run the unchanged
-runtime through `harness-docker` in the image `docker/Dockerfile` defines. The
+runtime through `harness-docker` in the image `harness/project/Dockerfile` defines. The
 container is a **host substitute, not an additional boundary**: the probe, the trusted
 executable checks, the mounts and the resource limits above are enforced by the
 runtime inside it exactly as on a bare Linux host, and Bubblewrap inside the container
@@ -115,9 +115,17 @@ remains the only execution boundary. What the container changes:
   container's environment. The wrapper therefore passes credentials by variable name
   only, only to `doctor` and `refine`, and removes the container when the command ends.
   Subscription sign-ins live in the named volume `harness-auth`, owned by the container
-  account and filled by `harness-docker login` (the only other command with network);
-  they never appear in a container's environment, but anyone who can run `docker` can
-  read the volume.
+  account and filled by `harness-docker login` (the only other command whose container
+  has network); they never appear in a container's environment, but anyone who can
+  run `docker` can read the volume.
+- The image contains exactly one Harness: the `make dist` wheel, or the installed wheel
+  that `harness-docker build` rebuilds only after checking every installed file against
+  its RECORD (a changed, missing, linked or unhashed file and an editable install are
+  refused). Its build downloads only the digest-pinned base image and the
+  fingerprint- or checksum-pinned host CLIs. Both builders label the image with the
+  wheel's content digest, and `harness-docker` refuses an image whose label is missing
+  or differs from the Harness it runs, so an upgrade cannot keep executing the previous
+  runtime in the container.
 - The project is mounted read-only at its real path; `diff` receives it read-only and
   `adopt`, `rollback` and `recover` read-write through an explicit `--mount`; task,
   configuration and candidate directories are read-only; the state root is a named

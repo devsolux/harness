@@ -15,7 +15,8 @@
 | `project/codex_events.py` | Render Codex `exec --json` event streams into the bounded trajectory text and final message kept as evidence. | Pure parsing; starts nothing. |
 | `project/state.py` | Own private immutable identity, evidence comparison, local authentication seals and artifact integrity. | Cached records cannot receive a new execution budget. |
 | `project/promotion.py` | Load verified eligibility, compute the diff, serialize adoption, stage/write/compensate, restore recorded changes. | Requires the exact reviewed digest and unchanged approved inputs. |
-| `project/docker_cli.py` | `harness-docker`: run the unchanged CLI inside the Linux workspace image with identical-path mounts, credential names only, the `harness-auth` sign-in volume, the network policy and fixed non-privileged container flags. | Executes only the container engine; never pulls, builds, falls back or adds `--privileged`. |
+| `project/docker_cli.py` | `harness-docker`: run the unchanged CLI inside the Linux workspace image with identical-path mounts, credential names only, the `harness-auth` sign-in volume, the network policy and fixed non-privileged container flags. | Executes only the container engine; never pulls, falls back or adds `--privileged`; refuses an image that does not carry the running Harness's content digest. |
+| `project/docker_image.py` | The workspace image's Harness: the content digest of the wheel's `harness` package, the RECORD-checked rebuild of the installed wheel and the `docker build` that `harness-docker build` runs, and the label check. | Builds only on `harness-docker build`, from RECORD-verified installed files; refuses editable or modified installations. |
 
 ## Data flow
 
@@ -154,7 +155,11 @@ The wheel contains the product layer, the retained `harness/core` method and the
 deterministic demo. Nothing is downloaded or provisioned at run time. Runtime
 state uses explicit/XDG paths.
 
-`docker/Dockerfile` builds the Linux workspace image for the host's architecture
-(linux/arm64 or linux/amd64) from the `make dist` wheel: Ubuntu 24.04 by digest,
-system Bubblewrap and `prlimit`, and root-owned, version-pinned Claude Code and Codex
-CLI installs. `make docker-build` builds it locally; it is never published.
+`harness/project/Dockerfile`, which ships in the wheel, builds the Linux workspace
+image for the host's architecture (linux/arm64 or linux/amd64) from one Harness wheel:
+Ubuntu 24.04 by digest, system Bubblewrap and `prlimit`, and root-owned,
+version-pinned Claude Code and Codex CLI installs. `harness-docker build` builds it
+locally from the installed wheel, rebuilt from RECORD-checked files, and
+`make docker-build` from the `make dist` wheel; both label it with the wheel's content
+digest, and `harness-docker` refuses an image whose label differs from the Harness it
+runs. It is never published.

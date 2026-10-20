@@ -1,4 +1,5 @@
-# Build-context allowlist for docker/Dockerfile: the image copies only the wheel,
+# Build-context allowlist for `make docker-build` (harness/project/Dockerfile; the
+# context of `harness-docker build` is a fresh directory instead): the image copies only the wheel,
 # the pinned development requirements and the stand-in native CLI. The checkout,
 # .git, virtual environments, state and everything else never enter the context.
 *

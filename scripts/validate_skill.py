@@ -185,10 +185,12 @@ def check_skills() -> str:
 
 
 _COMMAND = re.compile(r"(?m)^\s*(?:\$\s*)?harness\s+([a-z][a-z-]*)((?:[ \t]+[^\s#`]+)*)")
+_WRAPPED = re.compile(r"(?m)^\s*(?:\$\s*)?harness-docker((?:[ \t]+[^\s#`]+)*)")
 
 
 def check_routes() -> str:
-    from harness.project import cli
+    from harness.project import cli, docker_cli
+    from harness.project.errors import HarnessError
 
     parser = cli.make_parser()
     subparsers = next(
@@ -196,31 +198,52 @@ def check_routes() -> str:
     )
     commands = subparsers.choices  # type: ignore[attr-defined]
     global_flags = {"--json", "--state-dir", "--version", "--help", "-h"}
-    checked = 0
+
+    def check(document: Path, prefix: str, command: str, rest: str) -> None:
+        if command not in commands:
+            raise CheckFailure(
+                f"{document.relative_to(ROOT)} cites unknown command: {prefix} {command}"
+            )
+        flags = {
+            option for action in commands[command]._actions for option in action.option_strings
+        }
+        for flag in re.findall(r"(?<!\S)(--?[a-z][a-z0-9-]*)", rest):
+            if flag not in flags | global_flags:
+                raise CheckFailure(f"{document.relative_to(ROOT)}: {prefix} {command} has no {flag}")
+
+    checked = wrapped = 0
     for document in _documents():
         text = document.read_text(encoding="utf-8")
         for block in re.findall(r"```(?:bash|sh|console)?\n(.*?)```", text, re.S):
             joined = re.sub(r"\\\n\s*", " ", block)
             for match in _COMMAND.finditer(joined):
-                command, rest = match.group(1), match.group(2)
-                if command not in commands:
-                    raise CheckFailure(
-                        f"{document.relative_to(ROOT)} cites unknown command: harness {command}"
-                    )
-                flags = {
-                    option
-                    for action in commands[command]._actions
-                    for option in action.option_strings
-                }
-                for flag in re.findall(r"(?<!\S)(--?[a-z][a-z0-9-]*)", rest):
-                    if flag not in flags | global_flags:
-                        raise CheckFailure(
-                            f"{document.relative_to(ROOT)}: harness {command} has no {flag}"
-                        )
+                check(document, "harness", match.group(1), match.group(2))
                 checked += 1
-    if checked < 10:
-        raise CheckFailure(f"Only {checked} documented harness commands were found")
-    return f"{checked} documented harness commands use real subcommands and flags"
+            # harness-docker: its own leading options, then `build [--json]` or a harness
+            # command line with the same subcommands and flags.
+            for match in _WRAPPED.finditer(joined):
+                try:
+                    _, rest = docker_cli.split_arguments(match.group(1).split(), {})
+                except HarnessError as exc:
+                    raise CheckFailure(f"{document.relative_to(ROOT)}: harness-docker {exc}") from exc
+                if rest[:1] == ["build"]:
+                    if rest[1:] not in ([], ["--json"]):
+                        raise CheckFailure(
+                            f"{document.relative_to(ROOT)}: harness-docker build takes only --json"
+                        )
+                elif not rest:
+                    raise CheckFailure(f"{document.relative_to(ROOT)}: harness-docker without a command")
+                else:
+                    check(document, "harness-docker", rest[0], " " + " ".join(rest[1:]))
+                wrapped += 1
+    if checked < 10 or wrapped < 5:
+        raise CheckFailure(
+            f"Only {checked} harness and {wrapped} harness-docker documented commands were found"
+        )
+    return (
+        f"{checked} documented harness and {wrapped} harness-docker commands use real "
+        "subcommands and flags"
+    )
 
 
 def _documents():

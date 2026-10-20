@@ -58,10 +58,12 @@ instructions and a document disagree, fix the document in the same change.
 - With Docker available, `make docker-build` builds the Linux workspace image (Ubuntu
   24.04, Bubblewrap, root-owned host CLIs, the `dist/` wheel) locally and
   `make docker-test` runs every test group inside it, including the Linux-only
-  sandbox tests; `harness-docker` runs product commands there. The container is a Linux
-  host substitute, never a sandbox or release evidence; it is never pushed, and never
-  started with `--privileged`. Move the pins in `docker/Dockerfile`, `docs/INSTALL.md`
-  and `CHANGELOG.md` together.
+  sandbox tests; `harness-docker` runs product commands there, and
+  `harness-docker build` builds the same runtime image from an installed wheel. Both
+  label it with the wheel's content digest, which `harness-docker` checks before every
+  run. The container is a Linux host substitute, never a sandbox or release evidence;
+  it is never pushed, and never started with `--privileged`. Move the pins in
+  `harness/project/Dockerfile`, `docs/INSTALL.md` and `CHANGELOG.md` together.
 
 ## Everyday commands
 

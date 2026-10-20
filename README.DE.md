@@ -224,22 +224,26 @@ nicht. Die Laufzeit hat keine verpflichtenden Python-Abhängigkeiten von Drittan
 ### macOS: das Linux-Workspace-Image
 
 `evaluate`, natives `refine` und die Übernahme brauchen die Linux-Sandbox, deshalb
-verweigert das installierte `harness` sie unter macOS. Installieren Sie dasselbe Wheel,
-um den Befehl `harness-docker` zu erhalten, und bauen Sie das Image aus einem Checkout
-bei laufendem Docker Desktop:
+verweigert das installierte `harness` sie unter macOS. Dasselbe Wheel installiert
+`harness-docker`, das ein lokales Linux-Image baut und ausführt; ein Checkout ist nicht
+nötig. Bei laufendem Docker Desktop:
 
 ```bash
-make docker-build
-make docker-doctor
+harness-docker build
 harness-docker doctor --json
 harness-docker login claude   # oder: harness-docker login codex
 ```
 
-`make docker-build` baut `harness:1.0.0` für die Architektur des Hosts (arm64 oder
-amd64) aus dem Wheel, das `make dist` erzeugt hat: Ubuntu 24.04 per Digest fixiert,
-System-Bubblewrap und `prlimit` sowie root-eigene Installationen von Claude Code 2.1.292
-und Codex CLI 0.163.0, die die Prüfungen der Laufzeit für vertrauenswürdige
-Programme bestehen. Das Image wird lokal gebaut und nie veröffentlicht.
+`harness-docker build` baut `harness:1.0.0` für die Architektur des Hosts (arm64 oder
+amd64) aus dem installierten Harness: Es prüft jede installierte Datei gegen den
+Eintrag des Installers, baut daraus das Wheel neu und installiert es auf Ubuntu 24.04
+(per Digest fixiert) mit System-Bubblewrap und `prlimit` sowie root-eigenen
+Installationen von Claude Code 2.1.292 und Codex CLI 0.163.0, die die Prüfungen der
+Laufzeit für vertrauenswürdige Programme bestehen. Heruntergeladen werden nur das
+fixierte Basis-Image und die beiden CLIs; das Image wird lokal gebaut und nie
+veröffentlicht. Führen Sie es nach jedem Upgrade erneut aus: `harness-docker` verweigert
+ein Image, das nicht das installierte Harness enthält. In einem Checkout baut
+`make docker-build` dasselbe Image aus `dist/`.
 
 `harness-docker` führt den unveränderten Befehl `harness` in diesem Image aus. Es bindet
 Projekt, Aufgabe, Konfiguration und Kandidat unter ihren echten absoluten Pfaden ein
@@ -424,9 +428,10 @@ Mitwirkende und Agents stehen in [AGENTS.md](AGENTS.md).
 | Prüfung | Zuletzt aufgezeichnetes Ergebnis |
 | --- | --- |
 | `make check` | 14/14 Prüfungen bestanden |
-| `make test-all` (macOS arm64) | 227 ausgeführt, 218 bestanden, 9 Linux-spezifisch übersprungen |
+| `make test-all` (macOS arm64) | 243 ausgeführt, 234 bestanden, 9 Linux-spezifisch übersprungen |
 | `make test-host` | 6/6 Treue-Proben mit echten CLIs, beide Hosts und beide Anmeldemodi |
-| `make docker-test` (Linux-Workspace-Image) | 228 ausgeführt, 228 bestanden, 0 übersprungen |
+| `make docker-test` (Linux-Workspace-Image) | 244 ausgeführt, 244 bestanden, 0 übersprungen |
+| `harness-docker build` (installiertes Wheel, macOS arm64) | Image gebaut; Label identisch mit `make docker-build` |
 | Hosted CI (ubuntu-24.04) | Lauf 39336264264: alle drei Jobs bestanden |
 
 Exakte Befehle, Versionen und Zahlen stehen in [VERIFICATION.md](docs/VERIFICATION.md).

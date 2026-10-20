@@ -6,8 +6,9 @@
 # verifies), for hosts that have no Linux sandbox of their own: macOS on arm64 or
 # x86_64, and Linux hosts without bubblewrap. The container is a Linux host
 # substitute, not a sandbox: Bubblewrap inside it remains the execution boundary,
-# so the runtime's fail-closed checks are unchanged. Build it only with
-# `make docker-build`; nothing here publishes anything.
+# so the runtime's fail-closed checks are unchanged. Build it with
+# `harness-docker build` (from the installed Harness; this file ships in the wheel) or
+# `make docker-build` (from a checkout); nothing here publishes anything.
 #
 # Pinned inputs (move them together, see docs/INSTALL.md and CHANGELOG.md):
 #   - ubuntu:24.04 by manifest-list digest (resolves to linux/amd64 or linux/arm64)
@@ -69,8 +70,10 @@ RUN set -eu; \
     ln -s /opt/codex/bin/codex /usr/local/bin/codex; \
     rm -f /tmp/codex.tar.gz "/tmp/codex-${triple}"
 
-# The Harness wheel from `make dist` (positive-inventory clean export), installed
-# into its own virtual environment on the system interpreter. The CLI itself runs
+# The Harness wheel: the one `make dist` built from the positive-inventory clean
+# export, or the one `harness-docker build` rebuilt from the installed distribution
+# after checking every file against its RECORD. It is installed into its own virtual
+# environment on the system interpreter. The CLI itself runs
 # outside Bubblewrap, so /usr/local is fine for it. curl and gnupg are not needed
 # at run time and are removed.
 COPY dist/harness-${HARNESS_VERSION}-py3-none-any.whl /tmp/
@@ -84,7 +87,7 @@ RUN python3 -m venv /opt/harness/venv \
  && rm -rf /var/lib/apt/lists/*
 
 # A non-root account (Harness refuses root). Its UID/GID default to 1000 and are set
-# by `make docker-build` to the invoking user's, so bind mounts on Linux hosts are
+# by both builders to the invoking user's, so bind mounts on Linux hosts are
 # owned by this user. The name `workspace` is deliberate: not `harness`, because the
 # sandbox gives every session a private /home/harness and the host account's home must
 # stay distinct so "the host home is not visible" remains checkable; and not a name

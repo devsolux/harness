@@ -3,7 +3,7 @@ include .gitignore .gitattributes .dockerignore
 include requirements-dev.txt release-status.json Makefile
 recursive-include docs *.md
 recursive-include scripts *.py *.sh
-recursive-include docker *
+include harness/project/Dockerfile
 recursive-include plugins *.json *.md LICENSE
 include .claude-plugin/marketplace.json .agents/plugins/marketplace.json
 recursive-include tests *.py *.json *.md

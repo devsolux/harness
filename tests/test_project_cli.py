@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from harness.project import cli
+from harness.project import cli, docker_cli
 from harness.project.errors import HarnessError
 from harness.project.redaction import credential_shapes
 from harness.project.run_config import native_template, template
@@ -433,7 +433,7 @@ class ShippedExampleTests(unittest.TestCase):
             completed.returncode, completed.stdout, completed.stderr, time.monotonic() - started
         )
 
-    def evaluate(self):
+    def evaluate(self, state=None):
         with (
             patch(
                 "harness.project.cli.runner.probe_sandbox",
@@ -451,8 +451,43 @@ class ShippedExampleTests(unittest.TestCase):
                 str(EXAMPLE / "config.json"),
                 "--candidate-dir",
                 str(EXAMPLE / "candidate"),
-                *self.state,
+                *(self.state if state is None else state),
             )
+
+    def test_next_argv_names_the_state_root_only_when_it_was_chosen(self):
+        root = Path(self.state[1]).parent
+        status, result = self.evaluate()
+        self.assertEqual(status, 0, result)
+        self.assertEqual(
+            result["next_argv"],
+            ["harness", "diff", result["run_id"], "--candidate", "candidate", *self.state],
+        )
+        chosen = root / "chosen-state"
+        with patch.dict(os.environ, {"HARNESS_STATE_DIR": str(chosen)}):
+            status, result = self.evaluate(state=())
+        self.assertEqual(status, 0, result)
+        self.assertEqual(result["next_argv"][-2:], ["--state-dir", str(chosen)])
+        # The default root is found again by the next command. Under harness-docker it is
+        # the container's state volume, so naming it would point the host at a path that
+        # does not exist there; the printed command must run unchanged after the wrapper.
+        with patch.dict(os.environ, {"XDG_STATE_HOME": str(root / "xdg")}):
+            os.environ.pop("HARNESS_STATE_DIR", None)
+            status, result = self.evaluate(state=())
+            self.assertEqual(status, 0, result)
+            run_id = result["run_id"]
+            self.assertEqual(
+                result["next_argv"], ["harness", "diff", run_id, "--candidate", "candidate"]
+            )
+            status, review = self.invoke(*result["next_argv"][1:])
+            self.assertEqual(status, 0, review)
+            self.assertTrue(review["eligible"])
+        _, command = docker_cli.build_command(
+            ["--mount", f"{self.project}:ro", *result["next_argv"][1:]],
+            {"PATH": "/usr/bin:/bin"},
+            tty=False,
+        )
+        self.assertIn(f"{docker_cli.STATE_VOLUME}:{docker_cli.CONTAINER_STATE_ROOT}", command)
+        self.assertEqual(command[-5:], result["next_argv"])
 
     def test_readme_evaluate_review_adopt_and_rollback(self):
         baseline = (self.project / "AGENTS.md").read_text()

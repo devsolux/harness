@@ -218,21 +218,25 @@ zamanının zorunlu üçüncü taraf Python bağımlılığı yoktur.
 ### macOS: Linux çalışma alanı imajı
 
 `evaluate`, yerel `refine` ve benimseme Linux sandbox'ına ihtiyaç duyar; bu yüzden
-macOS'ta kurulu `harness` bunları reddeder. `harness-docker` komutunu edinmek için aynı
-wheel'i kurun, ardından Docker Desktop çalışırken imajı bir checkout'tan oluşturun:
+macOS'ta kurulu `harness` bunları reddeder. Aynı wheel, yerel bir Linux imajı oluşturan
+ve çalıştıran `harness-docker` komutunu da kurar; checkout gerekmez. Docker Desktop
+çalışırken:
 
 ```bash
-make docker-build
-make docker-doctor
+harness-docker build
 harness-docker doctor --json
 harness-docker login claude   # veya: harness-docker login codex
 ```
 
-`make docker-build`, `make dist`'in ürettiği wheel'den ana makinenin mimarisi (arm64
-veya amd64) için `harness:1.0.0` oluşturur: digest ile sabitlenmiş Ubuntu 24.04, sistem
-Bubblewrap'ı ve `prlimit` ile çalışma zamanının güvenilir yürütülebilir dosya
-denetimlerini geçen, root sahipli Claude Code 2.1.292 ve Codex CLI 0.163.0 kurulumları.
-İmaj yerel olarak oluşturulur ve asla yayımlanmaz.
+`harness-docker build`, kurduğunuz Harness'tan ana makinenin mimarisi (arm64 veya amd64)
+için `harness:1.0.0` oluşturur: kurulu her dosyayı kurucunun kaydına göre denetler,
+wheel'i bu dosyalardan yeniden oluşturur ve onu digest ile sabitlenmiş Ubuntu 24.04
+üzerine; sistem Bubblewrap'ı ve `prlimit` ile çalışma zamanının güvenilir yürütülebilir
+dosya denetimlerini geçen, root sahipli Claude Code 2.1.292 ve Codex CLI 0.163.0
+kurulumlarıyla birlikte kurar. Yalnızca sabitlenmiş temel imaj ve iki CLI indirilir;
+imaj yerel olarak oluşturulur ve asla yayımlanmaz. Her yükseltmeden sonra yeniden
+çalıştırın: `harness-docker`, kurulu Harness'ı içermeyen bir imajı reddeder. Bir
+checkout'ta `make docker-build` aynı imajı `dist/`'ten oluşturur.
 
 `harness-docker` değiştirilmemiş `harness` komutunu bu imajda çalıştırır. Projeyi,
 görevi, yapılandırmayı ve adayı gerçek mutlak yollarında bağlar (komut benimseme veya
@@ -412,9 +416,10 @@ için kurallar [AGENTS.md](AGENTS.md) içindedir.
 | Denetim | Son kaydedilen sonuç |
 | --- | --- |
 | `make check` | 14/14 denetim geçti |
-| `make test-all` (macOS arm64) | 227 çalıştı, 218 geçti, 9 Linux'a özgü atlandı |
+| `make test-all` (macOS arm64) | 243 çalıştı, 234 geçti, 9 Linux'a özgü atlandı |
 | `make test-host` | 6/6 gerçek CLI sadakat yoklaması, iki ana makine ve iki kimlik doğrulama modu |
-| `make docker-test` (Linux çalışma alanı imajı) | 228 çalıştı, 228 geçti, 0 atlandı |
+| `make docker-test` (Linux çalışma alanı imajı) | 244 çalıştı, 244 geçti, 0 atlandı |
+| `harness-docker build` (kurulu wheel, macOS arm64) | İmaj oluşturuldu; etiket `make docker-build` ile aynı |
 | Barındırılan CI (ubuntu-24.04) | Çalıştırma 39336264264: üç işin tümü geçti |
 
 Kesin komutlar, sürümler ve sayılar [VERIFICATION.md](docs/VERIFICATION.md) içindedir.

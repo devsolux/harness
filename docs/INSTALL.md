@@ -28,7 +28,7 @@ missing provenance; public distribution remains gated on that review.
 | Existing-candidate evaluation | Approved candidate and checks, enforced sandbox | Refuses unavailable isolation |
 | Native refinement | Non-root Linux sandbox, root-owned host CLI, a Claude.ai or ChatGPT subscription sign-in (`harness login`, the default) or a provider API key, reviewed `native` section, `--allow-model-calls` | Implemented; live Linux/authenticated acceptance pending |
 | Claude Code/Codex plugin installation | Compatible, separately installed host CLI | Skill loading observed on Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2; public Git marketplace unverified |
-| macOS (Apple silicon or Intel), Linux without Bubblewrap | Docker and the Linux workspace image (`make docker-build`, `harness-docker`) | The unchanged Linux runtime inside the image; not a release host |
+| macOS (Apple silicon or Intel), Linux without Bubblewrap | Docker and the Linux workspace image (`harness-docker build`, or `make docker-build` in a checkout; then `harness-docker`) | The unchanged Linux runtime inside the image; not a release host |
 | Windows, other desktop or cloud surfaces | Separate capability and platform verification | No production support claim |
 
 ## Install the runtime from a verified artifact
@@ -83,30 +83,56 @@ the host. A container is not a supported release host and closes no release gate
 ### Build the image
 
 Requirements: Docker Desktop (macOS, Apple silicon or Intel) or Docker Engine 20.10 or
-later (for `--security-opt systempaths`), and a Harness checkout after `make setup`.
+later (for `--security-opt systempaths`) with its default BuildKit builder, and the
+installed Harness wheel, which brings `harness-docker`:
+
+```bash
+harness-docker build
+harness-docker doctor --json
+```
+
+`harness-docker build` needs no checkout. It reads the installed distribution's
+`RECORD` and checks the SHA-256 of every file the wheel shipped (the `harness` package
+and the wheel's own dist-info; installer files such as `INSTALLER` or
+`direct_url.json` are left out). A changed, missing, linked or unhashed file, an
+editable install and a version mismatch are refused. It then rebuilds the wheel from
+those files in a fresh temporary context, next to the packaged
+`harness/project/Dockerfile`, and builds the runtime image `harness:1.0.0` for the
+host's own architecture with the invoking non-root user's UID and GID. `--image NAME`
+before `build` names another tag and `--show` prints the `docker build` command
+instead; `build --json` prints `command`, `image`, `version`, `content_digest` and
+`published: false` on stdout and the build log on stderr. Only the pinned inputs below
+are downloaded, and nothing is pushed.
+
+In a checkout after `make setup`, `make docker-build` first runs `make dist`, then
+builds the same runtime image from the `dist/` wheel plus `harness:1.0.0-dev` (the
+pinned development tools and the root-owned stand-in CLI for the live native test):
 
 ```bash
 make docker-build
 make docker-doctor
 ```
 
-`docker-build` first runs `make dist`, then builds two local images for the host's own
-architecture from `docker/Dockerfile` with the `dist/` wheel: `harness:1.0.0` and
-`harness:1.0.0-dev` (the pinned development tools and the root-owned stand-in CLI
-for the live native test). Nothing is pushed. The image pins:
+Both builders label each image with `org.opencontainers.image.version` and
+`harness.content-digest`, a SHA-256 over the version and every module and the
+Dockerfile in the wheel's `harness` package. Before every command `harness-docker`
+computes the same digest from the Harness it runs and refuses an image whose label is
+missing or different (exit 3, `unsupported_environment`), so after an upgrade the
+previous image cannot keep running: rebuild it with `harness-docker build`. The image
+pins:
 
 | Input | Pin | Verification at build time |
 | --- | --- | --- |
 | Base image | `ubuntu:24.04` by manifest-list digest (resolves to linux/amd64 or linux/arm64) | Docker verifies the digest |
 | Claude Code | apt package `claude-code=2.1.292-1` from Anthropic's signed stable repository, installed at `/usr/bin/claude` | The repository key's fingerprint must equal `31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE` before apt trusts it |
 | Codex CLI | release `rust-v0.163.0`, `codex-{x86_64,aarch64}-unknown-linux-musl.tar.gz`, installed at `/opt/codex/bin/codex` | The SHA-256 of each tarball is pinned in the Dockerfile and checked with `sha256sum -c` |
-| Harness | the wheel `make dist` just built, in `/opt/harness/venv` | Built from the positive-inventory clean export |
+| Harness | the wheel `make dist` just built, or the installed wheel that `harness-docker build` rebuilt, in `/opt/harness/venv` | Built from the positive-inventory clean export, or rebuilt only from RECORD-checked installed files; the image label carries its content digest |
 
-Move these pins together (the Dockerfile `ARG`s, this table, CHANGELOG.md) and re-run
+Move these pins together (the `ARG`s in `harness/project/Dockerfile`, this table, CHANGELOG.md) and re-run
 `make docker-test`, whose host-fidelity group re-verifies both CLIs. The container
-account `workspace` is created with the invoking user's UID and GID (`DOCKER_UID`,
-`DOCKER_GID`; default 1000), so bind mounts on Linux hosts are owned by it; Harness
-refuses root. It is not called `harness` because `/home/harness` is the private home
+account `workspace` is created with the invoking user's UID and GID (`make docker-build`
+reads them from `DOCKER_UID` and `DOCKER_GID`), so bind mounts on Linux hosts are owned
+by it; Harness refuses root, and `harness-docker build` refuses to run as root. It is not called `harness` because `/home/harness` is the private home
 every sandboxed session gets, and the host home must stay distinguishable from it; nor
 a name Ubuntu ships (`operator` is a system group), so creating the group for an unused
 GID cannot collide. `DOCKER_PLATFORM=linux/amd64` cross-builds the other architecture;
@@ -115,9 +141,10 @@ running an emulated image is not supported, because Bubblewrap needs the native 
 ### Run commands through `harness-docker`
 
 The wheel installs `harness-docker` next to `harness`. Put it in front of the unchanged
-command line:
+command line, once the image is built:
 
 ```bash
+harness-docker build
 harness-docker doctor --json
 harness-docker login claude
 harness-docker login codex
@@ -158,8 +185,9 @@ adoption record, so pass `--mount /absolute/project` before the command (`--moun
 without running it. `--image`, `--engine` (any docker-compatible CLI; only Docker is
 verified) and the variables `HARNESS_DOCKER_IMAGE`, `HARNESS_DOCKER_ENGINE` and
 `HARNESS_DOCKER_RUN_ARGS` override the defaults. The exit status is the inner
-`harness` exit status; a missing engine or image is exit 3 (`unsupported_environment`),
-and the wrapper never pulls an image.
+`harness` exit status; a missing engine, a missing image and an image that does not
+contain this Harness are exit 3 (`unsupported_environment`), and the wrapper never
+pulls an image.
 
 On Docker Desktop, bind-mounted host files appear root-owned inside the container.
 Harness only needs to read the project, so that is fine, but its state root must be
@@ -193,6 +221,11 @@ summary is written to `evidence/docker-workspace.json`.
   `seccomp=unconfined` is missing.
 - Docker Desktop's Enhanced Container Isolation (a Business setting) can block these
   options; the probe then fails closed. Do not use `--privileged`.
+- `does not record which Harness it contains` or `contains a different Harness`: the
+  image predates the installed Harness (an upgrade or reinstall, or an image built by
+  hand). Run `harness-docker build`, or `make docker-build` in the checkout.
+  `harness-docker build` itself refuses an editable install and an installation whose
+  files no longer match its `RECORD`; reinstall the wheel.
 - On an Ubuntu 23.10+ Linux *host*, AppArmor restricts unprivileged user namespaces for
   containers too: the `docker-default` profile denies the mounts Bubblewrap needs, and
   `apparmor=unconfined` is denied user namespaces. Load a named profile that is
@@ -598,7 +631,10 @@ around it. Keep results attributable to that system.
 | 130 | Interrupted; running sessions were terminated |
 
 Script on `--json` and the exit status, never on prose, and follow `next_argv`
-from the result.
+from the result. It repeats `--state-dir` only when `--state-dir` or
+`HARNESS_STATE_DIR` chose the state root; the default root is found again without it.
+Through `harness-docker`, run it after `harness-docker --mount /absolute/project:ro`:
+the default root is then the `harness-state` volume, not a host path.
 
 ## Upgrade or remove
 

@@ -5,6 +5,65 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### `harness-docker build` for installed users (this revision)
+
+- An installed Harness builds its own workspace image: `harness-docker build` reads the
+  installed distribution's RECORD, checks the SHA-256 of every file the wheel shipped
+  (installer files, console scripts and bytecode are left out), refuses a changed,
+  missing, linked or unhashed file, an editable install and a version mismatch, rebuilds
+  the wheel deterministically in a fresh temporary context and runs
+  `docker build --target runtime` there as the invoking non-root user's UID/GID.
+  `--image`, `--show` and `build --json` are supported. No checkout is needed; only the
+  pinned base image and host CLIs are downloaded and nothing is pushed. Before, the
+  setup Skill told installed macOS users to build from a checkout with
+  `make docker-build`.
+- The image definition moved from `docker/Dockerfile` to `harness/project/Dockerfile`
+  and ships in the wheel and sdist (package data, `MANIFEST.in`); `make docker-build`
+  builds from the same file, and `docker/` and its source-inventory entry are gone.
+- Both builders label the image with `org.opencontainers.image.version` and
+  `harness.content-digest` (SHA-256 over the version and every module and the
+  Dockerfile in the wheel's `harness` package; `python -m harness.project.docker_image
+  WHEEL` prints the labels for the Makefile). `harness-docker` computes the same digest
+  from the Harness it runs and refuses an absent image, an unlabelled one and one with a
+  different digest (exit 3), so an upgrade cannot keep running the previous runtime.
+  Images built before this revision carry no label and must be rebuilt.
+- New module `harness/project/docker_image.py` and `tests/test_docker_image.py` (a
+  uv-style installation with installer files, console scripts and an unhashed bytecode
+  entry; tampering, a missing module, a symlink, an unhashed entry, an editable install,
+  a version mismatch; pip installs the rebuilt wheel). RECORD is parsed directly because
+  `importlib.metadata`'s `Distribution.files` drops entries whose file is missing.
+  `tests/test_docker_cli.py` covers `build` and the label check;
+  `scripts/verify_distribution.py` requires the Dockerfile in the wheel and checks that
+  the installed wheel's `harness-docker --show build` labels with the wheel's own
+  digest (`installed_image_build` in `evidence/distribution.json`); the `routes` check
+  in `make check` now also validates every documented `harness-docker` command.
+- README.md, README.DE.md, README.TR.md, INSTALL.md, ARCHITECTURE.md, SECURITY.md,
+  RELEASE.md, VERIFICATION.md, AGENTS.md, the setup Skill and its runtime reference
+  describe `harness-docker build` as the installed users' path.
+- Verified on this Mac (Docker Desktop 29.8.2, arm64): `make check` 14/14 (60 Python
+  files; 29 `harness` and 16 `harness-docker` documented routes); `make test` 237 run,
+  228 passed, 9 skipped; `make test-all` 243 run, 234 passed, 9 Linux-only skips;
+  `make docker-test` 244 run, 244 passed, 0 skipped; `make dist verify-dist` passed with
+  `installed_image_build.matches_wheel`. The uv-installed wheel's `harness-docker build`
+  built `harness:1.0.0` from outside the checkout with the same
+  `harness.content-digest` as both `make docker-build` images, and
+  `harness-docker doctor` passed; an unlabelled and a differently labelled image were
+  refused (exit 3).
+
+### Review command under harness-docker (this revision)
+
+- `next_argv` from `evaluate` and `refine` repeats `--state-dir` only when
+  `--state-dir` or `HARNESS_STATE_DIR` chose the state root. With the default root it
+  is `harness diff RUN_ID --candidate ID`, so it runs unchanged after
+  `harness-docker --mount /absolute/project:ro`; before, it named the container's
+  state root, which the wrapper refused as a missing host directory. Found by running
+  `examples/instruction-policy` through `harness-docker` on macOS; the new test
+  `test_next_argv_names_the_state_root_only_when_it_was_chosen` states the contract.
+- Verified on this Mac: `make check` 14/14; `make test` 222 run, 213 passed, 9
+  skipped; `make test-all` 228 run, 219 passed, 9 Linux-only skips; `make docker-test`
+  229 run, 229 passed, 0 skipped; `make dist verify-dist` passed. `SHA256SUMS` and
+  `evidence/distribution.json` carry the rebuilt wheel and sdist checksums.
+
 ### README rewrite, NOTICE removal and legacy cleanup (this revision)
 
 - `README.md`, `README.DE.md` and `README.TR.md` rewritten with one structure and the

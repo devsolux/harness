@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import stat
 import subprocess
 import sys
@@ -63,6 +64,7 @@ def wheel_payload(path: Path) -> dict[str, bytes]:
     checked("harness = harness.project.cli:main" in entries, "Canonical CLI missing")
     for module in ("gateway", "native", "redaction", "runner", "promotion", "state"):
         checked(f"harness/project/{module}.py" in payload, f"Product module missing: {module}")
+    checked("harness/project/Dockerfile" in payload, "Workspace image definition missing")
     checked(
         not any(name.startswith(("tests/", "harness/tests")) for name in payload),
         "Test support code leaked into the wheel",
@@ -214,6 +216,46 @@ def verify(wheel: Path, sdist: Path, *, rebuild: bool) -> dict:
             "Doctor must report the implemented native path as not enabled without a host CLI",
         )
         report["doctor"] = {"exit_code": doctor.returncode, "result": diagnosis}
+        # The installed-user image path without a checkout or an engine: the build plan
+        # rebuilds the wheel from the RECORD-checked installation, and its label must be
+        # the content digest of the wheel being verified.
+        plan = subprocess.run(
+            [str(installation / "bin/harness-docker"), "--show", "build"],
+            cwd=outside,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        checked(plan.returncode == 0, "harness-docker --show build failed:\n" + plan.stderr)
+        argv = shlex.split(plan.stdout)
+        expected = subprocess.run(
+            [
+                str(python),
+                "-I",
+                "-c",
+                "import pathlib,sys; from harness.project import docker_image; "
+                "print(docker_image.wheel_digest(pathlib.Path(sys.argv[1])))",
+                str(wheel),
+            ],
+            cwd=outside,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        checked(expected.returncode == 0, "Wheel content digest failed:\n" + expected.stderr)
+        digest = expected.stdout.strip()
+        checked(
+            argv[:4] == ["docker", "build", "--target", "runtime"]
+            and f"harness.content-digest={digest}" in argv,
+            "harness-docker build would not label the image with this wheel's content digest",
+        )
+        report["installed_image_build"] = {
+            "command": "docker build --target runtime",
+            "content_digest": digest,
+            "matches_wheel": True,
+        }
         for mode in ("parallel", "sequential"):
             result = execute([str(command), "demo", "--mode", mode, "--k", "1", "--json"])
             checked(

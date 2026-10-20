@@ -1,7 +1,7 @@
 {
   "artifacts": {
-    "dist/harness-1.0.0-py3-none-any.whl": "a34c8cbebf1f0397f23de5c52ac238efaa3acf301556d6a1b03ba6291f85d473",
-    "dist/harness-1.0.0.tar.gz": "c05041261bed47165ad138263e637d6671439e90211e8e9248ca2aefb5916812"
+    "dist/harness-1.0.0-py3-none-any.whl": "f92e954d13a8f7641e7988524dfd941f921edc74a387730b026af0c5ee2dbd59",
+    "dist/harness-1.0.0.tar.gz": "7ee9b59f0db51059725db06e92793176bd8cba81756adfe1da24235935376376"
   },
   "demo_parallel": {
     "command": "demo",
@@ -89,6 +89,11 @@
       "version": "1.0.0",
       "version_matches": true
     }
+  },
+  "installed_image_build": {
+    "command": "docker build --target runtime",
+    "content_digest": "sha256:98cd8e1b349bc2d1ec2a5f2dffe70a509428818a67e6367a5bd58ade416108a2",
+    "matches_wheel": true
   },
   "installed_resources": {
     "cwd_dotenv_ignored": true,

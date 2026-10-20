@@ -41,7 +41,6 @@ SOURCE_DIRECTORIES = (
     ".agents",
     ".github",
     "evidence",
-    "docker",
 )
 NOISE = frozenset(
     {

@@ -211,21 +211,24 @@ runtime has no mandatory third-party Python dependencies.
 ### macOS: the Linux workspace image
 
 `evaluate`, native `refine` and adoption need the Linux sandbox, so on macOS the
-installed `harness` refuses them. Install the same wheel to get the `harness-docker`
-command, then build the image from a checkout with Docker Desktop running:
+installed `harness` refuses them. The same wheel installs `harness-docker`, which builds
+and runs a local Linux image; no checkout is needed. With Docker Desktop running:
 
 ```bash
-make docker-build
-make docker-doctor
+harness-docker build
 harness-docker doctor --json
 harness-docker login claude   # or: harness-docker login codex
 ```
 
-`make docker-build` builds `harness:1.0.0` for the host's architecture (arm64 or
-amd64) from the wheel that `make dist` produced: Ubuntu 24.04 pinned by digest,
-system Bubblewrap and `prlimit`, and root-owned installs of Claude Code 2.1.292 and
-Codex CLI 0.163.0 that pass the runtime's trusted-executable checks. The image is
-built locally and never published.
+`harness-docker build` builds `harness:1.0.0` for the host's architecture (arm64 or
+amd64) from the Harness you installed: it checks every installed file against the
+installer's record, rebuilds the wheel from those files and installs it on Ubuntu 24.04
+pinned by digest, with system Bubblewrap and `prlimit` and root-owned installs of
+Claude Code 2.1.292 and Codex CLI 0.163.0 that pass the runtime's trusted-executable
+checks. Only the pinned base image and the two CLIs are downloaded; the image is built
+locally and never published. Run it again after every upgrade: `harness-docker`
+refuses an image that does not contain the installed Harness. In a checkout,
+`make docker-build` builds the same image from `dist/`.
 
 `harness-docker` runs the unchanged `harness` command in that image. It mounts the
 project, task, configuration and candidate at their real absolute paths (read-only
@@ -401,9 +404,10 @@ Linux workspace image, including the Linux-only sandbox tests. `dist` and
 | Check | Latest recorded result |
 | --- | --- |
 | `make check` | 14/14 checks passed |
-| `make test-all` (macOS arm64) | 227 run, 218 passed, 9 Linux-only skips |
+| `make test-all` (macOS arm64) | 243 run, 234 passed, 9 Linux-only skips |
 | `make test-host` | 6/6 real-CLI fidelity probes, both hosts and both authentication modes |
-| `make docker-test` (Linux workspace image) | 228 run, 228 passed, 0 skipped |
+| `make docker-test` (Linux workspace image) | 244 run, 244 passed, 0 skipped |
+| `harness-docker build` (installed wheel, macOS arm64) | Image built; label identical to `make docker-build` |
 | Hosted CI (ubuntu-24.04) | Run 39336264264: all three jobs passed |
 
 Exact commands, versions and counts are in [VERIFICATION.md](docs/VERIFICATION.md).

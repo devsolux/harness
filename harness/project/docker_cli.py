@@ -2,17 +2,20 @@
 
 macOS and Linux hosts without Bubblewrap have no sandbox, so ``evaluate``, native
 ``refine`` and adoption refuse there by design. This wrapper runs the *unchanged*
-``harness`` command inside the image that ``make docker-build`` builds from
-``docker/Dockerfile`` (Ubuntu 24.04, system Bubblewrap and prlimit, root-owned Claude
-Code and Codex CLI installs). The project, task, configuration and candidate are
-bind-mounted at their real absolute paths, so run identities, which bind the canonical
-project path, are the same as on a Linux host. The container is a Linux host
-substitute, not a sandbox: Bubblewrap inside it remains the execution boundary.
+``harness`` command inside the image defined by ``harness/project/Dockerfile`` (Ubuntu
+24.04, system Bubblewrap and prlimit, root-owned Claude Code and Codex CLI installs).
+``harness-docker build`` builds it locally from the installed Harness and
+``make docker-build`` from a checkout (see ``docker_image``). The project, task,
+configuration and candidate are bind-mounted at their real absolute paths, so run
+identities, which bind the canonical project path, are the same as on a Linux host. The
+container is a Linux host substitute, not a sandbox: Bubblewrap inside it remains the
+execution boundary.
 
-The wrapper runs nothing but the container engine. It never pulls or builds an image,
-never adds ``--privileged``, passes credentials only by variable name and only to
-``doctor`` and ``refine``, mounts the project read-only unless the command adopts or
-restores, and keeps the container off the network except for a model-calling
+The wrapper runs nothing but the container engine. It never pulls a Harness image and
+refuses one that does not contain the Harness it belongs to, never adds
+``--privileged``, passes credentials only by variable name and only to ``doctor`` and
+``refine``, mounts the project read-only unless the command adopts or restores, and
+keeps the container off the network except for ``login`` and a model-calling
 ``refine``. Its exit status is the inner ``harness`` exit status.
 """
 
@@ -26,11 +29,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from .. import __version__
+from . import docker_image
 from .errors import HarnessError
 
 ENGINE = "docker"
@@ -89,12 +94,17 @@ PATH_OPTIONS = (
 )
 USAGE = (
     "usage: harness-docker [--image IMAGE] [--engine ENGINE] [--state-volume NAME] "
-    "[--auth-volume NAME] [--mount DIR[:ro]]... [--show] HARNESS_ARGUMENTS..."
+    "[--auth-volume NAME] [--mount DIR[:ro]]... [--show] HARNESS_ARGUMENTS...\n"
+    "       harness-docker [--image IMAGE] [--engine ENGINE] [--show] build [--json]"
 )
 HELP = f"""{USAGE}
 
-Run the unchanged `harness` command inside the Linux workspace image built with
-`make docker-build` (see docs/INSTALL.md). Options before the harness command:
+Run the unchanged `harness` command inside the Linux workspace image (see
+docs/INSTALL.md). `harness-docker build` builds that image locally from this installed
+Harness, after checking every installed file against its RECORD; in a Harness checkout
+`make docker-build` builds it from `dist/`. Rebuild it after every upgrade: an image
+that does not contain this Harness is refused, and none is ever pulled.
+Options before the harness command (or before `build`):
   --image IMAGE        image to run (default {IMAGE}; env HARNESS_DOCKER_IMAGE)
   --engine ENGINE      docker-compatible CLI (default {ENGINE}; env HARNESS_DOCKER_ENGINE)
   --state-volume NAME  named volume for the state root (default {STATE_VOLUME};
@@ -107,7 +117,8 @@ Run the unchanged `harness` command inside the Linux workspace image built with
                        read-write unless :ro; diff (:ro suffices), adopt, rollback and
                        recover need the live project this way, because their run or
                        adoption record holds its path
-  --show               print the engine command instead of running it
+  --show               print the engine command instead of running it (for build,
+                       its temporary context is removed again)
 Extra `docker run` arguments: env HARNESS_DOCKER_RUN_ARGS (never --privileged).
 """
 
@@ -344,17 +355,63 @@ def build_command(
     return options, command
 
 
-def image_present(engine: str, image: str) -> bool:
-    try:
-        result = subprocess.run(
-            [engine, "image", "inspect", image],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=60,
+def _engine(name: str) -> str:
+    engine = shutil.which(name)
+    if engine is None:
+        raise HarnessError(
+            f"The container engine {name!r} is not on PATH. Install Docker Desktop (macOS) "
+            "or Docker Engine, or name a compatible CLI with HARNESS_DOCKER_ENGINE.",
+            "unsupported_environment",
         )
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return result.returncode == 0
+    return engine
+
+
+def build_image(options: Options, arguments: Sequence[str]) -> int:
+    """``harness-docker build``: the runtime image from this installed Harness, built
+    locally. Only the pinned base image and host CLIs are downloaded; nothing is pushed."""
+    as_json = list(arguments) == ["--json"]
+    if arguments and not as_json:
+        raise HarnessError(f"harness-docker build takes only --json.\n{USAGE}")
+    if options.mounts:
+        raise HarnessError("harness-docker build mounts nothing; --mount is for harness commands.")
+    if os.getuid() == 0:
+        raise HarnessError(
+            "Build the image as the non-root account that runs harness-docker; Harness "
+            "refuses root.",
+            "unsupported_environment",
+        )
+    with tempfile.TemporaryDirectory(prefix="harness-image-") as temporary:
+        context = Path(temporary)
+        digest = docker_image.stage_context(context)
+        command = docker_image.build_command(
+            options.engine, options.image, context, digest, uid=os.getuid(), gid=os.getgid()
+        )
+        if options.show:
+            print(shlex.join(command))
+            return 0
+        command[0] = _engine(options.engine)
+        # With --json, stdout carries only the result; the build log goes to stderr.
+        status = subprocess.call(command, stdout=sys.stderr if as_json else None)
+    if status != 0:
+        raise HarnessError(
+            f"{options.engine} build exited with status {status}; {options.image} was not built.",
+            "execution_failed",
+        )
+    if as_json:
+        result = {
+            "command": "build",
+            "image": options.image,
+            "version": __version__,
+            "content_digest": digest,
+            "published": False,
+        }
+        print(json.dumps(result, indent=2))
+    else:
+        print(
+            f"Built {options.image} locally from the installed Harness {__version__} "
+            f"({digest}). Nothing was published."
+        )
+    return 0
 
 
 def _report(error: HarnessError, *, as_json: bool) -> None:
@@ -371,26 +428,21 @@ def main(argv: Sequence[str] | None = None, environ: Mapping[str, str] | None = 
         print(HELP, end="")
         return 0
     try:
+        options, rest = split_arguments(arguments, environment)
+        if rest[:1] == ["build"]:
+            return build_image(options, rest[1:])
         options, command = build_command(
             arguments, environment, tty=sys.stdin.isatty() and sys.stdout.isatty()
         )
         if options.show:
             print(shlex.join(command))
             return 0
-        engine = shutil.which(options.engine)
-        if engine is None:
-            raise HarnessError(
-                f"The container engine {options.engine!r} is not on PATH. Install Docker "
-                "Desktop (macOS) or Docker Engine, or name a compatible CLI with "
-                "HARNESS_DOCKER_ENGINE.",
-                "unsupported_environment",
-            )
-        if not image_present(engine, options.image):
-            raise HarnessError(
-                f"The image {options.image} is not available locally and is never pulled. "
-                "Build it from the Harness checkout with `make docker-build`.",
-                "unsupported_environment",
-            )
+        engine = _engine(options.engine)
+        docker_image.check_image(
+            options.image,
+            docker_image.image_labels(engine, options.image),
+            docker_image.running_digest(),
+        )
         command[0] = engine
         return subprocess.call(command)
     except HarnessError as exc:
