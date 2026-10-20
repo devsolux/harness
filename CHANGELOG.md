@@ -33,8 +33,10 @@ remain blocked; no public release or tag is claimed.
   former code; `harness-docker adopt` with a wrong digest reaches the prompt and is
   refused without changes; `make test` 244 run, 235 passed, 9 skipped; `make test-all`
   250 run, 241 passed, 9 Linux-only skips; `make docker-test` 251 run, 251 passed, 0
-  skipped. Not yet verified: a successful adoption and rollback with a digest typed by
-  the user.
+  skipped. Afterwards, with digests the user typed: `harness-docker adopt` returned
+  `adopted` (exit 0), a second adoption of the changed project was refused, and
+  `harness-docker rollback` returned `rolled_back` with `CLAUDE.md` byte-identical to
+  its state before the adoption.
 
 ### Reproducible sdist (this revision)
 
