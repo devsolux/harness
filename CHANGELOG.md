@@ -5,6 +5,20 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Agent workflow (this revision)
+
+- AGENTS.md: run `make release` before every `make github-push` (which rebuilds none
+  of the artifacts, so the zips in `dist/` lagged behind each pushed commit), and
+  reinstall the tool after a build changes the wheel so `harness` and
+  `harness-docker` in `~/.local/bin` match `dist/`, with a rebuilt image when the
+  package's content digest changes.
+- README.md, README.DE.md, README.TR.md: the status banner says "feature-complete and
+  extensively tested; not yet released" with the verified facts (250 tests on macOS,
+  251 in the workspace image, hosted CI with real Bubblewrap, byte-identical artifacts
+  on both platforms, the live Claude refinement with adopt and rollback) and the gates
+  still open before a release. `release-status.json` is unchanged
+  (`release_ready: false`); readiness stays the maintainer's decision.
+
 ### Hosted CI run 39450442130 (this revision)
 
 - Run 39450442130 (`workflow_dispatch`, commit `9cc8bb4`) passed all three jobs on

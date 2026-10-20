@@ -38,6 +38,12 @@ instructions and a document disagree, fix the document in the same change.
   the checkout with `make github-push GITHUB_COMMIT_FILE=/path/to/message.txt`. The
   default message is a timestamp; `make github-bootstrap` honours the same
   variables for its first commit (default "Initial commit").
+- Run `make release` before every `make github-push` and push only if it passes:
+  `make github-push` rebuilds none of the artifacts, so without it the plugin,
+  skills and source zips in `dist/` lag behind the pushed commit. With the
+  reproducible sdist an unchanged tree leaves `SHA256SUMS` and
+  `evidence/distribution.json` unchanged; when they change, they belong in the same
+  commit.
 - CI (`.github/workflows/ci.yml`) runs on `workflow_dispatch` only, never on push
   or pull requests (`make check` enforces it). Start a run with
   `make github-workflow` (`gh workflow run ci.yml --ref main`) only when the user
@@ -64,6 +70,12 @@ instructions and a document disagree, fix the document in the same change.
   run. The container is a Linux host substitute, never a sandbox or release evidence;
   it is never pushed, and never started with `--privileged`. Move the pins in
   `harness/project/Dockerfile`, `docs/INSTALL.md` and `CHANGELOG.md` together.
+- Keep the installed tool current: after a build changes the wheel, reinstall it with
+  `uv tool install --reinstall --python 3.12 dist/harness-1.0.0-py3-none-any.whl`, so
+  `harness` and `harness-docker` in `~/.local/bin` match `dist/`. A change to the
+  `harness` package also changes the content digest, so rebuild the image as well
+  (`make docker-build` or `harness-docker build`); `harness-docker` refuses an image
+  with another digest. A docs-only change touches just the wheel's metadata.
 
 ## Everyday commands
 
