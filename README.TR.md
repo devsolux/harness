@@ -206,9 +206,11 @@ isteği sağlayıcıya iletirken gerçek kimlik bilgisini yerine koyar.
 
 ### Linux
 
-Wheel'i **güvenilir bir sürüm sağlama toplamına** karşı doğrulayın, ardından
-`harness` ve `harness-docker` komutlarını `PATH`'e koyan kendi araç ortamına kurun
-(`pip install` ile bir Python 3.12 sanal ortamı da aynı şekilde çalışır):
+Wheel'i **güvenilir bir sürüm sağlama toplamına** karşı doğrulayın, ardından kendi
+araç ortamına kurun (`pip install` ile bir Python 3.12 sanal ortamı da aynı şekilde
+çalışır). `uv`, `harness` ve `harness-docker` komutlarını `~/.local/bin` içine koyar;
+yeni bir terminal `command not found` bildirirse bir kez `uv tool update-shell`
+çalıştırın ve yeni bir terminal açın:
 
 ```bash
 sha256sum harness-1.0.0-py3-none-any.whl
@@ -424,9 +426,9 @@ için kurallar [AGENTS.md](AGENTS.md) içindedir.
 | Denetim | Son kaydedilen sonuç |
 | --- | --- |
 | `make check` | 14/14 denetim geçti |
-| `make test-all` (macOS arm64) | 249 çalıştı, 240 geçti, 9 Linux'a özgü atlandı |
+| `make test-all` (macOS arm64) | 250 çalıştı, 241 geçti, 9 Linux'a özgü atlandı |
 | `make test-host` | 6/6 gerçek CLI sadakat yoklaması, iki ana makine ve iki kimlik doğrulama modu |
-| `make docker-test` (Linux çalışma alanı imajı) | 250 çalıştı, 250 geçti, 0 atlandı |
+| `make docker-test` (Linux çalışma alanı imajı) | 251 çalıştı, 251 geçti, 0 atlandı |
 | `harness-docker build` (kurulu wheel, macOS arm64) | İmaj oluşturuldu; etiket `make docker-build` ile aynı |
 | Barındırılan CI (ubuntu-24.04) | Çalıştırma 39336264264: üç işin tümü geçti |
 

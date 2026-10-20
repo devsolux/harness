@@ -45,7 +45,10 @@ harness doctor --json
 harness demo --mode parallel --k 1 --json
 ```
 
-Run checksum verification in the directory containing the listed release
+`uv tool install` places `harness` and `harness-docker` in `~/.local/bin`. If a new
+terminal reports `command not found: harness-docker`, that directory is not on its
+`PATH`: run `uv tool update-shell` once and open a new terminal, or call the commands
+by their full path. Run checksum verification in the directory containing the listed release
 artifacts. Replace the example wheel path with the reviewed absolute path.
 The intended version output is `1.0.0`; do not continue with a different
 runtime. Use an isolated tool installation so Harness does not alter your
@@ -688,6 +691,17 @@ claude plugin marketplace update devsolux-harness
 claude plugin update harness@devsolux-harness
 codex plugin marketplace upgrade devsolux-harness
 codex plugin add harness@devsolux-harness
+```
+
+Claude Code refreshes a plugin only when its version changes: with an unchanged
+version (observed with Claude Code 2.1.282), `claude plugin update` reports
+`already at the latest version` and keeps the cached copy. Uninstall and install the
+plugin to load changed Skills, then start a new session, because a running session
+keeps the Skill text it loaded when it started:
+
+```bash
+claude plugin uninstall harness@devsolux-harness
+claude plugin install harness@devsolux-harness
 ```
 
 To remove only the relevant installed component when requested:

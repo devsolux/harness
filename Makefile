@@ -223,7 +223,9 @@ DOCKER_BUILD_ARGS := $(if $(DOCKER_PLATFORM),--platform $(DOCKER_PLATFORM),) \
 # images carry that wheel's content digest, which harness-docker checks before every
 # run; installed users build the runtime image with `harness-docker build` instead.
 # BuildKit (TARGETARCH) is requested explicitly: Docker Engine 20.10 to 22 lack it by default.
+# verify-dist follows dist, so SHA256SUMS and evidence/distribution.json stay one pair.
 docker-build: dist
+	$(MAKE) verify-dist
 	labels="$$($(PYTHON) -m harness.project.docker_image dist/harness-$(VERSION)-py3-none-any.whl)" && \
 	DOCKER_BUILDKIT=1 $(DOCKER) build $(DOCKER_BUILD_ARGS) $$labels --target runtime -t $(DOCKER_IMAGE) -f harness/project/Dockerfile . && \
 	DOCKER_BUILDKIT=1 $(DOCKER) build $(DOCKER_BUILD_ARGS) $$labels --target dev -t $(DOCKER_DEV_IMAGE) -f harness/project/Dockerfile .

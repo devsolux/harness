@@ -188,14 +188,27 @@ def _terminal_text(value: str) -> str:
 
 
 def _confirm(action: str, digest: str, detail: str) -> str:
-    """Read from the controlling terminal; no --yes, stdin pipe, or LLM flag exists."""
+    """Read from the controlling terminal; no --yes, stdin pipe, or LLM flag exists.
+
+    The terminal is opened unbuffered in binary mode: a buffered read-write stream
+    needs a seekable file, which no terminal is, so Linux and macOS refused the
+    former text mode before the prompt appeared.
+    """
     try:
-        with open("/dev/tty", "r+", encoding="utf-8", buffering=1) as terminal:
+        with open("/dev/tty", "rb+", buffering=0) as terminal:
             if not terminal.isatty():
                 raise OSError("No controlling terminal")
-            terminal.write(_terminal_text(detail) + "\n")
-            terminal.write(f"To {action}, type this entire digest yourself:\n{digest}\n> ")
-            answer = terminal.readline(129).strip()
+            prompt = (
+                f"{_terminal_text(detail)}\n"
+                f"To {action}, type this entire digest yourself:\n{digest}\n> "
+            )
+            pending = memoryview(prompt.encode("utf-8"))
+            while pending:
+                written = terminal.write(pending)
+                if not written:
+                    raise OSError("The terminal accepted no output")
+                pending = pending[written:]
+            answer = terminal.readline(129).decode("utf-8", errors="replace").strip()
     except OSError as exc:
         raise HarnessError(
             "This action requires the user's direct confirmation in a terminal; no changes were applied",

@@ -412,6 +412,57 @@ class ProjectCliTests(unittest.TestCase):
                 cli._confirm("adopt", "a" * 64, "exact diff")
         self.assertEqual(caught.exception.code, "user_declined")
 
+    def test_confirmation_reads_the_typed_digest_from_a_real_terminal(self):
+        # A child whose controlling terminal is a pseudo-terminal, as in the user's own
+        # terminal or `docker run -t`: the prompt must appear, the exact digest is
+        # accepted and any other answer is refused. Every other test mocks _confirm,
+        # which hid that the former text-mode open failed on every terminal.
+        import pty
+        import select
+
+        digest = "b" * 64
+        for typed, expected in ((digest, 0), ("c" * 64, 4)):
+            pid, master = pty.fork()
+            if pid == 0:  # pragma: no cover - the child
+                try:
+                    code = 0 if cli._confirm("adopt", digest, "exact diff") == digest else 3
+                except HarnessError as exc:
+                    code = 4 if exc.code == "user_declined" and "did not match" in str(exc) else 5
+                except BaseException:
+                    code = 6
+                os._exit(code)
+            output = b""
+            status = None
+            deadline = time.monotonic() + 30
+            try:
+                while b"> " not in output and time.monotonic() < deadline:
+                    if select.select([master], [], [], 0.2)[0]:
+                        try:
+                            output += os.read(master, 4096)
+                        except OSError:
+                            break
+                with contextlib.suppress(OSError):
+                    os.write(master, typed.encode() + b"\n")
+                # Keep reading: a terminal process cannot exit while its echoed output
+                # is unread, so a blocking wait here would deadlock.
+                while status is None and time.monotonic() < deadline:
+                    finished, raw = os.waitpid(pid, os.WNOHANG)
+                    if finished:
+                        status = raw
+                    elif select.select([master], [], [], 0.2)[0]:
+                        with contextlib.suppress(OSError):
+                            output += os.read(master, 4096)
+                if status is None:
+                    os.kill(pid, 9)
+                    os.waitpid(pid, 0)
+            finally:
+                os.close(master)
+            self.assertIsNotNone(status, "the confirmation did not finish")
+            assert status is not None
+            self.assertIn(b"exact diff", output)
+            self.assertIn(b"To adopt, type this entire digest yourself:", output)
+            self.assertEqual(os.waitstatus_to_exitcode(status), expected, typed)
+
 
 class ShippedExampleTests(unittest.TestCase):
     """The examples/instruction-policy README lifecycle on a copy of the shipped fixture.

@@ -212,9 +212,10 @@ einen Request an den Provider weiterleitet.
 ### Linux
 
 Prüfen Sie das Wheel gegen eine **vertrauenswürdige Release-Prüfsumme** und
-installieren Sie es dann in eine eigene Tool-Umgebung, die `harness` und
-`harness-docker` in den `PATH` legt (eine virtuelle Python-3.12-Umgebung mit
-`pip install` funktioniert ebenso):
+installieren Sie es dann in eine eigene Tool-Umgebung (eine virtuelle
+Python-3.12-Umgebung mit `pip install` funktioniert ebenso). `uv` legt `harness` und
+`harness-docker` in `~/.local/bin` ab; meldet ein neues Terminal `command not found`,
+führen Sie einmal `uv tool update-shell` aus und öffnen Sie ein neues Terminal:
 
 ```bash
 sha256sum harness-1.0.0-py3-none-any.whl
@@ -435,9 +436,9 @@ Mitwirkende und Agents stehen in [AGENTS.md](AGENTS.md).
 | Prüfung | Zuletzt aufgezeichnetes Ergebnis |
 | --- | --- |
 | `make check` | 14/14 Prüfungen bestanden |
-| `make test-all` (macOS arm64) | 249 ausgeführt, 240 bestanden, 9 Linux-spezifisch übersprungen |
+| `make test-all` (macOS arm64) | 250 ausgeführt, 241 bestanden, 9 Linux-spezifisch übersprungen |
 | `make test-host` | 6/6 Treue-Proben mit echten CLIs, beide Hosts und beide Anmeldemodi |
-| `make docker-test` (Linux-Workspace-Image) | 250 ausgeführt, 250 bestanden, 0 übersprungen |
+| `make docker-test` (Linux-Workspace-Image) | 251 ausgeführt, 251 bestanden, 0 übersprungen |
 | `harness-docker build` (installiertes Wheel, macOS arm64) | Image gebaut; Label identisch mit `make docker-build` |
 | Hosted CI (ubuntu-24.04) | Lauf 39336264264: alle drei Jobs bestanden |
 

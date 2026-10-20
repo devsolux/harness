@@ -5,6 +5,37 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Adoption confirmation in a real terminal (this revision)
+
+- `adopt`, `rollback` and `recover` could not be confirmed in any terminal: `_confirm`
+  opened `/dev/tty` as a buffered read-write text stream, which Python refuses for a
+  non-seekable file, so on Linux, macOS and inside `harness-docker` the command
+  stopped with `user_declined` before the digest prompt appeared. Every test replaced
+  `_confirm` with a stand-in. The terminal is now opened unbuffered in binary mode;
+  the prompt, the exact-digest comparison, the refusal codes and the absence of any
+  `--yes` or piped confirmation are unchanged. Found by testing the built wheel,
+  plugin and `harness-docker` as an installed user outside the checkout.
+- New test `test_confirmation_reads_the_typed_digest_from_a_real_terminal` drives
+  `_confirm` in a child whose controlling terminal is a pseudo-terminal: the exact
+  digest is accepted and another one refused. It fails against the former code.
+- INSTALL.md: Claude Code refreshes a plugin only on a version change (`claude plugin
+  update` reports `already at the latest version` and keeps its cache); uninstall and
+  install it, and start a new session, because running sessions keep the Skill text
+  they loaded.
+- README (all three) and INSTALL.md: `uv tool install` places the commands in
+  `~/.local/bin`; a terminal without it on its `PATH` reports `command not found`, which
+  `uv tool update-shell` (once, then a new terminal) or the full path resolves. Seen
+  when the macOS Terminal app could not find `harness-docker`.
+- `make docker-build` runs `verify-dist` after `dist`, so its rebuilt `SHA256SUMS` and
+  `evidence/distribution.json` stay one pair; before, the next `make check` refused
+  the mismatch.
+- Verified on this Mac: the new pseudo-terminal test passes and fails against the
+  former code; `harness-docker adopt` with a wrong digest reaches the prompt and is
+  refused without changes; `make test` 244 run, 235 passed, 9 skipped; `make test-all`
+  250 run, 241 passed, 9 Linux-only skips; `make docker-test` 251 run, 251 passed, 0
+  skipped. Not yet verified: a successful adoption and rollback with a digest typed by
+  the user.
+
 ### Reproducible sdist (this revision)
 
 - `make dist` gave a different sdist on every build although its contents were

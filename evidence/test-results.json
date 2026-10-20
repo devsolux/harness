@@ -1,13 +1,13 @@
 {
-  "build": "1.0.0 reproducible-sdist revision (byte-identical sdist and wheel across builds; distribution record written by verify-dist and kept outside the sdist) on top of the installed-user revision",
-  "runtime_source_sha256": "c84d5ef1ff42bd7b2e554c22665549cbdcb1a321e8c7809a608987cf42882dcd",
+  "build": "1.0.0 adoption-confirmation revision (_confirm reads the controlling terminal unbuffered in binary mode) on top of the reproducible-sdist revision",
+  "runtime_source_sha256": "da8a8b0864d6ad1c39344f5027998b8d1b0b14b44634f309958b52783475b3ac",
   "command": "python scripts/run_tests.py --group {core,host,all} --evidence ...",
   "groups": {
     "core": {
       "group": "core",
       "status": "passed",
-      "tests_run": 243,
-      "passed": 234,
+      "tests_run": 244,
+      "passed": 235,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -48,12 +48,12 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 34.122,
+      "seconds": 34.299,
       "exported_source_files": 111,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-20T12:04:00.196538+00:00"
+      "recorded_at": "2026-10-20T13:20:35.210587+00:00"
     },
     "host": {
       "group": "host",
@@ -63,18 +63,18 @@
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 15.735,
+      "seconds": 14.115,
       "exported_source_files": 111,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-20T12:04:16.011987+00:00"
+      "recorded_at": "2026-10-20T13:20:49.406276+00:00"
     },
     "all": {
       "group": "all",
       "status": "passed",
-      "tests_run": 249,
-      "passed": 240,
+      "tests_run": 250,
+      "passed": 241,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -115,20 +115,20 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 47.874,
+      "seconds": 47.145,
       "exported_source_files": 111,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-20T12:05:03.989634+00:00"
+      "recorded_at": "2026-10-20T13:21:36.655102+00:00"
     }
   },
   "note": "Skipped tests are not passes. Host group used the development host's real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 against a loopback provider, outside Bubblewrap, in both authentication modes (API key and the subscription profiles with placeholder sign-ins). The nine core/all skips are the Linux-only sandbox tests, the live native launch and the five real-CLI-inside-Bubblewrap tests (both authentication modes per host plus Codex's inner sandbox); every one of them ran and passed inside the Linux workspace image (docker_workspace).",
   "make_test_all": {
     "command": "make test-all",
     "python": "3.12.15",
-    "tests_run": 249,
-    "passed": 240,
+    "tests_run": 250,
+    "passed": 241,
     "skipped": 9,
     "failures": 0,
     "errors": 0,
@@ -140,8 +140,8 @@
     "engine": "Docker Desktop 29.8.2, kernel 7.0.14-linuxkit, aarch64, builtin seccomp profile, no AppArmor",
     "image": "harness:1.0.0-dev from harness/project/Dockerfile: Ubuntu 24.04 (digest-pinned), bubblewrap 0.9.0, Claude Code 2.1.292-1, Codex CLI 0.163.0, the dist/ wheel, labelled with its content digest",
     "run_flags": "--rm --init --pull never --cap-drop ALL --security-opt no-new-privileges --security-opt seccomp=unconfined --security-opt systempaths=unconfined --pids-limit 4096 --network none",
-    "tests_run": 250,
-    "passed": 250,
+    "tests_run": 251,
+    "passed": 251,
     "skipped": 0,
     "failures": 0,
     "errors": 0,

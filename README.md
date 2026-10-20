@@ -199,8 +199,9 @@ request to the provider.
 ### Linux
 
 Verify the wheel against a **trusted release checksum**, then install it into its own
-tool environment, which puts `harness` and `harness-docker` on the `PATH` (a Python
-3.12 virtual environment with `pip install` works as well):
+tool environment (a Python 3.12 virtual environment with `pip install` works as well).
+`uv` places `harness` and `harness-docker` in `~/.local/bin`; if a new terminal reports
+`command not found`, run `uv tool update-shell` once and open a new terminal:
 
 ```bash
 sha256sum harness-1.0.0-py3-none-any.whl
@@ -411,9 +412,9 @@ Linux workspace image, including the Linux-only sandbox tests. `dist` and
 | Check | Latest recorded result |
 | --- | --- |
 | `make check` | 14/14 checks passed |
-| `make test-all` (macOS arm64) | 249 run, 240 passed, 9 Linux-only skips |
+| `make test-all` (macOS arm64) | 250 run, 241 passed, 9 Linux-only skips |
 | `make test-host` | 6/6 real-CLI fidelity probes, both hosts and both authentication modes |
-| `make docker-test` (Linux workspace image) | 250 run, 250 passed, 0 skipped |
+| `make docker-test` (Linux workspace image) | 251 run, 251 passed, 0 skipped |
 | `harness-docker build` (installed wheel, macOS arm64) | Image built; label identical to `make docker-build` |
 | Hosted CI (ubuntu-24.04) | Run 39336264264: all three jobs passed |
 
