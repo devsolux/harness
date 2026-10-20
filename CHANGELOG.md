@@ -5,6 +5,46 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### README rewrite, NOTICE removal and legacy cleanup (this revision)
+
+- `README.md`, `README.DE.md` and `README.TR.md` rewritten with one structure and the
+  same facts: why Harness (the system, not the model) with a with/without comparison,
+  when it is worth it, how it works, model usage and limits (only
+  `refine --allow-model-calls` calls a model; the session forecast; the defaults
+  `init --native-model` writes; cached input tokens count toward
+  `native.max_total_tokens`; subscription versus API key; why `harness login` exists),
+  requirements, installation for Linux and for macOS through the workspace image,
+  usage, limitations (no shell in rollouts, one task per run, deterministic checks,
+  small samples, the measurement environment, verified CLI versions), security,
+  plugin, development, verification status and license. `evaluate` is described as
+  running the approved checks only, without the agent. The READMEs end the
+  verification status with a pointer to VERIFICATION.md, which keeps the list of what
+  is not verified.
+- The project ships no `NOTICE` file: the root `NOTICE` and the generated
+  `plugins/harness/NOTICE` are removed, `pyproject.toml` lists only `LICENSE` in
+  `license-files`, and `MANIFEST.in`, `scripts/build_plugin.py`,
+  `scripts/build_release.py` and `scripts/validate_skill.py` no longer copy, export or
+  expect it. The plugin payload is seven files, enforced by the exact payload
+  inventory in `make check` and the plugin contract test. The `source_rights` gate
+  keeps its status (`blocked`) and reason; its evidence is now `LICENSE`. INSTALL.md and
+  RELEASE.md point at that gate.
+- Legacy cleanup for the fresh project: `scripts/verify_distribution.py` loses its
+  `REMOVED` list and every check for files of the former research layer (`harness/cli`,
+  `harness/substrate`, `harness/benchmarks`, `harness/_assets`, `ASSETS`/`THIRD_PARTY`
+  settings, the `harness-demo` alias); `scripts/build_release.py` loses the empty
+  `REMOVED_PATHS` and the `dependencies/` checkout guard, so the positive source
+  inventory alone defines the export. `.gitignore` drops `runs/` and `dependencies/`.
+  Docstrings and comments in `harness/config.py`, `harness/demo.py`,
+  `harness/project/codex_events.py` and `scripts/doctor.py`, and the related passages of
+  AGENTS.md, ARCHITECTURE.md, INSTALL.md and RELEASE.md, describe the current project
+  instead of removed components. `harness/core` is unchanged. Recorded evidence and the
+  dated entries below keep their historical names.
+- Recorded on the macOS arm64 development host: `make check` 14/14 (7-file payload,
+  29 routes, 81 links); `make test-all` 227 run, 218 passed, 9 Linux-only skips;
+  `make verify-build` without drift; `make dist verify-dist` passed, with the new wheel
+  and sdist hashes in `SHA256SUMS` and `evidence/distribution.json`. The workspace
+  image, `make docker-test` and hosted CI were not re-run for this revision.
+
 ### Subscription sign-in and legacy cleanup (this revision)
 
 - Native refinement works with a Claude.ai or ChatGPT subscription, no API key:

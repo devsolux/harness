@@ -15,7 +15,9 @@ non-root account, no Bubblewrap. Claude Code **2.1.282** and Codex CLI
 **0.163.0-alpha.10.2** were installed in the user's home (not trusted for the
 product sandbox, which correctly refuses them). Recorded on 2026-10-19 and
 re-recorded on 2026-10-20 (local time; evidence timestamps are UTC) for the
-subscription sign-in and legacy cleanup revision.
+subscription sign-in and legacy cleanup revision. `make check`, `make test-all` and
+`make dist verify-dist` were re-run on 2026-10-20 for the README rewrite and `NOTICE`
+removal; the other rows are unchanged from the previous revision.
 Hosted CI ran on GitHub's ubuntu-24.04 x86_64 image (see Hosted CI below). The
 Linux workspace image ran on the same Mac through Docker Desktop 29.8.2 (server
 29.8.2, kernel 7.0.14-linuxkit, aarch64), see below.
@@ -24,7 +26,7 @@ Linux workspace image ran on the same Mac through Docker Desktop 29.8.2 (server
 
 | Command | Result |
 | --- | --- |
-| `make check` | 14/14 checks passed: syntax (58 Python files), JSON, plugin schema/payload, Skills, 29 documented command routes, 75 links, release identity, scenarios (demos, example dry run and `init`), evidence paths, shell, workflow (`workflow_dispatch` only, 10 pinned actions), ruff, pyright (0 errors). |
+| `make check` | 14/14 checks passed: syntax (58 Python files), JSON, plugin schema/payload (exactly seven files, no `NOTICE`), Skills, 29 documented command routes, 81 links, release identity, scenarios (demos, example dry run and `init`), evidence paths, shell, workflow (`workflow_dispatch` only, 10 pinned actions), ruff, pyright (0 errors). |
 | `make test` (core group, isolated clean copy) | 221 run, **212 passed**, 0 failures, 0 errors, 9 skipped. |
 | `make test-host` | 6 run, **6 passed** (real Claude Code and Codex, API-key and subscription profiles, loopback provider). |
 | `make test-all` | 227 run, **218 passed**, 0 failures, 0 errors, 9 skipped (the same Linux-only skips). |

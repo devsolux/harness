@@ -288,7 +288,7 @@ class ProjectStateTests(unittest.TestCase):
         self.assert_error(
             "integrity_error",
             self.store.create_run,
-            {**self.identity, "legacy_arm": "allowed"},
+            {**self.identity, "unknown_field": "allowed"},
             self.baseline,
         )
 

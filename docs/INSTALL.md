@@ -13,11 +13,10 @@ for outstanding release gates and [SECURITY.md](SECURITY.md) for the execution
 boundary.
 
 The supplied source archive did not include its original upstream commit or
-root copyright provenance for the retained `harness/core`. [NOTICE](../NOTICE)
-records that gap; the original input archive digest was not retained in this
-source tree. Restoring the declared Apache-2.0 license text does not resolve the
-missing provenance; public distribution remains gated on that review. No
-third-party research asset is bundled any more.
+root copyright provenance for the retained `harness/core`. The `source_rights`
+gate in [release-status.json](../release-status.json) records that gap; the
+original input archive digest was not retained in this source tree. Restoring the declared Apache-2.0 license text does not resolve the
+missing provenance; public distribution remains gated on that review.
 
 ## Requirements and supported paths
 
@@ -219,7 +218,7 @@ make install-claude-local
 make install-codex-local
 ```
 
-`stage-marketplace` copies both catalogs and the exact eight-file payload to
+`stage-marketplace` copies both catalogs and the exact seven-file payload to
 `${XDG_DATA_HOME:-~/.local/share}/harness/marketplace` (override with
 `LOCAL_MARKETPLACE=...`) and refuses destinations inside the checkout. Recorded
 behavior with disposable host homes ([host-fidelity.json](../evidence/host-fidelity.json)):

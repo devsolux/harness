@@ -89,9 +89,8 @@ class PluginContractTests(unittest.TestCase):
             "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
         )
 
-    def test_detached_payload_preserves_license_and_notice(self):
-        for filename in ("LICENSE", "NOTICE"):
-            self.assertEqual((PLUGIN / filename).read_bytes(), (ROOT / filename).read_bytes())
+    def test_detached_payload_preserves_license(self):
+        self.assertEqual((PLUGIN / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
 
     def test_payload_has_no_automatic_code_or_compatibility_overlay(self):
         allowed_top_level = {
@@ -100,7 +99,6 @@ class PluginContractTests(unittest.TestCase):
             "skills",
             "references",
             "LICENSE",
-            "NOTICE",
         }
         self.assertLessEqual({path.name for path in PLUGIN.iterdir()}, allowed_top_level)
         self.assertEqual(
@@ -112,7 +110,7 @@ class PluginContractTests(unittest.TestCase):
             self.assertTrue(path.resolve().is_relative_to(PLUGIN.resolve()))
             if path.is_file():
                 self.assertTrue(
-                    path.name in {"LICENSE", "NOTICE"} or path.suffix in {".md", ".json"}
+                    path.name == "LICENSE" or path.suffix in {".md", ".json"}
                 )
         for manifest in (
             _json(PLUGIN / "plugin.json"),

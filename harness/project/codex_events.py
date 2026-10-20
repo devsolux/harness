@@ -1,8 +1,8 @@
 """Render Codex `exec --json` event streams for evidence: trajectory text and final message.
 
-Kept from the former research substrate because native validation records a bounded,
-redacted trajectory and the assistant's final message for every Codex rollout. Pure
-parsing: no process is started and no file outside the given events path is read.
+Native validation records a bounded, redacted trajectory and the assistant's final
+message for every Codex rollout. Pure parsing: no process is started and no file outside
+the given events path is read.
 """
 
 from __future__ import annotations
@@ -203,7 +203,7 @@ def render_events(path: Path, *, obs_trunc: int, max_chars: int, args_trunc: int
     """Render a codex exec/rollout stream into the shared grammar.
 
     `obs_trunc` and `max_chars` come from the cell's BenchSpec. Tool input is clipped at
-    `args_trunc`, a codex-substrate default that BenchSpec does not carry and no caller
+    `args_trunc`, a Codex-specific default that BenchSpec does not carry and no caller
     overrides -- a signature default rather than a module constant, so a future caller can
     thread it without touching this function.
     """

@@ -12,9 +12,4 @@ dist/
 .DS_Store
 __MACOSX/
 ._*
-runs/
-dependencies/*/
-!dependencies/README.md
-!dependencies/PINNED.md
-!dependencies/ASSETS.json
 .build/

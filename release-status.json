@@ -73,7 +73,7 @@
     {
       "id": "source_rights",
       "status": "blocked",
-      "evidence": "NOTICE",
+      "evidence": "LICENSE",
       "reason": "Original first-party source commit and omitted copyright provenance were not supplied; redistribution rights require maintainer review."
     },
     {

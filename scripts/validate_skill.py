@@ -31,7 +31,6 @@ PAYLOAD = {
     ".claude-plugin/plugin.json",
     "plugin.json",
     "LICENSE",
-    "NOTICE",
     "references/runtime-setup.md",
     "skills/setup/SKILL.md",
     "skills/refine/SKILL.md",
@@ -150,9 +149,8 @@ def check_plugin_payload() -> str:
         raise CheckFailure(
             f"Plugin payload drift: extra={sorted(found - PAYLOAD)} missing={sorted(PAYLOAD - found)}"
         )
-    for name in ("LICENSE", "NOTICE"):
-        if (PLUGIN / name).read_bytes() != (ROOT / name).read_bytes():
-            raise CheckFailure(f"plugins/harness/{name} differs from the root {name}")
+    if (PLUGIN / "LICENSE").read_bytes() != (ROOT / "LICENSE").read_bytes():
+        raise CheckFailure("plugins/harness/LICENSE differs from the root LICENSE")
     return f"exact {len(PAYLOAD)}-file payload without links or executable files"
 
 

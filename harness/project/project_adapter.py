@@ -1,6 +1,6 @@
 """Map an explicit project task onto the existing benchmark and surface contracts.
 
-The adapter owns snapshots and observed deterministic checks. The research core
+The adapter owns snapshots and observed deterministic checks. The core
 continues to own proposal, recursion, and experimental selection. Native rollouts
 run only after ``attach_native`` supplies a runtime whose gateway, budget and
 sandbox gates passed; without it ``execute`` refuses.

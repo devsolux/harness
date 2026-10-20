@@ -1,78 +1,197 @@
 # Harness
 
-**Harness optimizes the system, not the model.**
+**Optimize the system, not the model.**
 
-**Evidence-driven agent-harness refinement for Claude Code and Codex CLI.**
-
-**Primary target:** Linux / Python 3.12 · **License:** See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE)
+Harness measures whether a change to your coding agent's instructions (`CLAUDE.md`,
+`AGENTS.md` and Skills) makes **Claude Code** or **Codex CLI** reliably pass checks it
+failed before. Every candidate runs in a sandbox against your approved tests, and
+nothing reaches your project until you approve the exact diff.
 
 **Languages:** **English** · [Deutsch](README.DE.md) · [Türkçe](README.TR.md)
 
+**Version:** 1.0.0 (unreleased) · **Runtime:** Python 3.12 on Linux, or macOS through Docker · **License:** [Apache-2.0](LICENSE)
+
 > [!IMPORTANT]
-> **Release status: BLOCKED — not production-ready.** Native Codex and Claude Code refinement is **implemented** end to end (sandboxed host execution, credential-isolated provider gateway, hard request limits, independent validation, digest-bound adoption) and its host fidelity was verified with the real CLIs against a loopback provider. Hosted CI passed, including the Bubblewrap sandbox tests and a live native launch with a stand-in CLI on Ubuntu 24.04. It has **not** yet passed live acceptance on a supported non-root Linux host with an authenticated provider, and source-rights review and public publication are still open. See the [release gates](docs/RELEASE.md) and [verification evidence](docs/VERIFICATION.md).
+> **Status: BLOCKED, not production-ready.** Native refinement for both hosts is implemented and was verified with the real CLIs against a loopback provider, including inside Bubblewrap in the Linux workspace image and in hosted CI. No run against a real provider (subscription or API key) has been recorded yet. Live acceptance on a supported non-root Linux host, the source-rights review and public publication are open. See the [release gates](docs/RELEASE.md) and the [verification record](docs/VERIFICATION.md).
 
-## Overview
+## Why Harness
 
-Harness evaluates the **instructions and configuration surrounding a coding agent**, rather than retraining model weights or replacing the agent. It makes changes to an agent's working setup **measurable, reproducible, and subject to developer approval**.
+The model is fixed: you cannot retrain Claude or GPT. What you control is the system
+around it, the instructions and Skills your agent loads in every session. Most teams
+change that system by intuition: add a rule, try it once or twice, keep it if it seemed
+to help. That evidence is anecdotal. It is one sample without a baseline, the CLI may
+have updated in between, and personal hooks, MCP servers and plugins influence the
+outcome. Rules that do nothing stay, and every line is loaded in every session.
 
-Supported instruction surfaces are `AGENTS.md` and `.agents/skills/<name>/SKILL.md` for Codex, and `CLAUDE.md` and `.claude/skills/<name>/SKILL.md` for Claude Code, limited to the files you list. Harness preserves the upstream **Propose–Probe–Compose** research core and adds one local Python runtime, shared host Skills, strict project boundaries, native host execution, independent validation and a separate adoption gate.
+Harness turns such a change into a controlled experiment. The unchanged baseline and a
+candidate run the same task in the same pinned environment, repeatedly, each followed
+by the same deterministic checks. The answer is either a demonstrated improvement with
+an exact diff for you to review, or **No demonstrated improvement**.
 
-### Why use Harness?
+### With and without Harness
 
-- **Evidence over intuition:** a candidate is compared with the unchanged baseline using fresh native rollouts and the same approved checks.
-- **Controlled experiments:** candidate files, rollouts and evidence stay outside your working project.
-- **Explicit ownership:** selection is not permission to apply a change; only you can approve adoption.
-- **Enforced limits:** wall time, sessions, concurrency and provider requests are hard limits outside the model; token and estimated-cost limits are enforced between requests.
-- **One product core, two hosts:** the same runtime and `setup` / `refine` / `review` Skills drive Claude Code and Codex CLI.
+| | Without Harness | With Harness |
+| --- | --- | --- |
+| Evidence | One or two manual tries | Baseline versus candidate, repeated, same checks |
+| Model variance | Unnoticed ("it worked this time") | Repetitions must agree, otherwise no claim |
+| Environment | Your daily setup; CLI version, hooks and MCP servers vary | Pinned CLI, empty configuration, no network |
+| Safety | The agent works in your real project | A sandboxed private copy; your project is untouched until you adopt |
+| Model usage | Unbounded and untracked | Hard request, session, token and time limits |
+| When nothing helps | The instruction file grows anyway | Nothing changes, and the result says so |
+| Undo | `git revert`, if remembered | `harness rollback`, bound to the displayed diff |
+| What remains | A rule of unknown effect | A rule with evidence, and the test that defines it |
+
+### When Harness is worth it
+
+- **Worth it** for recurring agent mistakes that a test can detect, for instruction
+  files a team shares, for conventions that must hold, and when many sessions per week
+  amortize the cost of a run.
+- **Not worth it** when the agent already solves the task (nothing can improve, so the
+  result is *No demonstrated improvement*), when no deterministic check can express the
+  expectation, when the failure stems from model capability rather than instructions,
+  or for one-off tasks.
 
 ## How it works
 
 ```text
-Developer: project + task + approved files + acceptance checks + limits
+You: project + task + approved files + acceptance checks + limits
                            |
-                 Harness CLI / preflight (sandbox, host binary, budget, credential)
+        Preflight: sandbox, trusted host CLI, limits, credential, checks
                            |
-        Existing core: baseline -> Propose -> Probe -> Compose -> Select
+   Core: baseline -> Propose -> Probe -> Compose -> Select
                            |
-     Native host sessions (Codex CLI or Claude Code) in Bubblewrap, no network
+   Native sessions (Claude Code or Codex CLI) in Bubblewrap, no network
                  |                                   |
      loopback forwarder  -->  provider gateway (holds the credential,
                               caps requests, meters tokens and cost)
                            |
-     Independent validation: fresh baseline and candidate rollouts + approved checks
+   Independent validation: fresh baseline and candidate rollouts + approved checks
                            |
-          Eligibility (improved / unchanged / regressed / indeterminate)
+   Eligibility: improved / unchanged / regressed / indeterminate
                            |
-              Review exact diff -> explicit adoption -> safe rollback
+   You review the exact diff -> explicit adoption -> safe rollback
 ```
 
-The original research core owns proposal, probing, composition and experimental selection. The product layer owns **scope validation, execution policy, the sandbox and gateway, evidence, eligibility and adoption**. Neither the model nor a plugin Skill can authorize spend, widen scope or change your live project.
+1. **Preflight** refuses to start without a working sandbox, a trusted host CLI,
+   complete limits, a credential and checks that can run in the sandbox.
+2. **Core.** The Propose–Probe–Compose core (`harness/core`) runs the unchanged
+   baseline, lets the host propose instruction edits, probes and composes them, and
+   selects a final candidate. At `k=1` that selection is trivial.
+3. **Independent validation** runs fresh, interleaved rollouts of baseline and
+   candidate; after each one the approved checks run in a network-denied sandbox.
+4. **Eligibility.** A candidate is eligible only when every approved check passes for
+   it, at least one baseline failure is fixed, nothing regresses and the repetitions
+   agree. Otherwise Harness reports **No demonstrated improvement**. Selection is never
+   evidence of improvement.
+5. **Adoption** is yours alone: you review the exact diff and type its digest in your
+   terminal. Rollback is bound to the same kind of digest.
 
-**Important distinction:** at `k=1` the core selects the only final trivially. That is **not** evidence of improvement. A candidate is eligible only when independent baseline-versus-candidate validation shows every approved check passing for the candidate, at least one baseline failure fixed, no regression and consistent repetitions. Otherwise Harness reports **No demonstrated improvement**.
+The core owns proposal, probing, composition and selection. The product layer
+(`harness/project`) owns scope validation, the sandbox and gateway, evidence,
+eligibility and adoption. Neither the model nor a plugin Skill can authorize spend,
+widen the scope or change your live project.
 
-## Capability and release status
+Supported instruction surfaces, limited to the files you list: `CLAUDE.md` and
+`.claude/skills/<name>/SKILL.md` for Claude Code; `AGENTS.md` and
+`.agents/skills/<name>/SKILL.md` for Codex.
 
-| Area | State in this package | Important limitation |
+## Model usage and limits
+
+### What uses the model
+
+Only `harness refine --allow-model-calls` makes model calls. Every other command
+(`login`, `doctor`, `demo`, `init`, `refine --dry-run`, `evaluate`, `inspect`, `diff`,
+`adopt`, `rollback`, `recover`) makes none. `harness-docker` only forwards a command
+into the Linux workspace image, and the container gets no network except for `login`
+and a model-calling `refine`, so no other command can reach a provider.
+
+### How much a run uses
+
+A run is a fixed number of native CLI sessions, and each session can make several
+provider requests. With `--k 1` and two validation repetitions, a run is forecast at
+11 sessions (4 core rollouts, 3 proposal stages and 4 validation rollouts) and at most
+20 when proposals are retried. The dry run prints the exact session forecast for your
+configuration. It does not forecast tokens: token use depends on the project, the task
+and the number of turns. The `refine` result reports the tokens used, and the run
+evidence keeps the per-session and per-request records.
+
+### Enforced limits
+
+`harness init --native-model MODEL` writes these defaults. Review them before every
+run; for a first run, lower them.
+
+| Field | Default | Meaning |
 | --- | --- | --- |
-| Python runtime | Versioned wheel, `harness` CLI, structured JSON errors | Primary target Linux / Python 3.12 |
-| Native Codex refinement | Implemented: `refine --allow-model-calls` | Live Linux + authenticated acceptance not yet recorded |
-| Native Claude Code refinement | Implemented: separate rollout and proposer profiles | Live Linux + authenticated acceptance not yet recorded |
-| Provider gateway | Credential isolation, hard request cap, token/cost limits, model pin | Cost is an estimate from configured prices, not a billing cap |
-| Host fidelity | Real CLIs load candidate instructions and Skills (Claude with its default setting sources; no `--setting-sources` flag); proposer ignores the harness under edit | Verified with a loopback provider outside Bubblewrap and, in the Linux workspace image, inside it |
-| Existing-candidate evaluation | Repeated baseline/candidate checks | Needs a working Linux sandbox |
-| Review and adoption | Sealed records, diff review, typed digest, backups, rollback/recovery | Never automatic |
-| Plugin packaging | One shared Skill payload, Claude and Codex catalogs | Public Git-marketplace install unverified |
+| `budget.max_wall_seconds` | 3600 | Hard wall-clock limit for the whole run |
+| `budget.max_model_calls` | 400 | Hard cap on provider requests, counted by the gateway before forwarding |
+| `budget.max_concurrency` | 1 | Hard limit on concurrent native sessions |
+| `native.max_sessions` | 16 | Hard cap on native CLI sessions |
+| `native.session_timeout_seconds` | 900 | Hard limit for each session |
+| `native.max_turns` | 40 | Turn limit for each Claude Code session; sizes the request forecast for both hosts |
+| `native.max_total_tokens` | 4,000,000 | Checked before each request; cached input tokens count, so a run can exceed it only by the request in flight |
+| `budget.max_estimated_cost_usd` | 0 | `api_key` mode only: must be nonzero, together with current token prices |
+
+The cost limit is an estimate from your configured prices, not a provider billing
+cap.
+
+### Subscription or API key
+
+`native.auth_mode` selects how the gateway authenticates:
+
+- **`subscription`** (the default `init` writes) uses your Claude.ai (Pro, Max or Team)
+  or ChatGPT plan. There is no per-token bill; a run draws on your plan's usage
+  window. If the window runs out during a run, sessions can fail or time out and the
+  run then ends without a result, so start with a fresh window and small limits.
+- **`api_key`** is billed per token by the provider. It requires current token prices
+  and a nonzero `budget.max_estimated_cost_usd`; the key stays in your own terminal
+  and is named, never stored, by the configuration.
+
+Providers generally recommend API keys for automation. Read their terms before you
+automate a subscription; [INSTALL.md](docs/INSTALL.md#sign-in-with-a-subscription)
+summarizes them.
+
+### Why `harness login` exists
+
+Harness starts the host CLI many times, unattended, in an isolated environment that
+deliberately cannot see your everyday sign-in (the macOS keychain, `~/.claude`,
+`~/.codex`), and a Docker container cannot see it at all. It therefore needs its own
+durable credential that only the gateway holds. `harness login` obtains it through
+each vendor's official sign-in and never prints it:
+
+```bash
+harness login claude
+harness login codex
+```
+
+- `harness login claude` runs `claude setup-token`, a long-lived token that Anthropic
+  documents for scripts and CI, and stores it with mode `0600` in
+  `~/.config/harness/claude-oauth-token`.
+- `harness login codex` runs `codex login --device-auth`; Codex writes its own
+  `auth.json` under `${CODEX_HOME:-~/.codex}`, which Harness only reads.
+
+A sign-in makes no model call. With `harness-docker`, sign-ins live in the Docker
+volume `harness-auth`. During a run the sandboxed CLI receives only a revocable
+per-session token; the gateway substitutes the real credential when it forwards a
+request to the provider.
 
 ## Requirements
 
-- **Python 3.12** on Linux. Other versions and platforms are not production-supported.
-- An installed, version-matched Harness wheel.
-- For `evaluate` and native `refine`: a **non-root Linux account** with a working **Bubblewrap** sandbox that passes `harness doctor`. Missing isolation fails closed; there is no unsafe fallback.
-- On **macOS** (Apple silicon or Intel) or a Linux host without Bubblewrap: the **Linux workspace image** (`make docker-build`, then `harness-docker` in place of `harness`). It runs the unchanged runtime with Bubblewrap on Ubuntu 24.04 inside Docker; the container is a Linux host substitute, not a sandbox. See [INSTALL.md](docs/INSTALL.md#run-on-macos-or-without-bubblewrap-the-linux-workspace-image).
-- For native `refine`: a **root-owned system install** of the host CLI below `/usr` or `/opt` (user-writable installs such as `~/.local/bin` are refused), your **Claude.ai or ChatGPT subscription sign-in** (`harness login claude` or `harness login codex`, the default) or a provider **API key** you export in your own terminal, and a reviewed `native` configuration section.
-- Plugin installation does **not** install the Python runtime, the host CLI or credentials.
+- **Python 3.12.** Other versions are not supported.
+- **Linux:** a non-root account with a working **Bubblewrap** sandbox that passes
+  `harness doctor`. Missing isolation fails closed; there is no unsafe fallback.
+- **macOS, or Linux without Bubblewrap:** Docker, to run the **Linux workspace image**
+  through `harness-docker`. The container substitutes for a Linux host; Bubblewrap
+  inside it remains the sandbox.
+- **Native `refine`:** a root-owned system install of the host CLI below `/usr` or
+  `/opt` (the workspace image provides one; user-writable installs such as
+  `~/.local/bin` are refused), a subscription sign-in or an API key, and a reviewed
+  `native` configuration section.
+- Installing the plugin does **not** install the Python runtime, a host CLI or
+  credentials.
 
-## Quick start: offline runtime
+## Installation
+
+### Linux
 
 Verify the artifacts against a **trusted release checksum** before installing:
 
@@ -85,12 +204,15 @@ python3.12 -m venv .venv
 .venv/bin/harness demo --mode parallel --k 1 --json
 ```
 
-`doctor` is read-only and returns a nonzero status when native prerequisites are missing. The demo makes no model calls and does not modify the invoking project. The runtime has no mandatory third-party Python dependencies.
+`doctor` is read-only and returns a nonzero status when native prerequisites are
+missing. The demo makes no model calls and does not modify the invoking project. The
+runtime has no mandatory third-party Python dependencies.
 
-## Quick start on macOS: the Linux workspace image
+### macOS: the Linux workspace image
 
 `evaluate`, native `refine` and adoption need the Linux sandbox, so on macOS the
-installed `harness` refuses them. From a checkout with Docker Desktop running:
+installed `harness` refuses them. Install the same wheel to get the `harness-docker`
+command, then build the image from a checkout with Docker Desktop running:
 
 ```bash
 make docker-build
@@ -99,50 +221,46 @@ harness-docker doctor --json
 harness-docker login claude   # or: harness-docker login codex
 ```
 
-`docker-build` builds `harness:1.0.0` (and a `-dev` image for the test suite) from
-the wheel `make dist` just produced: Ubuntu 24.04 for the host's own architecture
-(arm64 or amd64), system Bubblewrap and `prlimit`, and root-owned installs of Claude
-Code 2.1.292 and Codex CLI 0.163.0 that pass the runtime's trusted-executable checks.
-`harness-docker` (installed with the wheel) runs the unchanged `harness` command inside
-that image: it mounts the project, task, configuration and candidate at their real
-absolute paths (read-only unless the command adopts or restores), keeps run state in
-the named volume `harness-state` and subscription sign-ins in the volume `harness-auth`,
-passes API keys by variable name only to `doctor` and `refine`, and gives the
-container no network except for `login` and a model-calling `refine`. Prefix every command in the sections below with
-`harness-docker` instead of `harness`; `diff`, `adopt`, `rollback` and `recover`
-additionally need `--mount /absolute/project` before the command (`:ro` suffices for
-`diff`), because their run record, not the command line, names the project. The container is a Linux host substitute:
-Bubblewrap inside it remains the sandbox, and the Docker daemon is root-equivalent on
-the host. Details and troubleshooting: [INSTALL.md](docs/INSTALL.md).
+`make docker-build` builds `harness:1.0.0` for the host's architecture (arm64 or
+amd64) from the wheel that `make dist` produced: Ubuntu 24.04 pinned by digest,
+system Bubblewrap and `prlimit`, and root-owned installs of Claude Code 2.1.292 and
+Codex CLI 0.163.0 that pass the runtime's trusted-executable checks. The image is
+built locally and never published.
 
-## Working with a project
+`harness-docker` runs the unchanged `harness` command in that image. It mounts the
+project, task, configuration and candidate at their real absolute paths (read-only
+unless the command adopts or restores), keeps run state in the volume
+`harness-state` and sign-ins in the volume `harness-auth`, and passes API keys by
+variable name only. Prefix every command below with `harness-docker` instead of
+`harness`; `diff`, `adopt`, `rollback` and `recover` also need
+`--mount /absolute/project` before the command (`:ro` suffices for `diff`). The
+Docker daemon is root-equivalent on the host. Details and troubleshooting:
+[INSTALL.md](docs/INSTALL.md#run-on-macos-or-without-bubblewrap-the-linux-workspace-image).
+
+## Usage
 
 ### 1. Create and review a configuration
 
 ```bash
-harness init --project /absolute/project --host codex
-harness init --project /absolute/project --host codex --native-model MODEL \
+harness init --project /absolute/project --host claude
+harness init --project /absolute/project --host claude --native-model MODEL \
   --output /absolute/work/harness-config.json
 ```
 
-The first command **prints** an offline configuration; the second writes a new file with a reviewable `native` section and never overwrites an existing file. Both propose the project's top-level `README.md` and every file below `tests/` as inputs (the test files also as `protected_paths`, without following symlinks) and list in `missing_paths` every proposed input that does not exist; add each source file your checks import. Review the task, the exact `input_paths`, `editable_paths` and `protected_paths`, the acceptance commands, the repetitions, and every budget field. `init` writes `native.auth_mode: subscription` (add `--auth-mode api_key` for a key). In `api_key` mode you must enter the provider's **current token prices** and a nonzero `budget.max_estimated_cost_usd`; native execution is refused while they are zero. With a subscription they may stay zero, because the plan meters usage.
+The first command **prints** an offline configuration; the second writes a new file
+with a reviewable `native` section and never overwrites an existing file. Both propose
+the project's top-level `README.md` and every file below `tests/` as inputs (the test
+files also as `protected_paths`) and list every proposed input that does not exist in
+`missing_paths`. Add each source file your checks import, and review the task, the
+exact `input_paths`, `editable_paths` and `protected_paths`, the acceptance commands,
+the repetitions and every limit. Use `--host codex` for Codex and `--auth-mode api_key`
+for an API key.
 
-| Field | Meaning |
-| --- | --- |
-| `budget.max_wall_seconds` | Hard wall-clock limit for the whole run |
-| `budget.max_model_calls` | Hard provider-request cap, counted by the gateway before forwarding |
-| `budget.max_estimated_cost_usd` | Estimated-cost cap from observed tokens and configured prices |
-| `budget.max_concurrency` | Hard limit on concurrent native sessions |
-| `native.max_sessions` | Hard limit on native CLI sessions (rollouts, proposals, validation) |
-| `native.max_total_tokens` | Token cap, enforced between requests |
-| `native.auth_mode` | `subscription` (default): the Claude.ai or ChatGPT sign-in stored by `harness login`, metered by the plan; or `api_key` |
-| `native.credential_env` | `api_key` mode: name (never value) of the API-key variable: `OPENAI_API_KEY`/`CODEX_API_KEY` (Codex), `ANTHROPIC_API_KEY` (Claude) or `HARNESS_<NAME>_API_KEY`. Subscription mode: `CLAUDE_CODE_OAUTH_TOKEN` for Claude, unset for Codex |
-| `native.credential_file` | Optional absolute path of the sign-in file (default `~/.config/harness/claude-oauth-token`; Codex: `$CODEX_HOME/auth.json`) |
-| `protected_paths` | Approved inputs (normally the acceptance tests) restored before every validation check |
+Only explicitly listed instruction files are editable. Directory entries, globs,
+symlinks, secrets, hooks, MCP settings and other host configuration are outside the
+permitted surface. Validation commands are **argument arrays**, not shell strings.
 
-Only explicitly listed instruction files are editable. Directory entries, globs, symlinks, secrets, hooks, MCP settings and other host configuration are outside the permitted surface. Validation commands are **argument arrays**, not shell strings.
-
-### 2. Preview refinement without executing it
+### 2. Preview without executing
 
 ```bash
 harness refine --project /absolute/project \
@@ -151,7 +269,10 @@ harness refine --project /absolute/project \
   --mode parallel --k 1 --dry-run --json
 ```
 
-The dry run validates scope, prints the session forecast, every enforced limit and a sizing summary, previews the approved checks against the sandbox contract, and lists native readiness problems and advice. It makes **no model calls, runs no project command and writes no state**.
+The dry run validates the scope, prints the session forecast, every enforced limit
+and a sizing summary, previews the approved checks against the sandbox contract, and
+lists native readiness problems with advice. It makes **no model calls, runs no
+project command and writes no state**.
 
 ### 3. Run native refinement (explicitly authorized)
 
@@ -162,7 +283,9 @@ harness refine --project /absolute/project \
   --mode parallel --k 1 --allow-model-calls --json
 ```
 
-Sign in once with `harness login claude` or `harness login codex` (or, in `api_key` mode, export the credential named by `native.credential_env` in your own terminal) first. Harness runs the unchanged baseline, the existing Propose–Probe–Compose recursion and selection, and then independent validation: fresh, interleaved native rollouts of the baseline and the selected candidate, each followed by the approved checks in a network-denied sandbox. Without `--allow-model-calls` nothing that bills your key or draws on your plan runs. The credential stays in the parent process; each sandboxed session gets a revocable token. A non-default `native.upstream_base_url` additionally requires `--allow-upstream HOST`. The live project is not written.
+Without `--allow-model-calls` nothing that bills a key or draws on a plan runs. A
+non-default `native.upstream_base_url` additionally requires `--allow-upstream HOST`.
+The live project is not written.
 
 ### 4. Evaluate an existing candidate
 
@@ -173,9 +296,12 @@ harness evaluate --project /absolute/project \
   --candidate-dir /absolute/work/candidate --json
 ```
 
-This compares a candidate you already have, using the same approved checks and no model calls.
+`evaluate` compares a candidate instruction tree you already have with the baseline,
+using the approved checks only. It does **not** run the agent and makes no model
+calls, so it shows whether the files satisfy checks that inspect them, not how the
+agent behaves with them.
 
-### 5. Inspect, adopt, or roll back
+### 5. Inspect, adopt or roll back
 
 ```bash
 harness inspect RUN_ID --json
@@ -184,62 +310,116 @@ harness adopt RUN_ID --candidate candidate
 harness rollback ADOPTION_ID
 ```
 
-Adoption and rollback display the exact diff and require you to type its **full digest in the controlling terminal**. There is no `--yes` switch and no model-provided authorization. Changed approved files block adoption; edits to adopted files block rollback. Unrelated project files are preserved. State defaults to `${XDG_STATE_HOME:-~/.local/state}/harness`; reuse any `--state-dir` you choose.
+Adoption and rollback display the exact diff and require you to type its **full
+digest in the controlling terminal**. There is no `--yes` switch and no
+model-provided authorization. Changed approved files block adoption; edits to adopted
+files block rollback; unrelated project files are preserved. State defaults to
+`${XDG_STATE_HOME:-~/.local/state}/harness`; reuse any `--state-dir` you choose.
 
-## Claude Code and Codex plugin installation
+## Limitations
 
-The plugin contains one canonical `setup` / `refine` / `review` Skill payload with host-specific manifests. **These are intended public install commands, not a claim of a published or verified public release:**
+- **Rollout agents have no shell.** Claude Code runs with `Read`, `Edit`, `Write`,
+  `Glob`, `Grep` and `Skill` only. Codex's own command sandbox cannot start inside
+  Bubblewrap, so its shell commands fail closed. Instructions about running commands
+  cannot be exercised in a rollout; Harness runs the acceptance checks itself.
+- **One task per run.** A candidate is validated on one task and its checks, not
+  across a task suite. Review an adopted change for how well it generalizes.
+- **Deterministic checks only.** What no check can express, Harness cannot
+  demonstrate. The baseline must fail reproducibly for an improvement to exist.
+- **Small samples.** Two to five agreeing repetitions make variability visible; they
+  are not statistical certainty. At `k=1` there is no real selection.
+- **Proposals are made without seeing the checks**, by design, to prevent optimizing
+  against the test itself.
+- **Measurement environment.** The pinned CLI, the empty configuration and the absence
+  of MCP servers, hooks and plugins make runs comparable, but they differ from your
+  everyday setup.
+- **Vendor CLI behavior.** Argument profiles and sign-in flows were verified with
+  Claude Code 2.1.282 and 2.1.292 and with Codex 0.163.0-alpha.10.2 and 0.163.0;
+  other versions need re-verification (`make test-host`, `make docker-probe-hosts`).
+
+## Security model
+
+- **Approved scope:** exact paths and argv checks; traversal, symlinks, unsupported
+  surfaces and secret-bearing inputs are rejected.
+- **Isolation:** native sessions and checks run in Bubblewrap with separate namespaces
+  and no network; a worktree or copy is not a sandbox.
+- **Credentials:** never written to the sandbox, argv, logs or evidence; the gateway
+  injects them upstream and only to the provider's host.
+- **Limits:** requests, sessions, concurrency and wall time are hard; tokens and the
+  estimated cost are enforced between requests.
+- **Human authority:** eligibility is separate from adoption; approval is bound to the
+  reviewed diff and the current files.
+- **Safe failure:** interrupted, partial, tampered or unverifiable evidence never
+  becomes an improvement.
+
+Read the complete [security model](docs/SECURITY.md) and
+[architecture](docs/ARCHITECTURE.md).
+
+## Plugin for Claude Code and Codex
+
+The plugin carries one shared `setup` / `refine` / `review` Skill payload with
+host-specific manifests. **These are the intended public install commands; no public
+release has been published or verified:**
 
 ```bash
-# Claude Code — after verified public publication
+# Claude Code (after a verified public release)
 claude plugin marketplace add https://github.com/devsolux/harness
 claude plugin install harness@devsolux-harness
 
-# Codex CLI — after verified public publication
+# Codex CLI (after a verified public release)
 codex plugin marketplace add devsolux/harness
 codex plugin add harness@devsolux-harness
 ```
 
-From a checkout, `make install-claude-local` / `make install-codex-local` first stage a self-contained marketplace outside the checkout (`make stage-marketplace`). Real Claude Code 2.1.282 stops loading a locally installed plugin when its marketplace directory disappears, so the checkout itself is never registered. Both hosts were observed loading all three shared Skills; see [INSTALL.md](docs/INSTALL.md).
+From a checkout, `make install-claude-local` and `make install-codex-local` stage a
+self-contained marketplace outside the checkout first (`make stage-marketplace`). Both
+hosts were observed loading all three shared Skills; see
+[INSTALL.md](docs/INSTALL.md#test-the-plugin-from-this-checkout).
 
-## Security and trust boundaries
-
-- **Approved scope:** exact paths and argv checks; traversal, symlinks, unsupported surfaces and secret-bearing inputs are rejected.
-- **Isolation:** native sessions and checks run in Bubblewrap with separate namespaces and no network; a worktree or copy is not a sandbox.
-- **Credentials:** never written, logged or passed to the sandbox; the gateway injects them upstream and only to the provider's host.
-- **Limits:** requests, sessions, concurrency and wall time are hard; tokens and estimated cost are enforced between requests; a cost estimate is not a provider billing cap.
-- **Human authority:** eligibility is separate from adoption; approval is bound to the reviewed diff and current files.
-- **Safe failure:** interrupted, partial, tampered or unverifiable evidence never becomes an improvement.
-
-Read the complete [security model](docs/SECURITY.md) and [architecture](docs/ARCHITECTURE.md).
-
-## Development and verification
+## Development
 
 ```bash
 make setup
 make check
-make test
+make test-all
 make test-host
 make docker-build docker-test
 make dist verify-dist
 make release-status
 ```
 
-`setup` creates `.venv` with Python 3.12 and the pinned tools; `check` runs syntax, schema, route, link, scenario, ruff and pyright checks; `test` runs the core group in an isolated clean source copy; `test-host` runs the zero-cost real-CLI fidelity probes; `dist` and `verify-dist` build and verify the wheel and sdist; `docker-build` and `docker-test` build the Linux workspace image from that wheel and run every test group inside it, including the Linux-only sandbox tests and the live native launch.
+`setup` creates `.venv` with Python 3.12 and the pinned tools. `check` runs the
+syntax, schema, route, link, scenario, evidence-path, ruff and pyright checks.
+`test-all` runs every test group in an isolated clean source copy, and `test-host`
+the zero-cost real-CLI fidelity probes. `docker-test` runs every group inside the
+Linux workspace image, including the Linux-only sandbox tests. `dist` and
+`verify-dist` build and verify the wheel and sdist. Contributor and agent rules are in
+[AGENTS.md](AGENTS.md).
 
-**Recorded on this delivery's development host (macOS arm64, Python 3.12.15):** core group 221 run, 212 passed, 9 environment skips; host fidelity 6/6 with Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 (API-key and subscription profiles); `make test-all` 227 run, 218 passed, 9 Linux-only skips; `make check` 14/14; 85% coverage of the product layer (earlier revision). Inside the Linux workspace image (Docker Desktop, arm64, Claude Code 2.1.292 and Codex 0.163.0): `make docker-test` 228 run, 228 passed, 0 skips, including the Bubblewrap tests, the live native launch and both real CLIs running inside Bubblewrap through the gateway in both authentication modes, and `harness-docker evaluate` of the shipped example reports `improved`. See [VERIFICATION.md](docs/VERIFICATION.md) for exact commands and limits.
+### Verification status
 
-**Not verified:** live acceptance on a supported non-root Linux host outside CI, authenticated provider traffic, public marketplace installation and complete upstream provenance. These are release blockers, not successes.
-
-## Documentation and release readiness
-
-| Document | Purpose |
+| Check | Latest recorded result |
 | --- | --- |
-| [Installation](docs/INSTALL.md) | Runtime, native host setup, plugin installation |
+| `make check` | 14/14 checks passed |
+| `make test-all` (macOS arm64) | 227 run, 218 passed, 9 Linux-only skips |
+| `make test-host` | 6/6 real-CLI fidelity probes, both hosts and both authentication modes |
+| `make docker-test` (Linux workspace image) | 228 run, 228 passed, 0 skipped |
+| Hosted CI (ubuntu-24.04) | Run 39336264264: all three jobs passed |
+
+Exact commands, versions and counts are in [VERIFICATION.md](docs/VERIFICATION.md).
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [Installation](docs/INSTALL.md) | Runtime, workspace image, sign-in, plugin installation, operating a run |
 | [Architecture](docs/ARCHITECTURE.md) | Components, native data flow, evidence |
 | [Security](docs/SECURITY.md) | Sandbox, gateway, credentials, limits, approval |
 | [Verification](docs/VERIFICATION.md) | Recorded results and the limits of the evidence |
 | [Release checklist](docs/RELEASE.md) | Outstanding gates and required acceptance |
+| [Changelog](CHANGELOG.md) | Changes in this version |
 | [`release-status.json`](release-status.json) | Machine-readable release status |
 
-**Bottom line:** Harness now implements native, sandboxed, budget-limited refinement of Claude Code and Codex harnesses with independent validation and approval-gated adoption. It is **BLOCKED** for production until live Linux and authenticated acceptance are recorded.
+## License
+
+Harness is licensed under the [Apache License 2.0](LICENSE).

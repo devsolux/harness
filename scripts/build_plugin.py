@@ -3,7 +3,7 @@
 
 The plugin payload in ``plugins/harness`` is hand-maintained except for these
 generated fields: the two manifest ``version`` values (from pyproject.toml) and the
-LICENSE/NOTICE copies (from the repository root). ``build`` refreshes only those.
+LICENSE copy (from the repository root). ``build`` refreshes only those.
 A generated file that was edited by hand since the last build is preserved and
 reported instead of overwritten.
 
@@ -40,7 +40,7 @@ PLUGIN = ROOT / "plugins" / "harness"
 STAMP = ROOT / ".build" / "plugin-stamp.json"
 DIST = ROOT / "dist"
 MANIFESTS = ("plugins/harness/plugin.json", "plugins/harness/.claude-plugin/plugin.json")
-COPIES = {"plugins/harness/LICENSE": "LICENSE", "plugins/harness/NOTICE": "NOTICE"}
+COPIES = {"plugins/harness/LICENSE": "LICENSE"}
 CATALOGS = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
 MARKER = ".harness-marketplace"
 
@@ -185,7 +185,7 @@ def package(kind: str) -> int:
         entries = {
             f"harness-skills/{path}": content
             for path, content in _payload().items()
-            if path.startswith(("skills/", "references/")) or path in ("LICENSE", "NOTICE")
+            if path.startswith(("skills/", "references/")) or path == "LICENSE"
         }
         _zip(entries, DIST / f"harness-skills-{name}.zip")
     else:

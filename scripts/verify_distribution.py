@@ -15,23 +15,6 @@ import venv
 import zipfile
 from pathlib import Path, PurePosixPath
 
-REMOVED = {
-    "scripts/check_setup.py",
-    "scripts/setup_benchmark.py",
-    "scripts/render_readme_typing.py",
-    "harness/cli/demo.py",
-    "harness/cli/__init__.py",
-    "harness/substrate/__init__.py",
-    "harness/benchmarks/__init__.py",
-    "harness/install.py",
-    "harness/preflight.py",
-    "setup.py",
-    "requirements-render.txt",
-    "third_party/README.md",
-    "dependencies/ASSETS.json",
-    "docs/BENCHMARKS.md",
-}
-
 
 def unique_object(pairs):
     result = {}
@@ -69,13 +52,6 @@ def wheel_payload(path: Path) -> dict[str, bytes]:
         checked(len(archive.namelist()) == len(set(archive.namelist())), "Duplicate wheel members")
         payload = {name: archive.read(name) for name in archive.namelist()}
     checked(
-        not any(
-            name.startswith(("harness/cli/", "harness/substrate/", "harness/benchmarks/", "harness/_assets/"))
-            for name in payload
-        ),
-        "Removed research layer leaked into the wheel",
-    )
-    checked(
         not any("__pycache__" in name or name.endswith(".pyc") for name in payload),
         "Cache files leaked into the wheel",
     )
@@ -91,7 +67,6 @@ def wheel_payload(path: Path) -> dict[str, bytes]:
         not any(name.startswith(("tests/", "harness/tests")) for name in payload),
         "Test support code leaked into the wheel",
     )
-    checked("harness-demo" not in entries, "Removed public alias remains")
     return payload
 
 
@@ -126,12 +101,9 @@ def verify(wheel: Path, sdist: Path, *, rebuild: bool) -> dict:
                     "Unsafe sdist entry",
                 )
             prefix = "harness-1.0.0/"
-            for name in REMOVED:
-                checked(prefix + name not in names, f"Removed file in sdist: {name}")
             for name in (
                 "pyproject.toml",
                 "LICENSE",
-                "NOTICE",
                 "README.md",
                 ".claude-plugin/marketplace.json",
                 ".agents/plugins/marketplace.json",
@@ -222,7 +194,6 @@ def verify(wheel: Path, sdist: Path, *, rebuild: bool) -> dict:
             "from harness import config,__version__; "
             "assert dict(os.environ)==before; "
             "assert 'HARNESS_DOTENV_SENTINEL' not in os.environ; "
-            "assert not hasattr(config, 'ASSETS') and not hasattr(config, 'THIRD_PARTY'); "
             "print(json.dumps({'import_environment_unchanged':True,'cwd_dotenv_ignored':True}))"
         )
         report["installed_resources"] = execute([str(python), "-I", "-c", inspect_code])

@@ -22,7 +22,6 @@ SOURCE_FILES = (
     "MANIFEST.in",
     "README.md",
     "LICENSE",
-    "NOTICE",
     "CHANGELOG.md",
     "requirements-dev.txt",
     "Makefile",
@@ -43,10 +42,6 @@ SOURCE_DIRECTORIES = (
     ".github",
     "evidence",
     "docker",
-)
-REMOVED_PATHS = frozenset(
-    {
-    }
 )
 NOISE = frozenset(
     {
@@ -78,8 +73,7 @@ def clean_source(destination: Path) -> int:
     for source in sources:
         relative = source.relative_to(ROOT)
         if (
-            relative.as_posix() in REMOVED_PATHS
-            or any(
+            any(
                 part in NOISE
                 or part.startswith(("._", ".venv", ".env."))
                 or part.endswith(".egg-info")
@@ -94,8 +88,6 @@ def clean_source(destination: Path) -> int:
             continue
         if not stat.S_ISREG(source.stat().st_mode) or source.stat().st_nlink != 1:
             raise ValueError(f"Source export requires a regular file: {relative}")
-        if relative.parts[0] == "dependencies" and len(relative.parts) != 2:
-            raise ValueError("Research dependency checkouts must remain outside the source tree")
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)

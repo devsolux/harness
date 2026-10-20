@@ -101,15 +101,14 @@ instructions and a document disagree, fix the document in the same change.
 - Do not weaken, skip or delete tests to get green. A changed contract needs a
   test that states the new contract and the evidence for it.
 - Keep `harness/core` (the retained Propose-Probe-Compose method) intact; the
-  product layer attaches to it through adapters. The research substrates,
-  benchmarks, `third_party/` assets and dependency pins were removed on
-  2026-10-19; do not reintroduce vendored upstream code without a provenance review.
+  product layer attaches to it through adapters. Do not add vendored upstream code
+  without a provenance review.
 
 ## Generated and coupled files
 
-- `plugins/harness/LICENSE`, `plugins/harness/NOTICE` and both manifest `version`
-  fields are generated: edit the root `LICENSE`/`NOTICE` or `pyproject.toml`, then
-  run `make build`. The plugin payload is exactly eight files.
+- `plugins/harness/LICENSE` and both manifest `version` fields are generated: edit
+  the root `LICENSE` or `pyproject.toml`, then run `make build`. The plugin payload
+  is exactly seven files. The project ships no `NOTICE` file.
 - Versions must agree everywhere (runtime, `pyproject.toml`, both plugin manifests,
   `release-status.json`); `make check` enforces it.
 - Keep `README.md`, `README.DE.md` and `README.TR.md` factually identical; update
@@ -119,7 +118,7 @@ instructions and a document disagree, fix the document in the same change.
 
 When changing a version, CLI flag, Makefile target, configuration key or file path,
 the change is not done until **every reference in the project** is updated and
-verified: code, tests, docs (all three READMEs), Skills, `NOTICE`, evidence and
+verified: code, tests, docs (all three READMEs), Skills, evidence and
 `CHANGELOG.md` together. `grep -rn` for the old name; nothing may remain except
 dated history in `CHANGELOG.md`. Then `make check`, `make test-all`,
 `make dist verify-dist`, and refresh `evidence/` and `SHA256SUMS` when the wheel

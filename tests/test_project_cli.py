@@ -106,7 +106,7 @@ class ProjectCliTests(unittest.TestCase):
         self.assertEqual(result["project_writes"], 0)
         self.assertEqual(list(real.iterdir()), [])
 
-    def test_native_refine_does_not_fall_back_to_research_executor(self):
+    def test_native_refine_without_sandbox_never_calls_the_proposer(self):
         with patch("harness.core.proposer.Proposer.call") as model:
             status, result = self.invoke("refine", *self.scope)
         self.assertNotEqual(status, 0)

@@ -24,8 +24,8 @@ print(f'Total: {total:.2f}')
 """
 
 
-# The editable surface the deterministic demo exercises (the former opencode
-# layout, kept so the demo's scripted editor and fixtures stay unchanged).
+# The editable surface the deterministic demo exercises; the scripted editor and
+# fixtures below are written against this layout.
 DEMO_SURFACE = SurfaceSpec(
     name="opencode",
     always_on=(

@@ -113,8 +113,8 @@ detect an incorrectly written acceptance test.
 
 Run IDs encode a project namespace and unique identifier. Records and referenced
 artifacts are bounded and authenticated with a private per-state-root HMAC key.
-There are no legacy `arm`/`arms` readers in the fresh project schema, no automatic
-schema migration, and no product execution-resume path. Every evaluation creates
+There is one project schema, no automatic schema migration and no product
+execution-resume path. Every evaluation creates
 a distinct run. Trusted cross-project/cross-run experience import is not offered.
 
 Promotion requires the exact current runtime source hash, validates the sealed
@@ -147,14 +147,12 @@ compare-and-swap rename; the narrow remaining race is documented in SECURITY.md.
 ## Distribution
 
 The plugin payload contains only metadata, the three shared Skills, their local
-reference, and licensing notices. It can be copied to a host cache without a
+reference, and the license. It can be copied to a host cache without a
 source checkout. The Python wheel is separately installed and version checked.
 
 The wheel contains the product layer, the retained `harness/core` method and the
-deterministic demo. No vendor asset, research substrate or benchmark adapter is
-bundled, and nothing is downloaded or provisioned at run time; the installed-wheel
-verification refuses a wheel that carries any of them. Runtime state uses
-explicit/XDG paths.
+deterministic demo. Nothing is downloaded or provisioned at run time. Runtime
+state uses explicit/XDG paths.
 
 `docker/Dockerfile` builds the Linux workspace image for the host's architecture
 (linux/arm64 or linux/amd64) from the `make dist` wheel: Ubuntu 24.04 by digest,

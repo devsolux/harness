@@ -2,7 +2,7 @@
 """Report development and host capabilities. Read-only: installs and changes nothing.
 
 Runs the product's own ``harness doctor`` in-process (sandbox probe included) and
-adds the developer view: interpreter, pinned tools, optional extras, host CLIs and
+adds the developer view: interpreter, pinned tools, host CLIs and
 their versions (``--version`` only; no model call), sandbox launchers and git/gh.
 ``--strict`` exits nonzero when a development prerequisite for ``make check`` /
 ``make test`` is missing.

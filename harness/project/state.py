@@ -1,6 +1,6 @@
 """Private, project-scoped records for the product workflow.
 
-The research scheduler owns experimental selection.  This module only records
+The core scheduler owns experimental selection.  This module only records
 observations and their identity; a selected or eligible record never authorizes
 a project write.  There is deliberately no execution-resume API: cached calls
 cannot safely receive a fresh nominal budget.

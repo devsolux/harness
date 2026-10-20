@@ -1,9 +1,9 @@
 """Settings the retained Propose-Probe-Compose core still reads.
 
 Importing Harness never reads a .env file or uses the invoking project's cwd. Product
-authorization, budgets and credentials live in harness.project, not here. The research
-substrates, benchmarks and their dependency pins were removed; the paths below only keep
-the core's research proposer channels well-formed and are never provisioned by Harness.
+authorization, budgets and credentials live in harness.project, not here. The paths
+below only keep the core's own proposer channels well-formed; Harness never provisions
+them.
 """
 
 from __future__ import annotations
