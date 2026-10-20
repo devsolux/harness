@@ -417,7 +417,7 @@ Linux workspace image, including the Linux-only sandbox tests. `dist` and
 | `make docker-test` (Linux workspace image) | 251 run, 251 passed, 0 skipped |
 | `harness-docker build` (installed wheel, macOS arm64) | Image built; label identical to `make docker-build` |
 | Live Claude refine (Claude.ai subscription, `harness-docker`, macOS arm64) | `improved` and eligible; adopt and rollback with a typed digest |
-| Hosted CI (ubuntu-24.04) | Run 39436695122: all three jobs passed |
+| Hosted CI (ubuntu-24.04) | Run 39450442130: all three jobs passed |
 
 Exact commands, versions and counts are in [VERIFICATION.md](docs/VERIFICATION.md).
 

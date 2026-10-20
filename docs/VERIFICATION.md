@@ -178,7 +178,7 @@ with system Bubblewrap inside Docker. Containers are started with
 
 What this does not establish: a container is not a supported non-root Linux host, so
 it closes none of the release gates; the amd64 image was not built on this host (hosted
-run 39436695122 built and tested it on an ubuntu-24.04 runner, see Hosted CI); Linux
+run 39450442130 built and tested it on an ubuntu-24.04 runner, see Hosted CI); Linux
 hosts running the image outside CI, Podman and other engines were not tried;
 `make docker-test` results are recorded in `evidence/docker-workspace.json` as what
 they are.
@@ -212,10 +212,12 @@ repetitions per side: a narrow statement about these checks, not a model-quality
 
 ## Hosted CI
 
-Manual run [39436695122](https://github.com/devsolux/harness/actions/runs/39436695122)
-(`workflow_dispatch` via `make github-workflow`, commit `1f65632`, ubuntu-24.04
-image 20261018.339.1, runner 2.337.0, Docker 28.0.4) passed all three jobs in 3m09s;
-details are in `evidence/hosted-ci.json`, which keeps the earlier runs.
+Manual run [39450442130](https://github.com/devsolux/harness/actions/runs/39450442130)
+(`workflow_dispatch` via `make github-workflow`, commit `9cc8bb4`, ubuntu-24.04, runner
+2.337.0, Docker 28.0.4) passed all three jobs in 3m12s; `offline` and
+`linux-confinement` ran on runner image 20261018.339.1 and `linux-workspace-image` on
+20261012.334.1. Details are in `evidence/hosted-ci.json`, which keeps the earlier runs;
+the previous run 39436695122 on `1f65632` had the same results.
 
 - `offline`: `make check` 14/14 (61 Python files, 29 documented `harness` and 17
   `harness-docker` routes, 81 links, 16 evidence files without machine-local paths,
@@ -239,7 +241,7 @@ details are in `evidence/hosted-ci.json`, which keeps the earlier runs.
   signed apt repository, the x86_64 Codex 0.163.0 tarball checksum OK). `make
   docker-doctor` inside the image: container detected, sandbox probe passed, both CLIs
   trusted and reporting `2.1.292 (Claude Code)` and `codex-cli 0.163.0`. `make
-  docker-test`: 251 run, 251 passed, 0 skipped in 112 s, the same complete suite as on
+  docker-test`: 251 run, 251 passed, 0 skipped in 115 s, the same complete suite as on
   this Mac, including both real CLIs inside Bubblewrap in both authentication modes.
   It closes no release gate.
 
@@ -284,7 +286,7 @@ describes the previous build and is kept as history.
 | `evidence/test-results.json` | Core and host group counts, skips and environment for this build. |
 | `evidence/unit-tests.txt` | Core group log for this build. |
 | `evidence/static-checks.json` | `make check` results and plugin drift check. |
-| `evidence/hosted-ci.json` | Hosted CI run 39436695122: per-job results including the amd64 workspace image with both authentication modes, test counts, runner and tool versions, the artifact checksums identical to the macOS build, and the earlier runs (39336264264, 39315929825, the failed first workspace-image run 39313893204 with its cause, 39287361487, 39274083864, 39262223263 and the two failed early runs). |
+| `evidence/hosted-ci.json` | Hosted CI run 39450442130: per-job results including the amd64 workspace image with both authentication modes, test counts, runner and tool versions, the artifact checksums identical to the macOS build, and the earlier runs (39436695122, 39336264264, 39315929825, the failed first workspace-image run 39313893204 with its cause, 39287361487, 39274083864, 39262223263 and the two failed early runs). |
 | `evidence/host-fidelity.json` | Real-CLI fidelity in both authentication modes (API key, and the subscription profiles with placeholder sign-ins) and plugin Skill-loading probes (outside Bubblewrap, on the development host). |
 | `evidence/host-fidelity-sandbox.json` | `make docker-probe-hosts`: the image's Claude Code and Codex inside Bubblewrap through `run_native`, the forwarder and the gateway against the loopback provider, in both authentication modes, plus Codex's inner sandbox failing closed. |
 | `evidence/docker-workspace.json` | `make docker-test` inside the Linux workspace image on this host: every group, 251 run, 251 passed, 0 skipped (the `run_tests.py` summary; the image and flags are described above). |

@@ -441,7 +441,7 @@ Mitwirkende und Agents stehen in [AGENTS.md](AGENTS.md).
 | `make docker-test` (Linux-Workspace-Image) | 251 ausgeführt, 251 bestanden, 0 übersprungen |
 | `harness-docker build` (installiertes Wheel, macOS arm64) | Image gebaut; Label identisch mit `make docker-build` |
 | Live-Claude-Refine (Claude.ai-Abo, `harness-docker`, macOS arm64) | `improved` und eligible; Übernahme und Rollback mit getipptem Digest |
-| Hosted CI (ubuntu-24.04) | Lauf 39436695122: alle drei Jobs bestanden |
+| Hosted CI (ubuntu-24.04) | Lauf 39450442130: alle drei Jobs bestanden |
 
 Exakte Befehle, Versionen und Zahlen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
 

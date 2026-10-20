@@ -431,7 +431,7 @@ için kurallar [AGENTS.md](AGENTS.md) içindedir.
 | `make docker-test` (Linux çalışma alanı imajı) | 251 çalıştı, 251 geçti, 0 atlandı |
 | `harness-docker build` (kurulu wheel, macOS arm64) | İmaj oluşturuldu; etiket `make docker-build` ile aynı |
 | Canlı Claude refine (Claude.ai aboneliği, `harness-docker`, macOS arm64) | `improved` ve uygun; yazılan özetle benimseme ve geri alma |
-| Barındırılan CI (ubuntu-24.04) | Çalıştırma 39436695122: üç işin tümü geçti |
+| Barındırılan CI (ubuntu-24.04) | Çalıştırma 39450442130: üç işin tümü geçti |
 
 Kesin komutlar, sürümler ve sayılar [VERIFICATION.md](docs/VERIFICATION.md) içindedir.
 

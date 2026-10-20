@@ -5,6 +5,18 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Hosted CI run 39450442130 (this revision)
+
+- Run 39450442130 (`workflow_dispatch`, commit `9cc8bb4`) passed all three jobs on
+  ubuntu-24.04 in 3m12s with the same results as run 39436695122: `make check` 14/14
+  and the core group 244 run, 235 passed, 9 environment skips; the sandbox tests, the
+  shipped example and the live native launch; `make docker-test` 251 run, 251 passed,
+  0 skipped on amd64. `linux-workspace-image` ran on the older runner image
+  20261012.334.1, the other jobs on 20261018.339.1; `evidence/hosted-ci.json` now
+  records the image per job. The artifact's `SHA256SUMS` again equals the macOS arm64
+  build. Recorded in `evidence/hosted-ci.json` (39436695122 moved to `earlier_runs`),
+  VERIFICATION.md, RELEASE.md and the README status tables.
+
 ### Live Claude refinement recorded (this revision)
 
 - VERIFICATION.md records the three live Claude refinements of 2026-10-20 against the

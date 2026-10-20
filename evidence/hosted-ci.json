@@ -2,8 +2,8 @@
   "workflow": "Harness verification",
   "workflow_file": ".github/workflows/ci.yml",
   "repository": "devsolux/harness (private)",
-  "run_id": 39436695122,
-  "run_url": "https://github.com/devsolux/harness/actions/runs/39436695122",
+  "run_id": 39450442130,
+  "run_url": "https://github.com/devsolux/harness/actions/runs/39450442130",
   "run_attempt": 1,
   "event": "workflow_dispatch",
   "dispatched_with": "make github-workflow (gh workflow run ci.yml --ref main)",
@@ -11,10 +11,10 @@
     "require_release_ready": false
   },
   "branch": "main",
-  "commit": "1f656324e12b5128f2b3fa866780af8f57700e86",
-  "started_at": "2026-10-20T14:09:29Z",
-  "completed_at": "2026-10-20T14:12:38Z",
-  "timing_note": "offline, linux-confinement and linux-workspace-image started at 14:09:33Z; linux-confinement completed at 14:09:53Z, offline at 14:10:57Z and linux-workspace-image at 14:12:37Z (run duration 3m09s).",
+  "commit": "9cc8bb4269be593a781390ce1707a371a10f2578",
+  "started_at": "2026-10-20T15:39:29Z",
+  "completed_at": "2026-10-20T15:42:41Z",
+  "timing_note": "offline started at 15:39:34Z, linux-confinement at 15:39:34Z and linux-workspace-image at 15:39:34Z; linux-confinement completed at 15:39:55Z, offline at 15:40:45Z and linux-workspace-image at 15:42:40Z (run duration 3m12s).",
   "conclusion": "success",
   "runner": {
     "label": "ubuntu-24.04",
@@ -23,7 +23,21 @@
     "runner_version": "2.337.0",
     "platform": "Linux-7.0.0-1017-azure-x86_64-with-glibc2.39",
     "python": "3.12.15",
-    "docker": "28.0.4 (client and server, linux/amd64)"
+    "docker": "28.0.4 (client and server, linux/amd64)",
+    "per_job_images": {
+      "offline": {
+        "image_version": "20261018.339.1",
+        "image_provisioner_version": "20261015.610"
+      },
+      "linux-confinement": {
+        "image_version": "20261018.339.1",
+        "image_provisioner_version": "20261015.610"
+      },
+      "linux-workspace-image": {
+        "image_version": "20261012.334.1",
+        "image_provisioner_version": "20261012.601"
+      }
+    }
   },
   "actions": {
     "actions/checkout": "v7.0.1 (3d3c42e5aac5ba805825da76410c181273ba90b1)",
@@ -33,8 +47,8 @@
   "jobs": {
     "offline": {
       "conclusion": "success",
-      "started_at": "2026-10-20T14:09:33Z",
-      "completed_at": "2026-10-20T14:10:57Z",
+      "started_at": "2026-10-20T15:39:34Z",
+      "completed_at": "2026-10-20T15:40:45Z",
       "make_check": "PASSED 14/14 (61 Python files, 19 JSON documents, 29 documented harness and 17 harness-docker commands, 81 relative documentation links, 16 evidence files without machine-local paths, 10 pinned actions; release_identity also requires SHA256SUMS to match evidence/distribution.json)",
       "make_test": {
         "group": "core",
@@ -44,7 +58,7 @@
         "failures": 0,
         "errors": 0,
         "exported_source_files": 111,
-        "seconds": 40.795,
+        "seconds": 41.517,
         "skipped": [
           [
             "test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible",
@@ -102,20 +116,20 @@
       },
       "artifact": {
         "name": "harness-1.0.0-unreleased-python312",
-        "size_bytes": 582586,
+        "size_bytes": 585029,
         "retention_days": 14,
         "published": false,
         "sha256sums": [
-          "6825db86a3eb21c17b2cf083c49ead477e88e813072b953c6e8559a16df04567  dist/harness-1.0.0-py3-none-any.whl",
-          "074bbe88842a97815a3d1f13c5e01cf07a4c0def2fc6d7b3b71f5b9fdbc338b6  dist/harness-1.0.0.tar.gz"
+          "a1afc2bf35e2275a4daa1bcfdbfbafedfd7db9ae4b6ee9c298e8b62ebb560c17  dist/harness-1.0.0-py3-none-any.whl",
+          "c7f6b7dc07ccdfc74df5ec424005eeb97c73d11363c25fe214a969e6d84bd066  dist/harness-1.0.0.tar.gz"
         ],
         "identical_to_the_macos_arm64_build": true
       }
     },
     "linux-confinement": {
       "conclusion": "success",
-      "started_at": "2026-10-20T14:09:33Z",
-      "completed_at": "2026-10-20T14:09:53Z",
+      "started_at": "2026-10-20T15:39:34Z",
+      "completed_at": "2026-10-20T15:39:55Z",
       "bubblewrap": "0.9.0-1ubuntu0.3 (Ubuntu package)",
       "apparmor": "AppArmor userns profile loaded for /usr/bin/bwrap (kernel.apparmor_restrict_unprivileged_userns was 1); the sandbox probe passed afterwards",
       "sandbox_probe": {
@@ -152,8 +166,8 @@
     },
     "linux-workspace-image": {
       "conclusion": "success",
-      "started_at": "2026-10-20T14:09:33Z",
-      "completed_at": "2026-10-20T14:12:37Z",
+      "started_at": "2026-10-20T15:39:34Z",
+      "completed_at": "2026-10-20T15:42:40Z",
       "docker": "28.0.4 linux/amd64",
       "apparmor": "kernel.apparmor_restrict_unprivileged_userns was 1; a named profile `harness-docker` (flags=(unconfined) with `userns,`) was loaded and applied to the container with --security-opt apparmor=harness-docker through DOCKER_RUN_EXTRA",
       "container_flags": "--rm --init --pull never --cap-drop ALL --security-opt no-new-privileges --security-opt seccomp=unconfined --security-opt systempaths=unconfined --pids-limit 4096 --security-opt apparmor=harness-docker --network none",
@@ -208,14 +222,14 @@
         "failures": 0,
         "errors": 0,
         "skipped": 0,
-        "seconds": 112.43,
+        "seconds": 114.789,
         "python_inside_image": "3.12.3",
-        "platform": "Linux-7.0.0-1017-azure-x86_64-with-glibc2.39",
+        "platform": "Linux-6.17.0-1022-azure-x86_64-with-glibc2.39",
         "meaning": "The complete suite without environment skips on amd64: the Bubblewrap negative tests, the root refusal, the shipped example evaluated in Bubblewrap, real-CLI fidelity with the image's Claude Code 2.1.292 and Codex 0.163.0 against a loopback provider outside and inside Bubblewrap in both authentication modes (API key, and the subscription profiles with placeholder sign-ins), Codex's inner sandbox failing closed, the harness login and harness-docker login tests with fake vendor CLIs, and the live native launch through the gateway with the root-owned stand-in CLI. The step fails on any skip."
       },
       "artifact": {
         "name": "harness-docker-workspace-amd64",
-        "size_bytes": 376,
+        "size_bytes": 377,
         "retention_days": 14,
         "content": "the run_tests.py summary (evidence/docker-workspace.json)",
         "published": false
@@ -228,6 +242,13 @@
     }
   },
   "earlier_runs": [
+    {
+      "run_id": 39436695122,
+      "event": "workflow_dispatch",
+      "commit": "1f656324e12b5128f2b3fa866780af8f57700e86",
+      "conclusion": "success",
+      "summary": "All three jobs for commit 1f65632 (the adoption-confirmation revision): offline (make check 14/14; make test 244 run, 235 passed, 9 skipped), linux-confinement, and linux-workspace-image with make docker-test 251 run, 251 passed, 0 skipped; the artifact's SHA256SUMS equalled the macOS arm64 build."
+    },
     {
       "run_id": 39336264264,
       "event": "workflow_dispatch",
