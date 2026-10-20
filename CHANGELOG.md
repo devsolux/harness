@@ -1,9 +1,32 @@
 # Changelog
 
-## 1.0.0 — Unreleased
+## Unreleased
 
-The version is the requested project identity. Production/native release gates
-remain blocked; no public release or tag is claimed.
+Changes after the 1.0.0 release. The plugin changed, so they reach the public
+repository only with the next version (AGENTS.md).
+
+### Plugin README in English, German and Turkish
+
+- `plugins/harness/README.md` takes over "Why Harness", "With and without Harness",
+  "When Harness is worth it" and "How it works" from the project READMEs, and
+  `README.DE.md` and `README.TR.md` carry the same content in German and Turkish, each
+  linking the other two. The Skills and the reference document stay in English, which
+  all three say. The plugin payload is twelve files.
+- `tests/test_public_plugin.py` keeps the three factually identical: the same headings,
+  code blocks, inline code, table rows, list items and URLs.
+- `make check`: the route check pairs code fences at the start of a line, so a ```text
+  block no longer shifts the pairs and hides the shell blocks after it. It now checks 76
+  documented `harness` and 26 `harness-docker` commands instead of 30 and 17; the
+  commands in the project READMEs, which open with such a diagram, had gone unchecked,
+  and all of them pass. `tests/test_validate_skill.py` states the parser's contract.
+
+## 1.0.0 — 2026-10-20
+
+Published through the public plugin repository `devsolux/harness-plugin`: release
+`v1.0.0` at its commit `30f1af3`, exported from source commit `ac70f7f`, with the wheel
+(SHA-256 `b6a64b96f5584040d617500ca6e752a8d1749478c2133befe9d813e5e91707de`) and its
+`SHA256SUMS`. The production/native release gates in `release-status.json` remain open;
+it is not advertised as production ready.
 
 ### Releases update the public plugin repository (this revision)
 

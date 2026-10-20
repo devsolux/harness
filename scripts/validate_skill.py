@@ -32,6 +32,8 @@ PAYLOAD = {
     "plugin.json",
     "LICENSE",
     "README.md",
+    "README.DE.md",
+    "README.TR.md",
     "assets/composer-icon.svg",
     "assets/logo.svg",
     "references/runtime-setup.md",
@@ -232,6 +234,17 @@ def check_skills() -> str:
     return "setup, refine and review Skills have matching names and descriptions"
 
 
+# A fence opens and closes at the start of a line; pairing them in order keeps a ```text
+# block from shifting the pairs and hiding the shell blocks after it.
+_FENCE = re.compile(r"^```([A-Za-z0-9_-]*)\n(.*?)^```", re.S | re.M)
+_SHELLS = {"", "bash", "sh", "console"}
+
+
+def shell_blocks(text: str) -> list[str]:
+    """The bodies of the shell code blocks (bash, sh, console or no language)."""
+    return [body for language, body in _FENCE.findall(text) if language in _SHELLS]
+
+
 _COMMAND = re.compile(r"(?m)^\s*(?:\$\s*)?harness\s+([a-z][a-z-]*)((?:[ \t]+[^\s#`]+)*)")
 _WRAPPED = re.compile(r"(?m)^\s*(?:\$\s*)?harness-docker((?:[ \t]+[^\s#`]+)*)")
 
@@ -262,7 +275,7 @@ def check_routes() -> str:
     checked = wrapped = 0
     for document in _documents():
         text = document.read_text(encoding="utf-8")
-        for block in re.findall(r"```(?:bash|sh|console)?\n(.*?)```", text, re.S):
+        for block in shell_blocks(text):
             joined = re.sub(r"\\\n\s*", " ", block)
             for match in _COMMAND.finditer(joined):
                 check(document, "harness", match.group(1), match.group(2))

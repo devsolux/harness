@@ -120,7 +120,7 @@ workflow runs only when dispatched with `make github-workflow`, which runs
 
 The source repository `devsolux/harness` stays private. Users reach the plugin through
 the separate public repository `devsolux/harness-plugin`, which holds only both
-catalogs, the ten-file plugin payload, a root README
+catalogs, the twelve-file plugin payload, a root README
 (`plugins/public-repository-README.md`) and the LICENSE. Its `v1.0.0` release carries
 the wheel and a `SHA256SUMS` that names it. The wheel is pure Python, so everyone who
 downloads it can read the runtime; what stays private is the history, the tests, the

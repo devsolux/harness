@@ -101,6 +101,8 @@ class PluginContractTests(unittest.TestCase):
             "references",
             "LICENSE",
             "README.md",
+            "README.DE.md",
+            "README.TR.md",
             "assets",
         }
         self.assertLessEqual({path.name for path in PLUGIN.iterdir()}, allowed_top_level)

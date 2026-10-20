@@ -159,6 +159,38 @@ class PublicRepositoryTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
+LANGUAGES = ("README.md", "README.DE.md", "README.TR.md")
+
+
+class PluginReadmeTests(unittest.TestCase):
+    """The plugin README in English, German and Turkish states the same facts."""
+
+    def shape(self, name: str) -> dict:
+        text = (build_plugin.PLUGIN / name).read_text(encoding="utf-8")
+        prose = re.sub(r"```.*?```", "", text, flags=re.S)
+        lines = prose.splitlines()
+        return {
+            "headings": [line.split(" ", 1)[0] for line in lines if line.startswith("#")],
+            "code blocks": re.findall(r"```.*?```", text, re.S),
+            "inline code": sorted(re.findall(r"`([^`\n]+)`", prose)),
+            "table rows": sum(1 for line in lines if line.startswith("|")),
+            "list items": sum(1 for line in lines if re.match(r"(-|\d+\.) ", line)),
+            "urls": sorted(url.rstrip(".,;:") for url in re.findall(r"https://[^\s)]+", prose)),
+        }
+
+    def test_the_three_languages_state_the_same_facts(self):
+        english = self.shape("README.md")
+        for name in LANGUAGES[1:]:
+            with self.subTest(name):
+                self.assertEqual(self.shape(name), english)
+
+    def test_each_language_links_the_other_two(self):
+        for name in LANGUAGES:
+            text = (build_plugin.PLUGIN / name).read_text(encoding="utf-8")
+            links = set(re.findall(r"\]\((README(?:\.[A-Z]{2})?\.md)\)", text))
+            self.assertEqual(links, set(LANGUAGES) - {name}, name)
+
+
 class OpenAIListingTests(unittest.TestCase):
     """make check refuses a desktop-only listing OpenAI's directory would reject."""
 

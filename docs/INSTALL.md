@@ -274,7 +274,7 @@ make install-claude-local
 make install-codex-local
 ```
 
-`stage-marketplace` copies both catalogs and the exact ten-file payload to
+`stage-marketplace` copies both catalogs and the exact twelve-file payload to
 `${XDG_DATA_HOME:-~/.local/share}/harness/marketplace` (override with
 `LOCAL_MARKETPLACE=...`) and refuses destinations inside the checkout. Recorded
 behavior with disposable host homes ([host-fidelity.json](../evidence/host-fidelity.json)):
@@ -305,11 +305,12 @@ setup workflow. Record the actual CLI versions in release evidence.
 
 ## Public marketplace commands
 
-The source repository `devsolux/harness` stays private. These are the intended
-public commands **after** the public plugin repository `devsolux/harness-plugin`
-(written by `make public-plugin`, see
-[RELEASE.md](RELEASE.md#marketplace-publication)) and its matching release have been
-published and native host installation has passed:
+The source repository `devsolux/harness` stays private. The public plugin repository
+`devsolux/harness-plugin` and its release `v1.0.0` were published on 2026-10-20 (see
+[RELEASE.md](RELEASE.md#marketplace-publication)). With these commands both CLIs
+installed the plugin from the public Git marketplace into disposable host homes on the
+development Mac ([VERIFICATION.md](VERIFICATION.md)); installation on a clean host is
+still unverified:
 
 ```bash
 # Claude Code
@@ -323,7 +324,7 @@ codex plugin add harness@devsolux-harness
 
 The catalogs declare marketplace `devsolux-harness` and plugin `harness`.
 Publication and installation success are independent checks. Do not advertise
-these commands as verified public installation until those checks pass.
+these commands as verified on clean hosts until that check passes.
 
 ## Configure and preview a project
 

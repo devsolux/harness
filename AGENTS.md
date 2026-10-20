@@ -32,7 +32,10 @@ instructions and a document disagree, fix the document in the same change.
   update it, in this order, and only for a release the user asked for in the current
   conversation (one approval covers one release):
   1. For a new version, raise it in `pyproject.toml` and run `make build`: a version
-     whose tag `v<version>` exists is never changed. Run `make release`, then commit
+     whose tag `v<version>` exists is never changed. After a release, a change to the
+     plugin or to a wheel input (the `harness` package, `README.md`, `pyproject.toml`)
+     belongs to the next version: at the released version the local wheel would no
+     longer match the published one. Run `make release`, then commit
      and push this repository with `make github-push`.
   2. `make public-plugin-push` exports the tree from that clean, pushed commit,
      commits it as "Harness plugin <version>" naming the source commit, and pushes
@@ -149,8 +152,10 @@ instructions and a document disagree, fix the document in the same change.
 
 - `plugins/harness/LICENSE` and both manifest `version` fields are generated: edit
   the root `LICENSE` or `pyproject.toml`, then run `make build`. The plugin payload
-  is exactly ten files; its `README.md` is the Claude directory listing and must name
-  everything the plugin runs, sends and fetches, and the root `plugin.json` carries the
+  is exactly twelve files; its `README.md` is the Claude directory listing and must name
+  everything the plugin runs, sends and fetches. Keep the plugin's `README.md`,
+  `README.DE.md` and `README.TR.md` factually identical (`tests/test_public_plugin.py`
+  compares their headings, code, tables, lists and URLs), and the root `plugin.json` carries the
   desktop-only OpenAI listing (`requires_local_executor`, the `interface` fields within
   the directory's limits, the two `assets/` icons), which `make check` enforces. `plugins/public-repository-README.md`
   becomes the public repository's root README. The project ships no `NOTICE` file.
