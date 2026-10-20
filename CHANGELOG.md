@@ -5,6 +5,24 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Live Claude refinement recorded (this revision)
+
+- VERIFICATION.md records the three live Claude refinements of 2026-10-20 against the
+  real provider on a Claude.ai subscription, through `harness-docker` on macOS arm64
+  (Claude Code 2.1.292, `claude-sonnet-5-5`): one `unchanged` (the instruction-policy
+  copy, whose task names the required line) and two `improved`, the last with the
+  `c860612` build installed as a user would, its `next_argv` run unchanged, and adopt
+  and rollback with digests the user typed (`CLAUDE.md` restored byte-identical). 0
+  gateway refusals in every run. A container closes no release gate.
+- README.md, README.DE.md, README.TR.md: the status banner no longer says that no run
+  against a real provider was recorded; the status table names the live Claude refine.
+  VERIFICATION.md's summary and "Not verified" now leave open Codex against a real
+  provider, Claude Code on a supported Linux host, the API-key mode and a real ChatGPT
+  subscription.
+- `release-status.json` is unchanged: agents do not edit gates, so the
+  `native_provider_transport` reason ("Authenticated traffic to the real provider hosts
+  has not been exercised") is now stale for Claude and is left to the maintainer.
+
 ### Hosted CI run 39436695122 (this revision)
 
 - Run 39436695122 (`workflow_dispatch`, commit `1f65632`) passed all three jobs on

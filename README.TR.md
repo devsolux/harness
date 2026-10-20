@@ -13,7 +13,7 @@ kadar projenize hiçbir şey ulaşmaz.
 **Sürüm:** 1.0.0 (yayımlanmadı) · **Çalışma ortamı:** Linux üzerinde Python 3.12 veya Docker üzerinden macOS · **Lisans:** [Apache-2.0](LICENSE)
 
 > [!IMPORTANT]
-> **Durum: ENGELLİ, üretime hazır değil.** Her iki ana makine için yerel iyileştirme uygulanmıştır ve gerçek CLI'larla bir geri döngü (loopback) sağlayıcısına karşı doğrulanmıştır; buna Linux çalışma alanı imajında Bubblewrap içi ve barındırılan CI dahildir. Gerçek bir sağlayıcıya (abonelik veya API anahtarı) karşı bir çalıştırma henüz kaydedilmedi. Desteklenen root olmayan bir Linux ana makinesinde canlı kabul, kaynak hakları incelemesi ve herkese açık yayın hâlâ açıktır. [Sürüm kapılarına](docs/RELEASE.md) ve [doğrulama kaydına](docs/VERIFICATION.md) bakın.
+> **Durum: ENGELLİ, üretime hazır değil.** Her iki ana makine için yerel iyileştirme uygulanmıştır ve gerçek CLI'larla bir geri döngü (loopback) sağlayıcısına karşı doğrulanmıştır; buna Linux çalışma alanı imajında Bubblewrap içi ve barındırılan CI dahildir. Claude Code ile gerçek sağlayıcıya karşı, bir Claude.ai aboneliğiyle canlı iyileştirme, macOS'ta Linux çalışma alanı imajı üzerinden kaydedildi; bir konteyner sürüm kanıtı değildir ve Codex'in gerçek bir sağlayıcıya karşı çalıştırılması ile API anahtarı modu henüz yapılmadı. Desteklenen root olmayan bir Linux ana makinesinde canlı kabul, kaynak hakları incelemesi ve herkese açık yayın hâlâ açıktır. [Sürüm kapılarına](docs/RELEASE.md) ve [doğrulama kaydına](docs/VERIFICATION.md) bakın.
 
 ## Neden Harness
 
@@ -430,6 +430,7 @@ için kurallar [AGENTS.md](AGENTS.md) içindedir.
 | `make test-host` | 6/6 gerçek CLI sadakat yoklaması, iki ana makine ve iki kimlik doğrulama modu |
 | `make docker-test` (Linux çalışma alanı imajı) | 251 çalıştı, 251 geçti, 0 atlandı |
 | `harness-docker build` (kurulu wheel, macOS arm64) | İmaj oluşturuldu; etiket `make docker-build` ile aynı |
+| Canlı Claude refine (Claude.ai aboneliği, `harness-docker`, macOS arm64) | `improved` ve uygun; yazılan özetle benimseme ve geri alma |
 | Barındırılan CI (ubuntu-24.04) | Çalıştırma 39436695122: üç işin tümü geçti |
 
 Kesin komutlar, sürümler ve sayılar [VERIFICATION.md](docs/VERIFICATION.md) içindedir.

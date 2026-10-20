@@ -12,7 +12,7 @@ nothing reaches your project until you approve the exact diff.
 **Version:** 1.0.0 (unreleased) · **Runtime:** Python 3.12 on Linux, or macOS through Docker · **License:** [Apache-2.0](LICENSE)
 
 > [!IMPORTANT]
-> **Status: BLOCKED, not production-ready.** Native refinement for both hosts is implemented and was verified with the real CLIs against a loopback provider, including inside Bubblewrap in the Linux workspace image and in hosted CI. No run against a real provider (subscription or API key) has been recorded yet. Live acceptance on a supported non-root Linux host, the source-rights review and public publication are open. See the [release gates](docs/RELEASE.md) and the [verification record](docs/VERIFICATION.md).
+> **Status: BLOCKED, not production-ready.** Native refinement for both hosts is implemented and was verified with the real CLIs against a loopback provider, including inside Bubblewrap in the Linux workspace image and in hosted CI. Live refinement with Claude Code against the real provider, on a Claude.ai subscription, has been recorded through the Linux workspace image on macOS; a container is not release evidence, and Codex against a real provider and the API-key mode have not been run. Live acceptance on a supported non-root Linux host, the source-rights review and public publication are open. See the [release gates](docs/RELEASE.md) and the [verification record](docs/VERIFICATION.md).
 
 ## Why Harness
 
@@ -416,6 +416,7 @@ Linux workspace image, including the Linux-only sandbox tests. `dist` and
 | `make test-host` | 6/6 real-CLI fidelity probes, both hosts and both authentication modes |
 | `make docker-test` (Linux workspace image) | 251 run, 251 passed, 0 skipped |
 | `harness-docker build` (installed wheel, macOS arm64) | Image built; label identical to `make docker-build` |
+| Live Claude refine (Claude.ai subscription, `harness-docker`, macOS arm64) | `improved` and eligible; adopt and rollback with a typed digest |
 | Hosted CI (ubuntu-24.04) | Run 39436695122: all three jobs passed |
 
 Exact commands, versions and counts are in [VERIFICATION.md](docs/VERIFICATION.md).

@@ -4,8 +4,10 @@
 path, the offline foundation and real host-CLI fidelity on the development host,
 and hosted CI ran the real Bubblewrap tests, the shipped example's evaluation
 inside Bubblewrap, the live native launch (stand-in CLI) and the Linux workspace
-image with its complete in-image suite on ubuntu-24.04 (amd64). They do not include acceptance on a supported non-root
-Linux host outside CI or an authenticated provider run. The machine-readable record is [release-status.json](../release-status.json);
+image with its complete in-image suite on ubuntu-24.04 (amd64). Live Claude refinement against the real provider,
+on a Claude.ai subscription, ran through the workspace image on macOS, which is not release evidence. They do not
+include acceptance on a supported non-root Linux host outside CI, a Codex run against a real provider or the API-key
+mode. The machine-readable record is [release-status.json](../release-status.json);
 [RELEASE.md](RELEASE.md) lists the remaining acceptance work.
 
 ## Environment
@@ -162,8 +164,8 @@ with system Bubblewrap inside Docker. Containers are started with
   with the gateway injecting the placeholder token as a bearer; Codex through the
   gateway's ChatGPT backend translation with the placeholder account id and
   `store=false`) ([host-fidelity-sandbox.json](../evidence/host-fidelity-sandbox.json)). Native
-  rollouts against a real provider were not run (they need a credential and
-  `--allow-model-calls`).
+  rollouts against a real provider are recorded for Claude only, under
+  [Live native refinement with Claude](#live-native-refinement-with-claude-claudeai-subscription-workspace-image).
 - **Codex inner sandbox**: `codex sandbox linux -- /bin/sh -c 'echo ...'` inside the
   session profile fails with `bwrap: Creating new namespace failed: nesting depth or
   /proc/sys/user/max_*_namespaces exceeded (ENOSPC)` and prints nothing: Codex's own
@@ -180,6 +182,33 @@ run 39436695122 built and tested it on an ubuntu-24.04 runner, see Hosted CI); L
 hosts running the image outside CI, Podman and other engines were not tried;
 `make docker-test` results are recorded in `evidence/docker-workspace.json` as what
 they are.
+
+## Live native refinement with Claude (Claude.ai subscription, workspace image)
+
+Recorded on 2026-10-20 on the development host (macOS arm64, Docker Desktop 29.8.2)
+through `harness-docker`: Claude Code 2.1.292 inside Bubblewrap in `harness:1.0.0`,
+`native.model` `claude-sonnet-5-5`, `auth_mode` `subscription` with the sign-in that
+`harness-docker login claude` stored in the `harness-auth` volume, the gateway relaying
+to `api.anthropic.com`, `--mode parallel --k 1`. Limits: 20 sessions, 300 requests,
+2,000,000 tokens and 1 h per run; 300 s and 15 turns per session in the first run, 25
+turns in the others. The projects were scratch fixtures outside the checkout; nothing
+was adopted into a real project. A container is not a supported release host, so these
+runs close no release gate.
+
+| Run | Build | Fixture | Result | Sessions | Requests | Tokens (input / output) | Wall |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `r-414e4644b1aa034a-ed1dfc7b…` | `2d2519f` plus the `next_argv` fix | Claude copy of `examples/instruction-policy` (its task asks for exactly the line the check requires) | `unchanged`, not eligible: the baseline and candidate validation rollouts passed 1/1 each | 11 | 42 | 384,678 (374,252 / 10,426) | 135 s |
+| `r-55c45563d1470a1d-da8139d7…` | same | `textkit`: add `slugify`; the CI conventions are only in `CONTRIBUTING.md` | `improved`, eligible: baseline 1/2 (CHANGELOG bullet missing in both repetitions), candidate 2/2 | 12 | 50 | 646,675 (501,789 / 144,886) | 212 s |
+| `r-af6ec94793bfedc2-b0beb213…` | `c860612`, uv-installed wheel, image from `harness-docker build` | the same `textkit` fixture | `improved`, eligible: baseline 1/2, candidate 2/2 | 12 | 45 | 442,753 (427,074 / 15,679) | 230 s |
+
+All three runs had 0 gateway refusals: real Claude Code in multi-turn rollout and
+proposer sessions requested only the configured model. In the third run the printed
+`next_argv` was the complete `harness-docker --mount PROJECT:ro diff` command and ran
+unchanged; with digests the user typed in Claude's terminal panel,
+`harness-docker adopt` returned `adopted` (`CLAUDE.md` from 3 to 19 lines) and
+`harness-docker rollback` returned `rolled_back` with `CLAUDE.md` byte-identical to its
+state before the adoption. These are single runs of one task with two validation
+repetitions per side: a narrow statement about these checks, not a model-quality claim.
 
 ## Hosted CI
 
@@ -238,13 +267,11 @@ closed on the stand-in CLI's directory).
 ## Not verified
 
 Live acceptance on a supported non-root Linux host outside CI; native rollouts of
-the real Codex CLI and Claude Code inside the sandbox against a real provider (their
-loopback-provider turns inside Bubblewrap passed in the workspace image); the
-workspace image on a Linux host outside CI;
-authenticated provider traffic and real prices; a real Claude.ai or ChatGPT
-subscription end to end (`harness login` against the vendors' real sign-in flows and
-a refine that draws on a real plan; every subscription check used placeholder
-sign-ins); model-quality improvement on real tasks; public marketplace
+the real Codex CLI against a real provider, and of Claude Code against it on a
+supported Linux host (Claude Code against the real provider ran only in the workspace
+image on macOS, see above); the workspace image on a Linux host outside CI; the API-key
+mode with real prices; a real ChatGPT subscription end to end (`harness login codex`
+and a Codex refine on a real plan); model-quality improvement on real tasks; public marketplace
 installation; first-party source provenance. Earlier Linux
 evidence (`sandbox-validation.json`,
 `host-cli-validation.json`, `host-plugin-installation.json`, `baseline-tests.txt`)

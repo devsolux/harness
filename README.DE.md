@@ -13,7 +13,7 @@ den exakten Diff freigeben.
 **Version:** 1.0.0 (unveröffentlicht) · **Laufzeit:** Python 3.12 unter Linux oder macOS über Docker · **Lizenz:** [Apache-2.0](LICENSE)
 
 > [!IMPORTANT]
-> **Status: BLOCKIERT, nicht produktionsreif.** Die native Optimierung ist für beide Hosts implementiert und wurde mit den echten CLIs gegen einen Loopback-Provider geprüft, auch innerhalb von Bubblewrap im Linux-Workspace-Image und in der Hosted CI. Ein Lauf gegen einen echten Provider (Abo oder API-Key) ist noch nicht aufgezeichnet. Offen sind die Live-Abnahme auf einem unterstützten Nicht-Root-Linux-Host, die Prüfung der Quellrechte und die öffentliche Veröffentlichung. Siehe [Release-Gates](docs/RELEASE.md) und [Verifikationsnachweis](docs/VERIFICATION.md).
+> **Status: BLOCKIERT, nicht produktionsreif.** Die native Optimierung ist für beide Hosts implementiert und wurde mit den echten CLIs gegen einen Loopback-Provider geprüft, auch innerhalb von Bubblewrap im Linux-Workspace-Image und in der Hosted CI. Eine Live-Optimierung mit Claude Code gegen den echten Provider über ein Claude.ai-Abo ist über das Linux-Workspace-Image auf macOS aufgezeichnet; ein Container ist kein Release-Nachweis, und Codex gegen einen echten Provider sowie der API-Key-Modus wurden nicht ausgeführt. Offen sind die Live-Abnahme auf einem unterstützten Nicht-Root-Linux-Host, die Prüfung der Quellrechte und die öffentliche Veröffentlichung. Siehe [Release-Gates](docs/RELEASE.md) und [Verifikationsnachweis](docs/VERIFICATION.md).
 
 ## Warum Harness
 
@@ -440,6 +440,7 @@ Mitwirkende und Agents stehen in [AGENTS.md](AGENTS.md).
 | `make test-host` | 6/6 Treue-Proben mit echten CLIs, beide Hosts und beide Anmeldemodi |
 | `make docker-test` (Linux-Workspace-Image) | 251 ausgeführt, 251 bestanden, 0 übersprungen |
 | `harness-docker build` (installiertes Wheel, macOS arm64) | Image gebaut; Label identisch mit `make docker-build` |
+| Live-Claude-Refine (Claude.ai-Abo, `harness-docker`, macOS arm64) | `improved` und eligible; Übernahme und Rollback mit getipptem Digest |
 | Hosted CI (ubuntu-24.04) | Lauf 39436695122: alle drei Jobs bestanden |
 
 Exakte Befehle, Versionen und Zahlen stehen in [VERIFICATION.md](docs/VERIFICATION.md).
