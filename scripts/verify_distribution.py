@@ -229,6 +229,9 @@ def verify(wheel: Path, sdist: Path, *, rebuild: bool) -> dict:
         )
         checked(plan.returncode == 0, "harness-docker --show build failed:\n" + plan.stderr)
         argv = shlex.split(plan.stdout)
+        # The printed build requests BuildKit, which provides the TARGETARCH it needs.
+        checked(argv[:1] == ["DOCKER_BUILDKIT=1"], "harness-docker build must request BuildKit")
+        argv = argv[1:]
         expected = subprocess.run(
             [
                 str(python),
@@ -252,7 +255,7 @@ def verify(wheel: Path, sdist: Path, *, rebuild: bool) -> dict:
             "harness-docker build would not label the image with this wheel's content digest",
         )
         report["installed_image_build"] = {
-            "command": "docker build --target runtime",
+            "command": "DOCKER_BUILDKIT=1 docker build --target runtime",
             "content_digest": digest,
             "matches_wheel": True,
         }

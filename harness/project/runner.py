@@ -758,9 +758,16 @@ _SANDBOX_ADVICE = (
     (
         "RTM_NEWADDR",
         "AppArmor restricts unprivileged user namespaces on this host (Ubuntu 23.10 and "
-        "later). Grant them to the system bwrap with the profile in INSTALL.md, or run a "
-        "container with --security-opt apparmor=PROFILE where PROFILE allows userns.",
+        "later). Load an AppArmor profile that allows userns for /usr/bin/bwrap, or, "
+        "through harness-docker, load one for the container and pass "
+        "HARNESS_DOCKER_RUN_ARGS='--security-opt apparmor=PROFILE'.",
     ),
+)
+# The way out on hosts without a usable Linux sandbox; no checkout is needed for it.
+_WORKSPACE_IMAGE = (
+    "Run the same command through the Linux workspace image instead: build it once with "
+    "`harness-docker build` (and again after every Harness upgrade), then run "
+    "`harness-docker COMMAND ...`."
 )
 
 
@@ -782,10 +789,11 @@ def sandbox_advice(status: SandboxStatus) -> list[str]:
         return []
     advice = [text for needle, text in _SANDBOX_ADVICE if needle in status.reason]
     if sys.platform != "linux":
+        advice.append("This host has no Linux sandbox. " + _WORKSPACE_IMAGE)
+    elif status.reason.startswith("System-managed bubblewrap and prlimit"):
         advice.append(
-            "This host has no Linux sandbox. Run the same command through the Linux "
-            "workspace image: harness-docker COMMAND ... (built from the checkout with "
-            "make docker-build; see INSTALL.md)."
+            "Install the distribution's bubblewrap and util-linux packages (root-owned "
+            "system binaries), or " + _WORKSPACE_IMAGE[0].lower() + _WORKSPACE_IMAGE[1:]
         )
     return advice
 

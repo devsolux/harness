@@ -121,8 +121,10 @@ remains the only execution boundary. What the container changes:
 - The image contains exactly one Harness: the `make dist` wheel, or the installed wheel
   that `harness-docker build` rebuilds only after checking every installed file against
   its RECORD (a changed, missing, linked or unhashed file and an editable install are
-  refused). Its build downloads only the digest-pinned base image and the
-  fingerprint- or checksum-pinned host CLIs. Both builders label the image with the
+  refused). Its build downloads the digest-pinned base image, the fingerprint- or
+  checksum-pinned host CLIs, the Dockerfile frontend and Ubuntu's own packages in the
+  versions the archive serves at build time; Harness itself comes only from the
+  verified wheel. Both builders label the image with the
   wheel's content digest, and `harness-docker` refuses an image whose label is missing
   or differs from the Harness it runs, so an upgrade cannot keep executing the previous
   runtime in the container.

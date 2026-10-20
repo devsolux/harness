@@ -26,6 +26,9 @@ MAX_BASELINE_HARNESS_BYTES = 2 * 1024 * 1024
 MAX_TASK_BYTES = 64 * 1024
 _NAME = r"[a-z0-9][a-z0-9_-]{0,63}"
 _MODEL = r"[A-Za-z0-9][A-Za-z0-9._:@+\-]{0,199}"
+# Claude Code's model aliases (`claude --model sonnet` requests the full id it maps the
+# alias to, as observed with Claude Code 2.1.292); `[1m]` variants fail _MODEL anyway.
+CLAUDE_MODEL_ALIASES = frozenset({"default", "best", "sonnet", "opus", "haiku", "opusplan"})
 # Only provider API-key variables can be named; a config cannot point the gateway
 # at an unrelated secret such as a cloud access key.
 CREDENTIAL_VARIABLES = {
@@ -234,6 +237,14 @@ class NativeConfig:
         model = data["model"]
         if not isinstance(model, str) or not re.fullmatch(_MODEL, model):
             raise HarnessError("native.model must be one explicit model identifier")
+        if host == "claude" and model.lower() in CLAUDE_MODEL_ALIASES:
+            # Claude Code resolves an alias to a full id before it sends a request, so
+            # the gateway's exact model pin would refuse every request of the run.
+            raise HarnessError(
+                f"native.model must be the provider's full Claude model id, not the Claude "
+                f"Code alias {model!r}: Claude Code sends the resolved id, which the "
+                "gateway's model pin would refuse."
+            )
         auth_mode = data.get("auth_mode", "api_key")
         if auth_mode not in AUTH_MODES:
             raise HarnessError("native.auth_mode must be subscription or api_key")

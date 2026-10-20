@@ -220,10 +220,11 @@ DOCKER_BUILD_ARGS := $(if $(DOCKER_PLATFORM),--platform $(DOCKER_PLATFORM),) \
 # The image installs the wheel that dist just built, so the two cannot drift. Both
 # images carry that wheel's content digest, which harness-docker checks before every
 # run; installed users build the runtime image with `harness-docker build` instead.
+# BuildKit (TARGETARCH) is requested explicitly: Docker Engine 20.10 to 22 lack it by default.
 docker-build: dist
 	labels="$$($(PYTHON) -m harness.project.docker_image dist/harness-$(VERSION)-py3-none-any.whl)" && \
-	$(DOCKER) build $(DOCKER_BUILD_ARGS) $$labels --target runtime -t $(DOCKER_IMAGE) -f harness/project/Dockerfile . && \
-	$(DOCKER) build $(DOCKER_BUILD_ARGS) $$labels --target dev -t $(DOCKER_DEV_IMAGE) -f harness/project/Dockerfile .
+	DOCKER_BUILDKIT=1 $(DOCKER) build $(DOCKER_BUILD_ARGS) $$labels --target runtime -t $(DOCKER_IMAGE) -f harness/project/Dockerfile . && \
+	DOCKER_BUILDKIT=1 $(DOCKER) build $(DOCKER_BUILD_ARGS) $$labels --target dev -t $(DOCKER_DEV_IMAGE) -f harness/project/Dockerfile .
 	@echo "Built $(DOCKER_IMAGE) and $(DOCKER_DEV_IMAGE) locally. Nothing was published."
 
 docker-doctor:

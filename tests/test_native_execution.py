@@ -204,6 +204,18 @@ class NativeConfigTests(unittest.TestCase):
         assert claude.native is not None
         self.assertEqual(claude.native.credential_env, "ANTHROPIC_API_KEY")
 
+    def test_claude_model_aliases_are_refused_for_the_full_id(self):
+        # Claude Code sends the id an alias resolves to (observed with 2.1.292:
+        # `--model sonnet` requests claude-sonnet-5-5), so the gateway's exact model pin
+        # would refuse every request of a run configured with the alias.
+        for alias in ("sonnet", "opus", "haiku", "default", "opusplan", "best", "Sonnet"):
+            with self.subTest(alias=alias), self.assertRaisesRegex(HarnessError, "full Claude model id"):
+                native_template("claude", alias, "/usr/bin/claude")
+        full = native_template("claude", "claude-sonnet-5-5", "/usr/bin/claude")
+        self.assertEqual(full["native"]["model"], "claude-sonnet-5-5")
+        # Codex has no such aliases; its model ids pass through unchanged.
+        self.assertEqual(native_template("codex", "sonnet", "/usr/bin/codex")["native"]["model"], "sonnet")
+
     def test_native_section_is_strict(self):
         cases = [
             ("executable", "codex"),
@@ -1055,6 +1067,28 @@ class NativeRefineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SignInHintTests(unittest.TestCase):
+    def test_sign_in_hints_name_the_command_the_user_types(self):
+        # Inside the container harness-docker starts (HARNESS_DOCKER=1), a sign-in on the
+        # host would never reach the auth volume, so the hint names the wrapper.
+        with tempfile.TemporaryDirectory() as temporary:
+            base = {"HARNESS_AUTH_DIR": temporary, "CODEX_HOME": temporary}
+            for docker, claude_hint, codex_hint in (
+                (False, "`harness login claude`", "`codex login` (or `harness login codex`)"),
+                (True, "`harness-docker login claude`", "`harness-docker login codex` first"),
+            ):
+                environ = {**base, **({"HARNESS_DOCKER": "1"} if docker else {})}
+                self.assertEqual(gateway.launcher(environ), "harness-docker" if docker else "harness")
+                with self.assertRaises(HarnessError) as claude:
+                    gateway.read_subscription_credential("claude", environ=environ)
+                self.assertIn(claude_hint, str(claude.exception))
+                with self.assertRaises(HarnessError) as codex:
+                    gateway.read_subscription_credential("codex", environ=environ)
+                self.assertIn(codex_hint, str(codex.exception))
+                if docker:
+                    self.assertNotIn("`codex login`", str(codex.exception))
 
 
 class SubscriptionGatewayTests(unittest.TestCase):

@@ -239,6 +239,14 @@ SUBSCRIPTION_EXPIRY_MARGIN_SECONDS = 15 * 60
 _CLAUDE_TOKEN_VARIABLE = "CLAUDE_CODE_OAUTH_TOKEN"
 
 
+def launcher(environ: Mapping[str, str] | None = None) -> str:
+    """The command a user types for a next step: ``harness-docker`` inside the container
+    that wrapper starts (it sets HARNESS_DOCKER=1), otherwise ``harness``. A sign-in or
+    review run on the host would miss the container's volumes."""
+    env = os.environ if environ is None else environ
+    return "harness-docker" if env.get("HARNESS_DOCKER") == "1" else "harness"
+
+
 def auth_directory(environ: Mapping[str, str] | None = None) -> Path:
     """Where `harness login claude` keeps the subscription token (0700, 0600 files)."""
     env = os.environ if environ is None else environ
@@ -314,7 +322,7 @@ def read_subscription_credential(
             except HarnessError as exc:
                 raise HarnessError(
                     f"No Claude subscription sign-in: export {name} from `claude setup-token`, "
-                    f"or store it with `harness login claude`. ({exc})",
+                    f"or store it with `{launcher(env)} login claude`. ({exc})",
                     "unsupported_environment",
                 ) from exc
             source = str(path)
@@ -332,7 +340,13 @@ def read_subscription_credential(
         data = json.loads(text)
     except HarnessError as exc:
         raise HarnessError(
-            f"No Codex ChatGPT sign-in: run `codex login` (or `harness login codex`) first. ({exc})",
+            "No Codex ChatGPT sign-in: run "
+            + (
+                "`harness-docker login codex`"
+                if launcher(env) == "harness-docker"
+                else "`codex login` (or `harness login codex`)"
+            )
+            + f" first. ({exc})",
             "unsupported_environment",
         ) from exc
     except ValueError as exc:

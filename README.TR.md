@@ -138,6 +138,12 @@ inceleyin; ilk çalıştırma için düşürün.
 Maliyet sınırı, yapılandırdığınız fiyatlardan yapılan bir tahmindir; sağlayıcının
 faturalama sınırı değildir.
 
+`MODEL`, sağlayıcının tam model kimliğidir ve çalıştırmanın her oturumu onu kullanır;
+`sonnet` gibi Claude Code takma adları reddedilir, çünkü Claude Code bunun yerine tam
+kimliği isterdi. Modeli değiştirmek için yapılandırmadaki `native.model` değerini
+(API anahtarıyla, o modelin fiyatlarıyla birlikte) düzenleyin ve önizlemeyi yeniden
+çalıştırın.
+
 ### Abonelik veya API anahtarı
 
 `native.auth_mode` ağ geçidinin nasıl kimlik doğrulayacağını seçer:
@@ -200,15 +206,16 @@ isteği sağlayıcıya iletirken gerçek kimlik bilgisini yerine koyar.
 
 ### Linux
 
-Kurmadan önce yapıtları **güvenilir bir sürüm sağlama toplamına** karşı doğrulayın:
+Wheel'i **güvenilir bir sürüm sağlama toplamına** karşı doğrulayın, ardından
+`harness` ve `harness-docker` komutlarını `PATH`'e koyan kendi araç ortamına kurun
+(`pip install` ile bir Python 3.12 sanal ortamı da aynı şekilde çalışır):
 
 ```bash
-sha256sum --check SHA256SUMS
-python3.12 -m venv .venv
-.venv/bin/python -m pip install dist/harness-*-py3-none-any.whl
-.venv/bin/harness --version
-.venv/bin/harness doctor --json
-.venv/bin/harness demo --mode parallel --k 1 --json
+sha256sum harness-1.0.0-py3-none-any.whl
+uv tool install --python 3.12 ./harness-1.0.0-py3-none-any.whl
+harness --version
+harness doctor --json
+harness demo --mode parallel --k 1 --json
 ```
 
 `doctor` salt okunurdur ve yerel önkoşullar eksik olduğunda sıfırdan farklı bir durum
@@ -233,8 +240,9 @@ için `harness:1.0.0` oluşturur: kurulu her dosyayı kurucunun kaydına göre d
 wheel'i bu dosyalardan yeniden oluşturur ve onu digest ile sabitlenmiş Ubuntu 24.04
 üzerine; sistem Bubblewrap'ı ve `prlimit` ile çalışma zamanının güvenilir yürütülebilir
 dosya denetimlerini geçen, root sahipli Claude Code 2.1.292 ve Codex CLI 0.163.0
-kurulumlarıyla birlikte kurar. Yalnızca sabitlenmiş temel imaj ve iki CLI indirilir;
-imaj yerel olarak oluşturulur ve asla yayımlanmaz. Her yükseltmeden sonra yeniden
+kurulumlarıyla birlikte kurar. Bu sabitlenmiş girdilerin dışında oluşturma yalnızca
+Ubuntu'nun kendi paketlerini indirir; Harness'ın kendisi kurulumunuzdan gelir ve imaj
+yerel olarak oluşturulur, asla yayımlanmaz. Her yükseltmeden sonra yeniden
 çalıştırın: `harness-docker`, kurulu Harness'ı içermeyen bir imajı reddeder. Bir
 checkout'ta `make docker-build` aynı imajı `dist/`'ten oluşturur.
 
@@ -416,9 +424,9 @@ için kurallar [AGENTS.md](AGENTS.md) içindedir.
 | Denetim | Son kaydedilen sonuç |
 | --- | --- |
 | `make check` | 14/14 denetim geçti |
-| `make test-all` (macOS arm64) | 243 çalıştı, 234 geçti, 9 Linux'a özgü atlandı |
+| `make test-all` (macOS arm64) | 245 çalıştı, 236 geçti, 9 Linux'a özgü atlandı |
 | `make test-host` | 6/6 gerçek CLI sadakat yoklaması, iki ana makine ve iki kimlik doğrulama modu |
-| `make docker-test` (Linux çalışma alanı imajı) | 244 çalıştı, 244 geçti, 0 atlandı |
+| `make docker-test` (Linux çalışma alanı imajı) | 246 çalıştı, 246 geçti, 0 atlandı |
 | `harness-docker build` (kurulu wheel, macOS arm64) | İmaj oluşturuldu; etiket `make docker-build` ile aynı |
 | Barındırılan CI (ubuntu-24.04) | Çalıştırma 39336264264: üç işin tümü geçti |
 

@@ -99,9 +99,10 @@ USAGE = (
 )
 HELP = f"""{USAGE}
 
-Run the unchanged `harness` command inside the Linux workspace image (see
-docs/INSTALL.md). `harness-docker build` builds that image locally from this installed
-Harness, after checking every installed file against its RECORD; in a Harness checkout
+Run the unchanged `harness` command inside the Linux workspace image (INSTALL.md in
+the Harness documentation has the details). `harness-docker build` builds that image
+locally from this installed Harness, after checking every installed file against its
+RECORD; in a Harness checkout
 `make docker-build` builds it from `dist/`. Rebuild it after every upgrade: an image
 that does not contain this Harness is refused, and none is ever pulled.
 Options before the harness command (or before `build`):
@@ -337,13 +338,16 @@ def build_command(
     if tty:
         command.append("-t")
     command.extend(network_flags(parsed))
-    # The auth volume is where the gateway (and login) find subscription sign-ins.
+    # The auth volume is where the gateway (and login) find subscription sign-ins;
+    # HARNESS_DOCKER=1 makes next steps name harness-docker, the command the user types.
     command.extend(
         (
             "-e",
             f"HARNESS_AUTH_DIR={CONTAINER_AUTH_DIR}",
             "-e",
             f"CODEX_HOME={CONTAINER_AUTH_DIR}/codex",
+            "-e",
+            "HARNESS_DOCKER=1",
         )
     )
     for name in environment:
@@ -368,7 +372,9 @@ def _engine(name: str) -> str:
 
 def build_image(options: Options, arguments: Sequence[str]) -> int:
     """``harness-docker build``: the runtime image from this installed Harness, built
-    locally. Only the pinned base image and host CLIs are downloaded; nothing is pushed."""
+    locally with BuildKit (``TARGETARCH`` selects the Codex binary). The build downloads
+    the digest-pinned base image, the Dockerfile frontend, Ubuntu's packages and the two
+    pinned host CLIs; Harness itself comes only from this installation. Nothing is pushed."""
     as_json = list(arguments) == ["--json"]
     if arguments and not as_json:
         raise HarnessError(f"harness-docker build takes only --json.\n{USAGE}")
@@ -387,11 +393,16 @@ def build_image(options: Options, arguments: Sequence[str]) -> int:
             options.engine, options.image, context, digest, uid=os.getuid(), gid=os.getgid()
         )
         if options.show:
-            print(shlex.join(command))
+            print("DOCKER_BUILDKIT=1 " + shlex.join(command))
             return 0
         command[0] = _engine(options.engine)
+        # BuildKit is the default from Docker Engine 23; 20.10 to 22 need it requested.
         # With --json, stdout carries only the result; the build log goes to stderr.
-        status = subprocess.call(command, stdout=sys.stderr if as_json else None)
+        status = subprocess.call(
+            command,
+            stdout=sys.stderr if as_json else None,
+            env={**os.environ, "DOCKER_BUILDKIT": "1"},
+        )
     if status != 0:
         raise HarnessError(
             f"{options.engine} build exited with status {status}; {options.image} was not built.",

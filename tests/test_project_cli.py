@@ -309,6 +309,20 @@ class ProjectCliTests(unittest.TestCase):
         self.assertEqual(result["error"]["code"], "sandbox_unavailable")
         self.assertFalse(self.state.exists())
         execute.assert_not_called()
+        # The refusal carries the same remedy doctor shows, here for a non-Linux host.
+        with (
+            patch(
+                "harness.project.cli.runner.probe_sandbox",
+                return_value=SandboxStatus(False, "Only Linux has an implemented project runner."),
+            ),
+            patch("harness.project.cli.runner.sys.platform", "darwin"),
+        ):
+            status, result = self.invoke(
+                "evaluate", *self.scope, "--candidate-dir", str(self.candidate),
+                "--state-dir", str(self.state),
+            )
+        self.assertEqual(status, 5)
+        self.assertIn("`harness-docker build`", result["error"]["message"])
 
     def _evaluate(self, changed=True):
         calls = []
@@ -472,6 +486,7 @@ class ShippedExampleTests(unittest.TestCase):
         # does not exist there; the printed command must run unchanged after the wrapper.
         with patch.dict(os.environ, {"XDG_STATE_HOME": str(root / "xdg")}):
             os.environ.pop("HARNESS_STATE_DIR", None)
+            os.environ.pop("HARNESS_DOCKER", None)
             status, result = self.evaluate(state=())
             self.assertEqual(status, 0, result)
             run_id = result["run_id"]
@@ -488,6 +503,22 @@ class ShippedExampleTests(unittest.TestCase):
         )
         self.assertIn(f"{docker_cli.STATE_VOLUME}:{docker_cli.CONTAINER_STATE_ROOT}", command)
         self.assertEqual(command[-5:], result["next_argv"])
+        # Inside the container harness-docker starts, next_argv is the wrapper's own
+        # command line, with the read-only project mount diff needs, to run unchanged.
+        with patch.dict(os.environ, {"XDG_STATE_HOME": str(root / "xdg"), "HARNESS_DOCKER": "1"}):
+            os.environ.pop("HARNESS_STATE_DIR", None)
+            status, result = self.evaluate(state=())
+        self.assertEqual(status, 0, result)
+        self.assertEqual(
+            result["next_argv"],
+            ["harness-docker", "--mount", f"{self.project}:ro", "diff", result["run_id"],
+             "--candidate", "candidate"],
+        )
+        _, command = docker_cli.build_command(
+            result["next_argv"][1:], {"PATH": "/usr/bin:/bin"}, tty=False
+        )
+        self.assertIn(f"{self.project}:{self.project}:ro", command)
+        self.assertEqual(command[-5:], ["harness", *result["next_argv"][3:]])
 
     def test_readme_evaluate_review_adopt_and_rollback(self):
         baseline = (self.project / "AGENTS.md").read_text()
@@ -589,8 +620,14 @@ class DoctorContainerTests(unittest.TestCase):
             status, result = self.doctor()
         self.assertEqual(status, 3)
         self.assertFalse(result["runtime_supported"])
-        self.assertIn("harness-docker", result["blockers"][0])
-        self.assertTrue(any("harness-docker" in line for line in result["sandbox"]["advice"]))
+        # An installed user has neither a checkout nor INSTALL.md: the remedy is the
+        # wrapper's own build command.
+        self.assertIn("`harness-docker build`", result["blockers"][0])
+        self.assertNotIn("INSTALL.md", result["blockers"][0])
+        advice = " ".join(result["sandbox"]["advice"])
+        self.assertIn("`harness-docker build`", advice)
+        for repository_only in ("make docker-build", "checkout", "INSTALL.md"):
+            self.assertNotIn(repository_only, advice)
 
     def test_advice_is_empty_for_a_passing_probe_and_maps_known_failures(self):
         from harness.project import runner
@@ -605,6 +642,17 @@ class DoctorContainerTests(unittest.TestCase):
                 advice = runner.sandbox_advice(SandboxStatus(False, reason))
                 self.assertTrue(any(flag in line for line in advice), reason)
             self.assertEqual(runner.sandbox_advice(SandboxStatus(False, "unknown failure")), [])
+            apparmor = runner.sandbox_advice(
+                SandboxStatus(False, "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted")
+            )
+            self.assertIn("HARNESS_DOCKER_RUN_ARGS", apparmor[0])
+            # Linux without system Bubblewrap is pointed at the packages or the image too.
+            missing = runner.sandbox_advice(
+                SandboxStatus(False, "System-managed bubblewrap and prlimit are required.")
+            )
+            self.assertEqual(len(missing), 1)
+            self.assertIn("bubblewrap", missing[0])
+            self.assertIn("`harness-docker build`", missing[0])
         context = runner.container_context()
         self.assertIsInstance(context["detected"], bool)
         self.assertIsInstance(context["evidence"], list)
@@ -642,6 +690,12 @@ class SubscriptionCliTests(unittest.TestCase):
         native = result["configuration"]["native"]
         self.assertEqual((native["auth_mode"], native["credential_env"]), ("subscription", "CLAUDE_CODE_OAUTH_TOKEN"))
         self.assertIn("harness login claude", result["message"])
+        status, result, _ = self.run_cli(
+            "init", "--project", str(self.project), "--host", "claude", "--native-model", "m",
+            environ={"HARNESS_DOCKER": "1"},
+        )
+        self.assertEqual(status, 0)
+        self.assertIn("`harness-docker login claude`", result["message"])
         status, result, _ = self.run_cli(
             "init", "--project", str(self.project), "--host", "codex", "--native-model", "m", "--auth-mode", "api_key"
         )

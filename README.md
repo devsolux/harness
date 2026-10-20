@@ -134,6 +134,11 @@ run; for a first run, lower them.
 The cost limit is an estimate from your configured prices, not a provider billing
 cap.
 
+`MODEL` is the provider's full model id, which every session of the run uses; Claude
+Code aliases such as `sonnet` are refused, because Claude Code would request the full
+id instead. To change the model, edit `native.model` in the configuration (with an API
+key, together with that model's prices) and preview again.
+
 ### Subscription or API key
 
 `native.auth_mode` selects how the gateway authenticates:
@@ -193,15 +198,16 @@ request to the provider.
 
 ### Linux
 
-Verify the artifacts against a **trusted release checksum** before installing:
+Verify the wheel against a **trusted release checksum**, then install it into its own
+tool environment, which puts `harness` and `harness-docker` on the `PATH` (a Python
+3.12 virtual environment with `pip install` works as well):
 
 ```bash
-sha256sum --check SHA256SUMS
-python3.12 -m venv .venv
-.venv/bin/python -m pip install dist/harness-*-py3-none-any.whl
-.venv/bin/harness --version
-.venv/bin/harness doctor --json
-.venv/bin/harness demo --mode parallel --k 1 --json
+sha256sum harness-1.0.0-py3-none-any.whl
+uv tool install --python 3.12 ./harness-1.0.0-py3-none-any.whl
+harness --version
+harness doctor --json
+harness demo --mode parallel --k 1 --json
 ```
 
 `doctor` is read-only and returns a nonzero status when native prerequisites are
@@ -225,8 +231,9 @@ amd64) from the Harness you installed: it checks every installed file against th
 installer's record, rebuilds the wheel from those files and installs it on Ubuntu 24.04
 pinned by digest, with system Bubblewrap and `prlimit` and root-owned installs of
 Claude Code 2.1.292 and Codex CLI 0.163.0 that pass the runtime's trusted-executable
-checks. Only the pinned base image and the two CLIs are downloaded; the image is built
-locally and never published. Run it again after every upgrade: `harness-docker`
+checks. Besides those pinned inputs the build downloads only Ubuntu's own packages;
+Harness itself comes from your installation, and the image is built locally and never
+published. Run it again after every upgrade: `harness-docker`
 refuses an image that does not contain the installed Harness. In a checkout,
 `make docker-build` builds the same image from `dist/`.
 
@@ -404,9 +411,9 @@ Linux workspace image, including the Linux-only sandbox tests. `dist` and
 | Check | Latest recorded result |
 | --- | --- |
 | `make check` | 14/14 checks passed |
-| `make test-all` (macOS arm64) | 243 run, 234 passed, 9 Linux-only skips |
+| `make test-all` (macOS arm64) | 245 run, 236 passed, 9 Linux-only skips |
 | `make test-host` | 6/6 real-CLI fidelity probes, both hosts and both authentication modes |
-| `make docker-test` (Linux workspace image) | 244 run, 244 passed, 0 skipped |
+| `make docker-test` (Linux workspace image) | 246 run, 246 passed, 0 skipped |
 | `harness-docker build` (installed wheel, macOS arm64) | Image built; label identical to `make docker-build` |
 | Hosted CI (ubuntu-24.04) | Run 39336264264: all three jobs passed |
 

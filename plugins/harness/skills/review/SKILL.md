@@ -15,7 +15,12 @@ authorization checks remain authoritative.
    `harness inspect RUN_ID --json` and show the diff with
    `harness diff RUN_ID --candidate CANDIDATE_ID --json`. Omit `--candidate`
    only when the CLI can unambiguously identify the candidate. Keep the same
-   `--state-dir` if the experiment used a custom state directory.
+   `--state-dir` if the experiment used a custom state directory. A run made
+   through the Linux workspace image lives in its state volume: run each command
+   of this workflow as `harness-docker`, with `--mount PROJECT_PATH:ro` before
+   `diff` and `--mount PROJECT_PATH` before `adopt`, `rollback` and `recover`. Runs
+   and adoptions of another Harness version are refused (`integrity_error`), so
+   reviewing or rolling them back needs that version.
 2. Summarize the task and project revision, baseline and candidate outcomes,
    exact affected paths, eligibility, budget use, and any failed or missing
    evidence. Separate experimental selection, demonstrated improvement,
@@ -30,6 +35,9 @@ authorization checks remain authoritative.
    ```bash
    harness adopt RUN_ID --candidate CANDIDATE_ID
    ```
+
+   Through the workspace image the command is
+   `harness-docker --mount PROJECT_PATH adopt RUN_ID --candidate CANDIDATE_ID`.
 
    The CLI requires the user to type the exact digest through its controlling
    terminal. A model cannot supply this confirmation, pipe it into a process,

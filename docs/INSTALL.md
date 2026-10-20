@@ -70,10 +70,12 @@ tag alone. A missing release must not silently become an installation from
 
 ## Run on macOS or without Bubblewrap: the Linux workspace image
 
-`evaluate`, native `refine`, `adopt`, `rollback` and `recover` need the Linux
-sandbox, so the installed `harness` refuses them on macOS and on Linux hosts without
-Bubblewrap (`harness doctor` reports `Only Linux has an implemented project runner`
-and points here). The supported path on such hosts is the **Linux workspace image**:
+`evaluate` and native `refine` need the Linux sandbox, so the installed `harness`
+refuses them on macOS and on Linux hosts without system Bubblewrap; `harness doctor`
+reports the sandbox as unavailable, and its `sandbox.advice` and the refusals name
+`harness-docker build`. A run made in the image keeps its state in the image's
+volume, so `inspect`, `diff`, `adopt`, `rollback` and `recover` of that run go through
+`harness-docker` too. The supported path on such hosts is the **Linux workspace image**:
 the unchanged runtime, system Bubblewrap and `prlimit`, and root-owned host CLIs on
 Ubuntu 24.04, run through Docker. The container is a Linux host substitute, not a
 sandbox: Bubblewrap inside it remains the execution boundary, every runtime check is
@@ -83,8 +85,9 @@ the host. A container is not a supported release host and closes no release gate
 ### Build the image
 
 Requirements: Docker Desktop (macOS, Apple silicon or Intel) or Docker Engine 20.10 or
-later (for `--security-opt systempaths`) with its default BuildKit builder, and the
-installed Harness wheel, which brings `harness-docker`:
+later (for `--security-opt systempaths`), and the installed Harness wheel, which
+brings `harness-docker`. Both builders request BuildKit (`DOCKER_BUILDKIT=1`, the
+default from Docker Engine 23), which provides the `TARGETARCH` the Codex step needs:
 
 ```bash
 harness-docker build
@@ -101,8 +104,11 @@ those files in a fresh temporary context, next to the packaged
 host's own architecture with the invoking non-root user's UID and GID. `--image NAME`
 before `build` names another tag and `--show` prints the `docker build` command
 instead; `build --json` prints `command`, `image`, `version`, `content_digest` and
-`published: false` on stdout and the build log on stderr. Only the pinned inputs below
-are downloaded, and nothing is pushed.
+`published: false` on stdout and the build log on stderr. The build downloads the
+inputs pinned below, the Dockerfile frontend `docker/dockerfile:1` and Ubuntu's own
+packages (bubblewrap, util-linux, python3, ca-certificates, curl, gnupg) in the
+versions the Ubuntu archive serves at build time; Harness itself comes only from the
+installation, and nothing is pushed.
 
 In a checkout after `make setup`, `make docker-build` first runs `make dist`, then
 builds the same runtime image from the `dist/` wheel plus `harness:1.0.0-dev` (the
@@ -233,7 +239,17 @@ summary is written to `evidence/docker-workspace.json`.
   in `.github/workflows/ci.yml` shows the exact profile) and pass it with
   `HARNESS_DOCKER_RUN_ARGS='--security-opt apparmor=PROFILE'` for the wrapper or
   `DOCKER_RUN_EXTRA='--security-opt apparmor=PROFILE'` for the `make docker-*`
-  targets. On a Linux host, prefer installing Bubblewrap natively.
+  targets. This is the profile the hosted CI job loads:
+
+  ```bash
+  printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' '' \
+    'profile harness-docker flags=(unconfined) {' '  userns,' '}' \
+    | sudo tee /etc/apparmor.d/harness-docker >/dev/null
+  sudo apparmor_parser -r /etc/apparmor.d/harness-docker
+  export HARNESS_DOCKER_RUN_ARGS='--security-opt apparmor=harness-docker'
+  ```
+
+  On a Linux host, prefer installing Bubblewrap natively.
 - Podman and other engines are untested; `--engine podman` exists, but rootless Podman
   needs `--security-opt unmask=ALL` instead of `systempaths=unconfined`.
 
@@ -429,6 +445,18 @@ harness init --project /absolute/path/to/project --host codex --native-model MOD
 harness doctor --config /absolute/path/to/harness-config.json --json
 ```
 
+`MODEL` is the provider's full model id. Every session of the run uses it (proposals,
+rollouts, validation and, for Claude, Claude Code's background requests), and the
+gateway refuses a request for any other model. Claude Code aliases such as `sonnet` or
+`opus` are refused, because Claude Code requests the full id an alias resolves to. To
+change the model, edit `native.model` in the configuration (in `api_key` mode together
+with that model's prices) and preview again; the model is part of the run identity, so
+the result is a separate experiment. The dry run does not contact the provider: an id
+that the provider or the plan does not offer fails at run time with the provider's
+error. The host CLI also bounds the models: the workspace image pins Claude Code
+2.1.292 and Codex 0.163.0, and a model those versions cannot use needs a Harness
+release that moves the pins.
+
 In `api_key` mode fill in the provider's current per-million-token prices and a
 nonzero `budget.max_estimated_cost_usd`; with a subscription both may stay `0` (the
 plan meters usage, so the dollar estimate is informational), while the request,
@@ -571,8 +599,8 @@ around it. Keep results attributable to that system.
   whose identities differ in the instructions alone; a different model, CLI
   version, task wording, check, `k` or `mode` is a different experiment. Even a
   whitespace edit to the task file starts a new one, so keep the task and the
-  configuration in version control and re-run `make test-host` after a CLI
-  upgrade.
+  configuration in version control; in a checkout, re-run `make test-host` after a
+  CLI upgrade.
 - **A committed, idle project.** Freshness is checked when a run starts and when
   it ends, so an approved file edited meanwhile turns the run into `stale_state`
   after the spend, and adoption refuses a run whose inputs changed. Keep editors
@@ -633,14 +661,34 @@ around it. Keep results attributable to that system.
 Script on `--json` and the exit status, never on prose, and follow `next_argv`
 from the result. It repeats `--state-dir` only when `--state-dir` or
 `HARNESS_STATE_DIR` chose the state root; the default root is found again without it.
-Through `harness-docker`, run it after `harness-docker --mount /absolute/project:ro`:
-the default root is then the `harness-state` volume, not a host path.
+Inside the container `harness-docker` starts (it sets `HARNESS_DOCKER=1`), `next_argv`
+is already the wrapper's command line,
+`harness-docker --mount /absolute/project:ro diff RUN_ID --candidate ID`, whose
+default state root is the `harness-state` volume, and sign-in hints name
+`harness-docker login`.
 
 ## Upgrade or remove
 
 Review and verify a replacement wheel before upgrading. Recheck plugin/runtime
 version agreement and retain the prior wheel and checksum. Never auto-update
 during a run or assume state-schema downgrade compatibility.
+
+Runs and adoption transactions are bound to the Harness version that made them: after
+an upgrade, `inspect`, `diff` and `adopt` of an earlier run and `rollback` and
+`recover` of an earlier adoption are refused (`integrity_error`, "Run belongs to a
+different Harness runtime"). Adopt or roll back before upgrading, or keep the prior
+wheel to do it later (through the workspace image, also rebuild its image with
+`harness-docker build`). The image tag follows the version (`harness:1.0.0`), so run
+`harness-docker build` after every upgrade; `harness-docker` refuses an image that
+does not contain the installed Harness. Update a marketplace-installed plugin with the
+host's own commands:
+
+```bash
+claude plugin marketplace update devsolux-harness
+claude plugin update harness@devsolux-harness
+codex plugin marketplace upgrade devsolux-harness
+codex plugin add harness@devsolux-harness
+```
 
 To remove only the relevant installed component when requested:
 
@@ -652,7 +700,10 @@ uv tool uninstall harness
 
 Removing a plugin and removing its runtime are independent actions. Neither
 means that project instructions, run evidence, approved experience, or rollback
-backups should be deleted. Review the intended data separately before removing
+backups should be deleted. Uninstalling the wheel leaves the workspace image and the
+Docker volumes `harness-state` (run state and rollback backups) and `harness-auth`
+(the stored Claude token and Codex sign-in); remove them separately with
+`docker image rm` and `docker volume rm` once nothing in them is needed. Review the intended data separately before removing
 it. Claude marketplace removal also uninstalls plugins from that marketplace;
 use individual plugin removal when that is the intended scope.
 

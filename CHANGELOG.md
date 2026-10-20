@@ -5,6 +5,48 @@
 The version is the requested project identity. Production/native release gates
 remain blocked; no public release or tag is claimed.
 
+### Installed users, model selection and accuracy (this revision)
+
+- `harness doctor` and the `evaluate`/`refine` refusals point an installed user at
+  `harness-docker build` instead of a checkout and INSTALL.md: on macOS, and now also
+  on Linux without system Bubblewrap (with the distribution packages as the other
+  remedy). The AppArmor advice names `HARNESS_DOCKER_RUN_ARGS`, and INSTALL.md shows the
+  container profile the hosted CI job loads.
+- `harness-docker` marks its container with `HARNESS_DOCKER=1`. Next steps inside it
+  name the command the user types on the host: `next_argv` is the complete
+  `harness-docker --mount PROJECT:ro diff RUN_ID --candidate ID` command line, and the
+  sign-in hints of `init` and the gateway say `harness-docker login claude|codex`
+  (a sign-in on the host never reaches the container's auth volume).
+- `native.model` for Claude refuses Claude Code's aliases (`sonnet`, `opus`, `haiku`,
+  `default`, `opusplan`, `best`): Claude Code requests the full id an alias resolves to
+  (observed in the image with Claude Code 2.1.292 against a local stand-in server,
+  `--model sonnet` requested `claude-sonnet-5-5`), so the gateway's exact model pin
+  would have refused every request of such a run.
+- The refine and review Skills route every command through `harness-docker` (with the
+  `--mount` that `diff`, `adopt`, `rollback` and `recover` need) when setup chose the
+  workspace image; setup recognises that case from the doctor's advice, names
+  `harness-docker login`, explains choosing and changing the model, and no longer says
+  the user must enter limits that `init` already writes.
+- Documentation: how to choose and change the model (full id, one model per run,
+  prices with it in `api_key` mode, part of the run identity, provider errors only at
+  run time, models bounded by the pinned CLIs); that runs and adoptions are bound to
+  the Harness version, so rollback after an upgrade needs the earlier wheel; plugin
+  update commands; removing the image and volumes; a Linux install from a wheel file
+  without a checkout. Corrected: the image build also downloads the Dockerfile
+  frontend and Ubuntu's own packages, and BuildKit is requested explicitly
+  (`DOCKER_BUILDKIT=1` in `harness-docker build` and `make docker-build`), because
+  Docker Engine 20.10 to 22 do not default to it.
+- Verified on this Mac: `make check` 14/14 (29 `harness` and 17 `harness-docker`
+  documented routes); `make test` 239 run, 230 passed, 9 skipped; `make test-all` 245
+  run, 236 passed, 9 Linux-only skips; `make docker-test` 246 run, 246 passed, 0
+  skipped. With the uv-installed wheel: host `doctor` and `evaluate` named
+  `harness-docker build`; `harness-docker init` refused `sonnet` and named
+  `harness-docker login claude`; the container's `next_argv` ran unchanged; the Codex
+  hint named `harness-docker login codex`; `harness-docker build` and both
+  `make docker-build` images carried the same content digest. Not verified: Linux
+  without Bubblewrap (unit test only), BuildKit on Docker Engine 20.10 to 22, the
+  plugin update commands, and the container AppArmor profile outside hosted CI.
+
 ### `harness-docker build` for installed users (this revision)
 
 - An installed Harness builds its own workspace image: `harness-docker build` reads the
@@ -13,8 +55,8 @@ remain blocked; no public release or tag is claimed.
   missing, linked or unhashed file, an editable install and a version mismatch, rebuilds
   the wheel deterministically in a fresh temporary context and runs
   `docker build --target runtime` there as the invoking non-root user's UID/GID.
-  `--image`, `--show` and `build --json` are supported. No checkout is needed; only the
-  pinned base image and host CLIs are downloaded and nothing is pushed. Before, the
+  `--image`, `--show` and `build --json` are supported. No checkout is needed; Harness
+  comes only from the installation and nothing is pushed. Before, the
   setup Skill told installed macOS users to build from a checkout with
   `make docker-build`.
 - The image definition moved from `docker/Dockerfile` to `harness/project/Dockerfile`

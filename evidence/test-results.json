@@ -1,13 +1,13 @@
 {
-  "build": "1.0.0 harness-docker build revision (the installed Harness builds its own workspace image from RECORD-checked files; harness/project/Dockerfile ships in the wheel; images carry the wheel's content digest and harness-docker refuses any other; next_argv names only a chosen state root)",
-  "runtime_source_sha256": "0df4cf90f10291a1776e0312da11977b04d57b6868b3c6d184618a1bf0d46513",
+  "build": "1.0.0 installed-user revision (doctor, refusals, sign-in hints and next_argv name harness-docker; Claude model aliases refused; harness-docker build from RECORD-checked installed files; images carry the wheel's content digest)",
+  "runtime_source_sha256": "c84d5ef1ff42bd7b2e554c22665549cbdcb1a321e8c7809a608987cf42882dcd",
   "command": "python scripts/run_tests.py --group {core,host,all} --evidence ...",
   "groups": {
     "core": {
       "group": "core",
       "status": "passed",
-      "tests_run": 237,
-      "passed": 228,
+      "tests_run": 239,
+      "passed": 230,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -48,12 +48,12 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 34.328,
+      "seconds": 35.508,
       "exported_source_files": 110,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-20T10:07:10.732181+00:00"
+      "recorded_at": "2026-10-20T11:13:25.792514+00:00"
     },
     "host": {
       "group": "host",
@@ -63,18 +63,18 @@
       "failures": [],
       "errors": [],
       "skipped": [],
-      "seconds": 13.994,
+      "seconds": 15.823,
       "exported_source_files": 110,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-20T10:07:24.807034+00:00"
+      "recorded_at": "2026-10-20T11:13:41.700612+00:00"
     },
     "all": {
       "group": "all",
       "status": "passed",
-      "tests_run": 243,
-      "passed": 234,
+      "tests_run": 245,
+      "passed": 236,
       "failures": [],
       "errors": [],
       "skipped": [
@@ -115,20 +115,20 @@
           "Actual sandbox unavailable: Only Linux has an implemented project runner."
         ]
       ],
-      "seconds": 48.847,
+      "seconds": 52.28,
       "exported_source_files": 110,
       "python": "3.12.15",
       "platform": "macOS-27.0.1-arm64-arm-64bit",
       "uid": 501,
-      "recorded_at": "2026-10-20T10:08:13.766212+00:00"
+      "recorded_at": "2026-10-20T11:14:34.108835+00:00"
     }
   },
   "note": "Skipped tests are not passes. Host group used the development host's real Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 against a loopback provider, outside Bubblewrap, in both authentication modes (API key and the subscription profiles with placeholder sign-ins). The nine core/all skips are the Linux-only sandbox tests, the live native launch and the five real-CLI-inside-Bubblewrap tests (both authentication modes per host plus Codex's inner sandbox); every one of them ran and passed inside the Linux workspace image (docker_workspace).",
   "make_test_all": {
     "command": "make test-all",
     "python": "3.12.15",
-    "tests_run": 243,
-    "passed": 234,
+    "tests_run": 245,
+    "passed": 236,
     "skipped": 9,
     "failures": 0,
     "errors": 0,
@@ -140,8 +140,8 @@
     "engine": "Docker Desktop 29.8.2, kernel 7.0.14-linuxkit, aarch64, builtin seccomp profile, no AppArmor",
     "image": "harness:1.0.0-dev from harness/project/Dockerfile: Ubuntu 24.04 (digest-pinned), bubblewrap 0.9.0, Claude Code 2.1.292-1, Codex CLI 0.163.0, the dist/ wheel, labelled with its content digest",
     "run_flags": "--rm --init --pull never --cap-drop ALL --security-opt no-new-privileges --security-opt seccomp=unconfined --security-opt systempaths=unconfined --pids-limit 4096 --network none",
-    "tests_run": 244,
-    "passed": 244,
+    "tests_run": 246,
+    "passed": 246,
     "skipped": 0,
     "failures": 0,
     "errors": 0,

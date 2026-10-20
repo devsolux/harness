@@ -108,6 +108,8 @@ class WrapperCommandTests(unittest.TestCase):
         self.assertTrue(
             _contains_sequence(command, ("-e", f"CODEX_HOME={docker_cli.CONTAINER_AUTH_DIR}/codex"))
         )
+        # The container's next-step hints then name harness-docker, not the host CLI.
+        self.assertTrue(_contains_sequence(command, ("-e", "HARNESS_DOCKER=1")))
         self.assertNotIn("--privileged", command)
         image = command.index(f"harness:{__version__}")
         self.assertEqual(command[image + 1 :], ["harness", *self.evaluate_arguments()])
@@ -405,6 +407,8 @@ class WrapperCommandTests(unittest.TestCase):
         self.assertEqual(status, 0)
         printed = shlex.split(output.getvalue())
         context = staged[0]
+        self.assertEqual(printed[0], "DOCKER_BUILDKIT=1")
+        printed = printed[1:]
         self.assertEqual(
             printed,
             docker_image.build_command(
@@ -437,6 +441,9 @@ class WrapperCommandTests(unittest.TestCase):
         command, kwargs = calls[0]
         self.assertEqual(command[:2], ["/usr/local/bin/docker", "build"])
         self.assertIs(kwargs["stdout"], sys.stderr)
+        # BuildKit sets TARGETARCH, which selects the Codex binary; Docker Engine 20.10
+        # to 22 do not use it unless asked.
+        self.assertEqual(kwargs["env"]["DOCKER_BUILDKIT"], "1")
         self.assertFalse(staged[0].exists())
         self.assertEqual(
             json.loads(output.getvalue()),
@@ -562,6 +569,7 @@ class WorkspaceImageContractTests(unittest.TestCase):
         for line in builds:
             self.assertIn("$$labels", line)
             self.assertIn("-f harness/project/Dockerfile .", line)
+            self.assertIn("DOCKER_BUILDKIT=1 $(DOCKER) build ", line)
         self.assertIn(
             'labels="$$($(PYTHON) -m harness.project.docker_image '
             'dist/harness-$(VERSION)-py3-none-any.whl)"',

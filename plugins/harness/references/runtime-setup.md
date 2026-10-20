@@ -42,19 +42,21 @@ unverified wheel. If version `1.0.0` is unavailable, report that prerequisite.
 
 ## Hosts without a Linux sandbox
 
-On macOS, or on Linux without Bubblewrap, `harness doctor` reports `Only Linux has an
-implemented project runner`, and `evaluate`, native `refine` and adoption refuse. The
-supported path is the Linux workspace image: the user builds it with
-`harness-docker build` from the installed Harness, which checks the installed files
-against their RECORD (Docker Desktop or Docker Engine 20.10 or later; only the pinned
-base image and host CLIs are downloaded, nothing is published; `make docker-build`
-builds the same image in a checkout). It must be rebuilt after every upgrade: an image
+On macOS, or on Linux without system Bubblewrap, `harness doctor` reports the sandbox
+as unavailable and its `sandbox.advice` names `harness-docker build`; `evaluate` and
+native `refine` refuse with the same advice. The supported path is the Linux workspace
+image: the user builds it with `harness-docker build` from the installed Harness, which
+checks the installed files against their RECORD (Docker Desktop or Docker Engine 20.10
+or later; the command requests BuildKit; the build downloads the digest-pinned base
+image, Ubuntu's own packages and the two pinned host CLIs and publishes nothing;
+`make docker-build` builds the same image in a checkout). It must be rebuilt after every upgrade: an image
 that does not contain the installed Harness is refused. `harness-docker` then runs the
 unchanged `harness` command inside it:
 
 ```bash
 harness-docker build
 harness-docker doctor --json
+harness-docker login claude
 harness-docker --mount PROJECT_PATH:ro diff RUN_ID --candidate CANDIDATE_ID
 harness-docker --mount PROJECT_PATH adopt RUN_ID --candidate CANDIDATE_ID
 ```

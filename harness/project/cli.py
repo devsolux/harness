@@ -448,8 +448,8 @@ def _doctor(expected_version: str, config_path: Path | None = None) -> tuple[dic
         result["blockers"].insert(
             0,
             "Only Linux with Python 3.12 has an implemented project runner. On macOS or another "
-            "host, run the same commands through the Linux workspace image with harness-docker "
-            "(see INSTALL.md).",
+            "host, build the Linux workspace image once with `harness-docker build` and run "
+            "the same commands through `harness-docker`.",
         )
     if selected is not None:
         readiness = _native_readiness(selected)
@@ -706,9 +706,11 @@ def _write_template(args: argparse.Namespace) -> dict:
             args.host, native_model, os.path.realpath(executable), auth_mode=args.auth_mode
         )
         if args.auth_mode == "subscription":
+            from .gateway import launcher
+
             message += (
                 f" Native execution uses your {'Claude.ai' if args.host == 'claude' else 'ChatGPT'} "
-                f"sign-in: run `harness login {args.host}` first; usage counts against that "
+                f"sign-in: run `{launcher()} login {args.host}` first; usage counts against that "
                 "plan's limits, not per token. Install the host CLI as a root-owned system "
                 "binary."
             )
@@ -810,26 +812,37 @@ def _preview_refinement(args: argparse.Namespace) -> dict:
 
 
 def _review_argv(
-    args: argparse.Namespace, store: StateStore, run_id: str, candidate_id: str
+    args: argparse.Namespace, store: StateStore, run_id: str, candidate_id: str, project: Path
 ) -> list[str]:
-    """The `harness diff` command that reviews a result's candidate.
+    """The `harness diff` command that reviews a result's candidate, as the user types it.
 
-    The state root is named only when --state-dir or HARNESS_STATE_DIR chose it. The
-    default root is found again by the next command; under harness-docker it is the
-    container's state volume, a path that does not exist on the host.
+    Inside the container harness-docker starts, it is the wrapper's command line with the
+    read-only project mount `diff` needs. The state root is named only when --state-dir
+    or HARNESS_STATE_DIR chose it. The default root is found again by the next command;
+    under harness-docker it is the container's state volume, not a host path.
     """
+    from .gateway import launcher
+
     argv = ["harness", "diff", run_id, "--candidate", candidate_id]
+    if launcher() == "harness-docker":
+        argv = ["harness-docker", "--mount", f"{project}:ro", *argv[1:]]
     if args.state_dir is not None or "HARNESS_STATE_DIR" in os.environ:
         argv.extend(("--state-dir", str(store.root)))
     return argv
 
 
+def _sandbox_refusal(sandbox: runner.SandboxStatus) -> HarnessError:
+    """The refusal for an unusable sandbox, with the remedy doctor would show."""
+    message = " ".join([sandbox.reason, *runner.sandbox_advice(sandbox)])
+    return HarnessError(
+        message, "sandbox_unavailable", details={"model_calls": 0, "project_writes": 0}
+    )
+
+
 def _evaluate(args: argparse.Namespace, store: StateStore) -> tuple[dict, int]:
     sandbox = runner.probe_sandbox()
     if not sandbox.available:
-        raise HarnessError(
-            sandbox.reason, "sandbox_unavailable", details={"model_calls": 0, "project_writes": 0}
-        )
+        raise _sandbox_refusal(sandbox)
     with _private_temporary("harness-task-") as temporary:
         adapter = _adapter(args, Path(temporary))
         _require_runnable_checks(adapter.config, adapter.snapshot)
@@ -882,7 +895,7 @@ def _evaluate(args: argparse.Namespace, store: StateStore) -> tuple[dict, int]:
             "usage": usage,
             "adopted": False,
             "native_host_verified": False,
-            "next_argv": _review_argv(args, store, run_id, "candidate"),
+            "next_argv": _review_argv(args, store, run_id, "candidate", adapter.project),
         }, 0 if validation["eligible"] else 6
 
 
@@ -973,9 +986,7 @@ def _refine_native(args: argparse.Namespace, store: StateStore) -> tuple[dict, i
 
     sandbox = runner.probe_sandbox()
     if not sandbox.available:
-        raise HarnessError(
-            sandbox.reason, "sandbox_unavailable", details={"model_calls": 0, "project_writes": 0}
-        )
+        raise _sandbox_refusal(sandbox)
     config = _load_config(args)
     if config.native is None:
         raise HarnessError(
@@ -1206,7 +1217,7 @@ def _refine_native(args: argparse.Namespace, store: StateStore) -> tuple[dict, i
             "native_host_verified": True,
         }
         if candidate_id:
-            result["next_argv"] = _review_argv(args, store, run_id, candidate_id)
+            result["next_argv"] = _review_argv(args, store, run_id, candidate_id, adapter.project)
         if failure is not None or budget.stop_reason is not None:
             error = failure or HarnessError(budget.stop_reason or "stopped", budget.stop_code)
             store.write_artifact(

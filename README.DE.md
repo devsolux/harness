@@ -142,6 +142,12 @@ jedem Lauf; für einen ersten Lauf setzen Sie sie niedriger.
 Die Kostengrenze ist eine Schätzung aus Ihren konfigurierten Preisen, keine
 Abrechnungsgrenze des Providers.
 
+`MODEL` ist die vollständige Modell-ID des Providers, die jede Sitzung des Laufs
+verwendet; Claude-Code-Aliasse wie `sonnet` werden abgelehnt, weil Claude Code
+stattdessen die vollständige ID anfragen würde. Um das Modell zu wechseln, ändern Sie
+`native.model` in der Konfiguration (mit einem API-Key zusammen mit den Preisen dieses
+Modells) und prüfen Sie die Vorschau erneut.
+
 ### Abo oder API-Key
 
 `native.auth_mode` legt fest, wie sich das Gateway authentifiziert:
@@ -205,16 +211,17 @@ einen Request an den Provider weiterleitet.
 
 ### Linux
 
-Prüfen Sie die Artefakte vor der Installation gegen eine **vertrauenswürdige
-Release-Prüfsumme**:
+Prüfen Sie das Wheel gegen eine **vertrauenswürdige Release-Prüfsumme** und
+installieren Sie es dann in eine eigene Tool-Umgebung, die `harness` und
+`harness-docker` in den `PATH` legt (eine virtuelle Python-3.12-Umgebung mit
+`pip install` funktioniert ebenso):
 
 ```bash
-sha256sum --check SHA256SUMS
-python3.12 -m venv .venv
-.venv/bin/python -m pip install dist/harness-*-py3-none-any.whl
-.venv/bin/harness --version
-.venv/bin/harness doctor --json
-.venv/bin/harness demo --mode parallel --k 1 --json
+sha256sum harness-1.0.0-py3-none-any.whl
+uv tool install --python 3.12 ./harness-1.0.0-py3-none-any.whl
+harness --version
+harness doctor --json
+harness demo --mode parallel --k 1 --json
 ```
 
 `doctor` arbeitet nur lesend und liefert einen Status ungleich null, wenn native
@@ -239,9 +246,9 @@ amd64) aus dem installierten Harness: Es prüft jede installierte Datei gegen de
 Eintrag des Installers, baut daraus das Wheel neu und installiert es auf Ubuntu 24.04
 (per Digest fixiert) mit System-Bubblewrap und `prlimit` sowie root-eigenen
 Installationen von Claude Code 2.1.292 und Codex CLI 0.163.0, die die Prüfungen der
-Laufzeit für vertrauenswürdige Programme bestehen. Heruntergeladen werden nur das
-fixierte Basis-Image und die beiden CLIs; das Image wird lokal gebaut und nie
-veröffentlicht. Führen Sie es nach jedem Upgrade erneut aus: `harness-docker` verweigert
+Laufzeit für vertrauenswürdige Programme bestehen. Außer diesen fixierten Eingaben
+lädt der Build nur Ubuntus eigene Pakete; Harness selbst stammt aus Ihrer
+Installation, und das Image wird lokal gebaut und nie veröffentlicht. Führen Sie es nach jedem Upgrade erneut aus: `harness-docker` verweigert
 ein Image, das nicht das installierte Harness enthält. In einem Checkout baut
 `make docker-build` dasselbe Image aus `dist/`.
 
@@ -428,9 +435,9 @@ Mitwirkende und Agents stehen in [AGENTS.md](AGENTS.md).
 | Prüfung | Zuletzt aufgezeichnetes Ergebnis |
 | --- | --- |
 | `make check` | 14/14 Prüfungen bestanden |
-| `make test-all` (macOS arm64) | 243 ausgeführt, 234 bestanden, 9 Linux-spezifisch übersprungen |
+| `make test-all` (macOS arm64) | 245 ausgeführt, 236 bestanden, 9 Linux-spezifisch übersprungen |
 | `make test-host` | 6/6 Treue-Proben mit echten CLIs, beide Hosts und beide Anmeldemodi |
-| `make docker-test` (Linux-Workspace-Image) | 244 ausgeführt, 244 bestanden, 0 übersprungen |
+| `make docker-test` (Linux-Workspace-Image) | 246 ausgeführt, 246 bestanden, 0 übersprungen |
 | `harness-docker build` (installiertes Wheel, macOS arm64) | Image gebaut; Label identisch mit `make docker-build` |
 | Hosted CI (ubuntu-24.04) | Lauf 39336264264: alle drei Jobs bestanden |
 
