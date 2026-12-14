@@ -1,4 +1,4 @@
-# Harness plugin for Claude Code and Codex
+# Harness plugin
 
 ![Harness](assets/logo.svg)
 
@@ -113,9 +113,10 @@ harness init --project PROJECT_PATH --json
 ```
 
 - The plugin itself contains no code, sends no data and contacts no service.
-- Installing the runtime downloads `harness-1.0.0-py3-none-any.whl` and `SHA256SUMS`
-  from the `v1.0.0` release of https://github.com/devsolux/harness-plugin. The setup
-  Skill verifies the checksum and asks before it installs anything.
+- If the release is available, setup can download `harness-1.0.0-py3-none-any.whl` and `SHA256SUMS`
+  from the `v1.0.0` release of https://github.com/devsolux/harness. The setup
+  Skill verifies the checksum and asks before it installs anything. It can also use
+  a matching, verified wheel you provide.
 - `harness refine --allow-model-calls` runs the selected host CLI (Claude Code or Codex)
   inside the sandbox on a copy of the approved project files. That CLI sends the task and
   what it reads to its provider (Anthropic or OpenAI) through a local Harness gateway,
@@ -128,6 +129,8 @@ harness init --project PROJECT_PATH --json
   Claude Code and Codex builds. The image is never pushed.
 - Runs, evidence and backups stay in a local state directory. Harness has no telemetry;
   its only network client is the gateway that forwards the host CLI's requests.
+
+Host-specific installation and compatibility details are in the [Harness installation guide](https://github.com/devsolux/harness#installation).
 
 ## Requirements
 

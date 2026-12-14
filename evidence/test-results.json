@@ -155,5 +155,307 @@
       "harness/project/runner.py": 75
     },
     "note": "Measured on an earlier revision, before the refine --dry-run temporary-path fix, the static preflight revision, the project-aware init revision and the Linux workspace image revision; not re-measured. runner.py gaps are the live Linux Bubblewrap launch/probe paths, which cannot execute on macOS outside the workspace image."
+  },
+  "repository_consolidation": {
+    "macos": {
+      "command": "make test-all",
+      "hosts": {
+        "claude": "2.1.282",
+        "codex": "0.163.0"
+      },
+      "codex_source": "OpenAI GitHub Releases (rust-v0.163.0, checksum-verified macOS arm64 asset on a temporary PATH)",
+      "result": {
+        "group": "all",
+        "status": "passed",
+        "tests_run": 259,
+        "passed": 250,
+        "failures": [],
+        "errors": [],
+        "skipped": [
+          [
+            "test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible (test_native_sandbox_live.LiveNativeSandboxTests.test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible)",
+            "set HARNESS_LIVE_SANDBOX=1 and HARNESS_FAKE_NATIVE_CLI"
+          ],
+          [
+            "test_claude_code_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_runs_inside_bubblewrap_through_the_gateway)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_claude_code_subscription_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_subscription_sign_in_inside_bubblewrap)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_codex_cli_chatgpt_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_chatgpt_sign_in_inside_bubblewrap)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_codex_cli_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_runs_inside_bubblewrap_through_the_gateway)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_codex_inner_sandbox_cannot_nest_and_fails_closed (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_inner_sandbox_cannot_nest_and_fails_closed)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_example_evaluates_in_the_real_sandbox (test_project_cli.ShippedExampleTests.test_example_evaluates_in_the_real_sandbox)",
+            "Actual sandbox unavailable: Only Linux has an implemented project runner."
+          ],
+          [
+            "test_root_is_rejected_before_execution (test_project_runner.PolicyAndLaunchTests.test_root_is_rejected_before_execution)",
+            "Linux resource semantics"
+          ],
+          [
+            "setUpClass (test_project_runner.RealSandboxTests)",
+            "Actual sandbox unavailable: Only Linux has an implemented project runner."
+          ]
+        ],
+        "seconds": 48.933,
+        "exported_source_files": 117,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "uid": 501,
+        "recorded_at": "2026-12-13T23:32:53.041309+00:00"
+      }
+    },
+    "macos_bundled_codex": {
+      "codex": "0.177.4",
+      "command": "make test-all",
+      "result": {
+        "group": "all",
+        "status": "failed",
+        "tests_run": 259,
+        "passed": 247,
+        "failures": [
+          "test_codex_cli_chatgpt_sign_in_through_the_gateway (test_host_fidelity.HostFidelityTests.test_codex_cli_chatgpt_sign_in_through_the_gateway) (check='rollout_loads_skill_metadata')",
+          "test_codex_cli_loads_candidate_instructions_and_uses_the_gateway (test_host_fidelity.HostFidelityTests.test_codex_cli_loads_candidate_instructions_and_uses_the_gateway) (check='rollout_loads_skill_metadata')",
+          "test_codex_cli_loads_the_shared_skills_from_its_installed_cache (test_host_fidelity.HostFidelityTests.test_codex_cli_loads_the_shared_skills_from_its_installed_cache)"
+        ],
+        "errors": [],
+        "skipped": [
+          [
+            "test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible (test_native_sandbox_live.LiveNativeSandboxTests.test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible)",
+            "set HARNESS_LIVE_SANDBOX=1 and HARNESS_FAKE_NATIVE_CLI"
+          ],
+          [
+            "test_claude_code_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_runs_inside_bubblewrap_through_the_gateway)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_claude_code_subscription_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_subscription_sign_in_inside_bubblewrap)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_codex_cli_chatgpt_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_chatgpt_sign_in_inside_bubblewrap)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_codex_cli_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_runs_inside_bubblewrap_through_the_gateway)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_codex_inner_sandbox_cannot_nest_and_fails_closed (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_inner_sandbox_cannot_nest_and_fails_closed)",
+            "set HARNESS_LIVE_SANDBOX=1"
+          ],
+          [
+            "test_example_evaluates_in_the_real_sandbox (test_project_cli.ShippedExampleTests.test_example_evaluates_in_the_real_sandbox)",
+            "Actual sandbox unavailable: Only Linux has an implemented project runner."
+          ],
+          [
+            "test_root_is_rejected_before_execution (test_project_runner.PolicyAndLaunchTests.test_root_is_rejected_before_execution)",
+            "Linux resource semantics"
+          ],
+          [
+            "setUpClass (test_project_runner.RealSandboxTests)",
+            "Actual sandbox unavailable: Only Linux has an implemented project runner."
+          ]
+        ],
+        "seconds": 49.668,
+        "exported_source_files": 117,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "uid": 501,
+        "recorded_at": "2026-12-13T23:31:16.172484+00:00"
+      },
+      "baseline_command": "make test-host",
+      "baseline_commit": "dc95d87",
+      "baseline_result": {
+        "group": "host",
+        "status": "failed",
+        "tests_run": 6,
+        "passed": 3,
+        "failures": [
+          "test_codex_cli_chatgpt_sign_in_through_the_gateway (test_host_fidelity.HostFidelityTests.test_codex_cli_chatgpt_sign_in_through_the_gateway) (check='rollout_loads_skill_metadata')",
+          "test_codex_cli_loads_candidate_instructions_and_uses_the_gateway (test_host_fidelity.HostFidelityTests.test_codex_cli_loads_candidate_instructions_and_uses_the_gateway) (check='rollout_loads_skill_metadata')",
+          "test_codex_cli_loads_the_shared_skills_from_its_installed_cache (test_host_fidelity.HostFidelityTests.test_codex_cli_loads_the_shared_skills_from_its_installed_cache)"
+        ],
+        "errors": [],
+        "skipped": [],
+        "seconds": 15.09,
+        "exported_source_files": 120,
+        "python": "3.12.16",
+        "platform": "macOS-27.2.1-arm64-arm-64bit",
+        "uid": 501,
+        "recorded_at": "2026-12-13T23:31:38.591978+00:00"
+      }
+    }
+  },
+  "multi_host_packaging": {
+    "command": "env -u HARNESS_LIVE_SANDBOX -u HARNESS_FAKE_NATIVE_CLI HARNESS_SKIP_HOST_FIDELITY=1 make test-all",
+    "scope": "Read-only host validation and offline tests; installation probes disabled at the maintainer's request.",
+    "result": {
+      "group": "all",
+      "status": "passed",
+      "tests_run": 265,
+      "passed": 250,
+      "failures": [],
+      "errors": [],
+      "skipped": [
+        [
+          "test_claude_code_loads_candidate_instructions_and_uses_the_gateway (test_host_fidelity.HostFidelityTests.test_claude_code_loads_candidate_instructions_and_uses_the_gateway)",
+          "claude is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_claude_code_loads_the_shared_skills_from_an_installed_or_inline_plugin (test_host_fidelity.HostFidelityTests.test_claude_code_loads_the_shared_skills_from_an_installed_or_inline_plugin)",
+          "claude is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_claude_code_subscription_sign_in_through_the_gateway (test_host_fidelity.HostFidelityTests.test_claude_code_subscription_sign_in_through_the_gateway)",
+          "claude is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_codex_cli_chatgpt_sign_in_through_the_gateway (test_host_fidelity.HostFidelityTests.test_codex_cli_chatgpt_sign_in_through_the_gateway)",
+          "codex is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_codex_cli_loads_candidate_instructions_and_uses_the_gateway (test_host_fidelity.HostFidelityTests.test_codex_cli_loads_candidate_instructions_and_uses_the_gateway)",
+          "codex is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_codex_cli_loads_the_shared_skills_from_its_installed_cache (test_host_fidelity.HostFidelityTests.test_codex_cli_loads_the_shared_skills_from_its_installed_cache)",
+          "codex is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible (test_native_sandbox_live.LiveNativeSandboxTests.test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible)",
+          "set HARNESS_LIVE_SANDBOX=1 and HARNESS_FAKE_NATIVE_CLI"
+        ],
+        [
+          "test_claude_code_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_runs_inside_bubblewrap_through_the_gateway)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_claude_code_subscription_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_subscription_sign_in_inside_bubblewrap)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_codex_cli_chatgpt_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_chatgpt_sign_in_inside_bubblewrap)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_codex_cli_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_runs_inside_bubblewrap_through_the_gateway)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_codex_inner_sandbox_cannot_nest_and_fails_closed (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_inner_sandbox_cannot_nest_and_fails_closed)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_example_evaluates_in_the_real_sandbox (test_project_cli.ShippedExampleTests.test_example_evaluates_in_the_real_sandbox)",
+          "Actual sandbox unavailable: Only Linux has an implemented project runner."
+        ],
+        [
+          "test_root_is_rejected_before_execution (test_project_runner.PolicyAndLaunchTests.test_root_is_rejected_before_execution)",
+          "Linux resource semantics"
+        ],
+        [
+          "setUpClass (test_project_runner.RealSandboxTests)",
+          "Actual sandbox unavailable: Only Linux has an implemented project runner."
+        ]
+      ],
+      "seconds": 33.527,
+      "exported_source_files": 128,
+      "python": "3.12.16",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "uid": 501,
+      "recorded_at": "2026-12-13T23:51:58.598380+00:00"
+    }
+  },
+  "v1_baseline": {
+    "command": "env -u HARNESS_LIVE_SANDBOX -u HARNESS_FAKE_NATIVE_CLI HARNESS_SKIP_HOST_FIDELITY=1 make test-all",
+    "result": {
+      "group": "all",
+      "status": "passed",
+      "tests_run": 265,
+      "passed": 250,
+      "failures": [],
+      "errors": [],
+      "skipped": [
+        [
+          "test_claude_code_loads_candidate_instructions_and_uses_the_gateway (test_host_fidelity.HostFidelityTests.test_claude_code_loads_candidate_instructions_and_uses_the_gateway)",
+          "claude is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_claude_code_loads_the_shared_skills_from_an_installed_or_inline_plugin (test_host_fidelity.HostFidelityTests.test_claude_code_loads_the_shared_skills_from_an_installed_or_inline_plugin)",
+          "claude is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_claude_code_subscription_sign_in_through_the_gateway (test_host_fidelity.HostFidelityTests.test_claude_code_subscription_sign_in_through_the_gateway)",
+          "claude is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_codex_cli_chatgpt_sign_in_through_the_gateway (test_host_fidelity.HostFidelityTests.test_codex_cli_chatgpt_sign_in_through_the_gateway)",
+          "codex is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_codex_cli_loads_candidate_instructions_and_uses_the_gateway (test_host_fidelity.HostFidelityTests.test_codex_cli_loads_candidate_instructions_and_uses_the_gateway)",
+          "codex is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_codex_cli_loads_the_shared_skills_from_its_installed_cache (test_host_fidelity.HostFidelityTests.test_codex_cli_loads_the_shared_skills_from_its_installed_cache)",
+          "codex is not installed or host fidelity probes are disabled"
+        ],
+        [
+          "test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible (test_native_sandbox_live.LiveNativeSandboxTests.test_only_the_gateway_is_reachable_and_no_secret_or_home_is_visible)",
+          "set HARNESS_LIVE_SANDBOX=1 and HARNESS_FAKE_NATIVE_CLI"
+        ],
+        [
+          "test_claude_code_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_runs_inside_bubblewrap_through_the_gateway)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_claude_code_subscription_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_claude_code_subscription_sign_in_inside_bubblewrap)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_codex_cli_chatgpt_sign_in_inside_bubblewrap (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_chatgpt_sign_in_inside_bubblewrap)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_codex_cli_runs_inside_bubblewrap_through_the_gateway (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_cli_runs_inside_bubblewrap_through_the_gateway)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_codex_inner_sandbox_cannot_nest_and_fails_closed (test_native_sandbox_live.RealHostCliSandboxTests.test_codex_inner_sandbox_cannot_nest_and_fails_closed)",
+          "set HARNESS_LIVE_SANDBOX=1"
+        ],
+        [
+          "test_example_evaluates_in_the_real_sandbox (test_project_cli.ShippedExampleTests.test_example_evaluates_in_the_real_sandbox)",
+          "Actual sandbox unavailable: Only Linux has an implemented project runner."
+        ],
+        [
+          "test_root_is_rejected_before_execution (test_project_runner.PolicyAndLaunchTests.test_root_is_rejected_before_execution)",
+          "Linux resource semantics"
+        ],
+        [
+          "setUpClass (test_project_runner.RealSandboxTests)",
+          "Actual sandbox unavailable: Only Linux has an implemented project runner."
+        ]
+      ],
+      "seconds": 34.512,
+      "exported_source_files": 128,
+      "python": "3.12.16",
+      "platform": "macOS-27.2.1-arm64-arm-64bit",
+      "uid": 501,
+      "recorded_at": "2026-12-13T23:57:07.187772+00:00"
+    }
   }
 }

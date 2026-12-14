@@ -57,7 +57,7 @@ with a dedicated profile ([INSTALL.md](INSTALL.md)) rather than setting
 `kernel.apparmor_restrict_unprivileged_userns=0` for every program. The profile
 leaves `bwrap` otherwise unconfined, as it was, and only lets it create its
 namespaces; the sandbox still drops capabilities and disables nested user
-namespaces. The hosted CI job applies the same profile.
+namespaces. Earlier hosted verification used the same profile.
 
 A static preflight in `refine --dry-run`, `harness doctor --config`, `evaluate`
 and `refine` mirrors the launcher's executable resolution: a bare name must
@@ -299,18 +299,16 @@ adoption directory: `transaction.json`, `journal.json`, `backups/` and `staged/`
 Use the matching supported runtime and state schema. Keeping only backup bytes
 or a transaction folder without the root key cannot restore a transaction.
 
-## Continuous integration
+## Local verification
 
-The workflow (`.github/workflows/ci.yml`) runs only when dispatched manually,
-grants `contents: read`, pins every action to a commit SHA, reads no repository
-secrets and publishes nothing; it only retains unpublished candidate
-distributions as a 14-day run artifact. `make check` enforces the trigger,
-permission, pinning and no-publishing rules. The live native test uses a
-stand-in CLI and a loopback fake provider, so CI never holds a provider
-credential or makes a model call. The `linux-workspace-image` job builds the Docker
-image from the vendors' pinned, verified packages and runs the suite inside it under
-the same non-privileged flags, with an AppArmor profile that only grants the
-container user namespaces; it pushes no image and reads no secret.
+`make check` validates the source and plugin offline. Native fidelity tests in
+`make test-all` use a loopback provider without a real provider credential.
+`make docker-test` runs the suite in the Linux workspace image with dropped
+capabilities and without external networking. See [INSTALL.md](INSTALL.md) for
+the AppArmor profile required by some Ubuntu hosts.
+
+## State retention
+
 There is no automatic expiry, background deletion, cloud
 sharing, or trusted experience import. Owner-requested removal of an entire
 project state namespace removes its records and rollback capability; never remove

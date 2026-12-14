@@ -2,10 +2,9 @@
 # Harness Linux workspace image.
 #
 # The unchanged Harness runtime, system Bubblewrap and prlimit, and root-owned system
-# installs of Claude Code and Codex CLI on Ubuntu 24.04 (the image hosted CI
-# verifies), for hosts that have no Linux sandbox of their own: macOS on arm64 or
-# x86_64, and Linux hosts without bubblewrap. The container is a Linux host
-# substitute, not a sandbox: Bubblewrap inside it remains the execution boundary,
+# installs of Claude Code and Codex CLI on Ubuntu 24.04, for hosts that have no Linux
+# sandbox of their own: macOS on arm64 or x86_64, and Linux hosts without Bubblewrap.
+# The container provides a Linux host. Bubblewrap inside it remains the execution boundary,
 # so the runtime's fail-closed checks are unchanged. Build it with
 # `harness-docker build` (from the installed Harness; this file ships in the wheel) or
 # `make docker-build` (from a checkout); nothing here publishes anything.
@@ -109,8 +108,8 @@ USER workspace
 CMD ["harness", "--help"]
 
 # Development stage for `make docker-test` and `make docker-shell`: the exact pinned
-# development tools and the stand-in native CLI in the root-owned location hosted CI
-# uses, so the live native sandbox test can run here.
+# development tools and the stand-in native CLI in a root-owned location for
+# the live native sandbox test.
 FROM runtime AS dev
 USER root
 COPY requirements-dev.txt /tmp/

@@ -10,7 +10,51 @@ include acceptance on a supported non-root Linux host outside CI, a Codex run ag
 mode. The machine-readable record is [release-status.json](../release-status.json);
 [RELEASE.md](RELEASE.md) lists the remaining acceptance work.
 
-## Environment
+## v1.0.0 baseline, 2026-12-14
+
+`make check` passed all 15 checks. On macOS arm64, the installation-disabled
+`make test-all` run passed 250 of 265 tests. Nine skips require a Linux
+sandbox and six are host installation probes. See the [test record](../evidence/test-results.json)
+for the command and skip reasons. GitHub marketplace and release downloads from
+`devsolux/harness` remain unverified.
+
+## Repository consolidation, 2026-12-14
+
+The repository ships both marketplace catalogs directly from `devsolux/harness`.
+`make check` passed 13 checks and `make validate-host` passed strict validation of
+the marketplace and plugin manifests. `make test-all` on macOS with Claude Code
+2.1.282 and Codex 0.163.0 passed 250 of 259 tests, with 9 sandbox-dependent skips.
+`make docker-test` passed all 260 tests in the rebuilt Linux workspace image.
+With Codex 0.177.4, three Skill-loading checks failed on both this revision and
+the previous commit. See [test-results.json](../evidence/test-results.json) for the
+counts and skip reasons. Public marketplace installation from `devsolux/harness`
+remains unverified. See [RELEASE.md](RELEASE.md) for the publication steps.
+
+## Multi-host packaging, 2026-12-14
+
+- `make check` passed 15 checks, including the installation order in all three
+  project READMEs. `make verify-build` found no generated drift.
+- `env -u HARNESS_LIVE_SANDBOX -u HARNESS_FAKE_NATIVE_CLI HARNESS_SKIP_HOST_FIDELITY=1 make test-all`
+  passed 250 of 265 tests on macOS and skipped nine Linux sandbox entries plus six
+  host probes. The maintainer authorized read-only host validation. Six new
+  packaging tests passed, including mutations of manifest identity, catalog
+  entries, the editor configuration, and the translated README order.
+- `claude plugin validate --strict .` and
+  `claude plugin validate --strict plugins/harness` both exited zero using
+  Claude Code 2.1.282 in disposable configuration. `codex plugin --help` exited
+  zero with Codex 0.177.4 and listed the install, list, marketplace and removal
+  subcommands.
+- `make package skill` built the twelve-file portable ZIP, eleven-file
+  Antigravity ZIP, five-file DeepSeek workspace ZIP, and standalone Skill ZIP.
+  The three host ZIPs passed checksum and file-parity checks. The archived
+  portable and Antigravity manifests validated against schemas fetched directly
+  from their official URLs.
+- `dsh --profile web --dump-config` exited zero in an isolated home on the
+  installed DSH 0.3.0-rc.1 and showed the filesystem Skill provider. This checks
+  CLI profile composition. See [PLUGIN-HOSTS.md](PLUGIN-HOSTS.md) for Desktop,
+  installation, and host-version limits.
+
+## October 2026 environment
 
 macOS 27.0.1 arm64, Python **3.12.15** (pinned tools from `requirements-dev.txt`),
 non-root account, no Bubblewrap. Claude Code **2.1.282** and Codex CLI
@@ -19,14 +63,13 @@ product sandbox, which correctly refuses them). Recorded on 2026-10-19 and
 re-recorded on 2026-10-20 (local time; evidence timestamps are UTC) for the
 subscription sign-in and legacy cleanup revision. `make check`, `make test-all` and
 `make dist verify-dist` were re-run on 2026-10-20 for the README rewrite and `NOTICE`
-removal, again on 2026-10-20 for the public plugin repository revision together
-with `make release` and the export row below, and for the three-language plugin README;
-the other rows are unchanged from the previous revision.
+removal and the three-language plugin README. The results below describe
+earlier development builds.
 Hosted CI ran on GitHub's ubuntu-24.04 x86_64 image (see Hosted CI below). The
 Linux workspace image ran on the same Mac through Docker Desktop 29.8.2 (server
 29.8.2, kernel 7.0.14-linuxkit, aarch64), see below.
 
-## Commands and results
+## October 2026 commands and results
 
 | Command | Result |
 | --- | --- |
@@ -39,8 +82,6 @@ Linux workspace image ran on the same Mac through Docker Desktop 29.8.2 (server
 | Installed-user next steps (uv-installed wheel, macOS arm64) | `harness doctor --json` named `harness-docker build` in its blocker and `sandbox.advice` (no checkout, no INSTALL.md); `harness evaluate` was refused (`sandbox_unavailable`, exit 5) with the same remedy; `harness-docker init --host claude --native-model sonnet` was refused (exit 2) with the full-id message, and with `claude-sonnet-5-5` its message named `harness-docker login claude`; `harness-docker evaluate` on `examples/instruction-policy` returned `next_argv` `harness-docker --mount PROJECT:ro diff RUN_ID --candidate candidate`, which ran unchanged (exit 0, approval digest); `harness-docker doctor --config` for a Codex subscription configuration without a Codex sign-in reported ``run `harness-docker login codex` first``. |
 | Claude Code model aliases (zero cost) | Inside `harness:1.0.0` with `--network none`, Claude Code 2.1.292 against a local stand-in server that only logged the request: `--model sonnet` requested `claude-sonnet-5-5`, `--model opus` `claude-opus-5-5`, `--model claude-sonnet-5-5` itself. Hence the alias refusal in `native.model`. |
 | Installed build outside the checkout (2026-10-20) | The `dist/` wheel, checked against `SHA256SUMS` and installed with `uv`, the plugin from the staged marketplace and `harness-docker build`, on a project outside the checkout: doctor, image doctor, demo, `init` and native readiness passed; the refine dry run and `evaluate` (`improved`, eligible, 0 model calls) passed; `inspect` and `diff` through the printed `next_argv` passed. `adopt` was refused before its prompt (`user_declined`: Python cannot open the non-seekable `/dev/tty` as a buffered read-write text stream, on Linux and macOS); after the fix the prompt appears in a real terminal through `harness-docker` and a wrong digest is refused with no change. With the fix, the user typed the digests in Claude's terminal panel: `harness-docker --mount PROJECT adopt` returned `state: adopted` (exit 0) and changed only `CLAUDE.md`, a second adoption of the same run on the changed project was refused (`candidate_rejected`, inputs changed since the run), and `harness-docker --mount PROJECT rollback ADOPTION_ID` returned `state: rolled_back` (exit 0) with `CLAUDE.md` byte-identical to its state before the adoption. |
-| Public plugin repository export (2026-10-20) | `make public-plugin` wrote the 15-file tree of `devsolux/harness-plugin` (both catalogs, the ten-file payload, README, LICENSE, `.gitignore`) and the release assets (the `dist/` wheel and a one-line `SHA256SUMS`, which `shasum -a 256 -c` accepted) outside the checkout; `claude plugin validate --strict` passed on the tree and on its plugin folder. The zero-cost plugin probe (`tests/support/host_fidelity.plugin_probe`, disposable host homes, loopback provider) pointed at an exported tree: Claude Code 2.1.282 and Codex 0.163.0-alpha.10.2 added the marketplace and installed `harness@devsolux-harness` (exit 0) and loaded all three Skills, also with the OpenAI listing fields and icons in the portable manifest, and again with the 17-file tree that carries the plugin README in three languages; `make test-all` repeated the installs from the checkout. `dist/harness-plugin-1.0.0.zip`, the OpenAI upload, holds the ten files below one `harness/` folder. Nothing was published or submitted: this is a local-directory install, not the public GitHub marketplace. |
-| Public plugin repository and release v1.0.0 (2026-10-20) | `make github-push` pushed source commit `ac70f7f`. `make public-plugin-create` created `devsolux/harness-plugin` (public, issues on, wiki off, four topics) and pushed `30f1af3` "Harness plugin 1.0.0" (15 files, committed under the account's GitHub noreply address, naming the source commit). `make public-release` created release `v1.0.0` at `30f1af3` with `harness-1.0.0-py3-none-any.whl` (SHA-256 `b6a64b96f5584040d617500ca6e752a8d1749478c2133befe9d813e5e91707de`) and `SHA256SUMS`, downloaded both and compared them byte for byte. An anonymous `curl` download of both assets from the release URLs passed `shasum -a 256 -c SHA256SUMS`. In disposable host homes on the development Mac, Claude Code 2.1.282 (`claude plugin marketplace add https://github.com/devsolux/harness-plugin`) and Codex 0.163.0-alpha.10.2 (`codex plugin marketplace add devsolux/harness-plugin`) added the public Git marketplace and installed `harness@devsolux-harness` with all three Skills in their plugin caches. No model session ran, this was not a clean host, and nothing was submitted to the Claude or OpenAI directories. |
 | Plugin refresh (Claude Code 2.1.282) | At the unchanged version 1.0.0, `claude plugin marketplace update` and `claude plugin update` reported `already at the latest version` and kept the cached Skills; `claude plugin uninstall` plus `install` replaced the cache with exactly the new plugin zip. A running session kept the Skill text it loaded at its start. |
 | `make docker-doctor` | Inside the image: `runtime_supported` true, sandbox probe **passed**, `/usr/bin/claude` and `/opt/codex/bin/codex` trusted and reporting `2.1.292 (Claude Code)` and `codex-cli 0.163.0` from inside Bubblewrap, `native_execution_enabled` true (a credential and `--allow-model-calls` are still required for any model call). |
 | `make docker-test` | Every group inside the dev image: 251 run, **251 passed**, 0 failures, 0 errors, **0 skipped** ([docker-workspace.json](../evidence/docker-workspace.json)). |
@@ -214,7 +255,7 @@ unchanged; with digests the user typed in Claude's terminal panel,
 state before the adoption. These are single runs of one task with two validation
 repetitions per side: a narrow statement about these checks, not a model-quality claim.
 
-## Hosted CI
+## Historical hosted CI
 
 Manual run [39450442130](https://github.com/devsolux/harness/actions/runs/39450442130)
 (`workflow_dispatch` via `make github-workflow`, commit `9cc8bb4`, ubuntu-24.04, runner
@@ -287,13 +328,13 @@ describes the previous build and is kept as history.
 
 | File | Scope |
 | --- | --- |
-| `evidence/test-results.json` | Core and host group counts, skips and environment for this build. |
-| `evidence/unit-tests.txt` | Core group log for this build. |
+| `evidence/test-results.json` | Historical group counts plus macOS results and skips for the repository consolidation. |
+| `evidence/unit-tests.txt` | Historical core group log. |
 | `evidence/static-checks.json` | `make check` results and plugin drift check. |
 | `evidence/hosted-ci.json` | Hosted CI run 39450442130: per-job results including the amd64 workspace image with both authentication modes, test counts, runner and tool versions, the artifact checksums identical to the macOS build, and the earlier runs (39436695122, 39336264264, 39315929825, the failed first workspace-image run 39313893204 with its cause, 39287361487, 39274083864, 39262223263 and the two failed early runs). |
 | `evidence/host-fidelity.json` | Real-CLI fidelity in both authentication modes (API key, and the subscription profiles with placeholder sign-ins) and plugin Skill-loading probes (outside Bubblewrap, on the development host). |
 | `evidence/host-fidelity-sandbox.json` | `make docker-probe-hosts`: the image's Claude Code and Codex inside Bubblewrap through `run_native`, the forwarder and the gateway against the loopback provider, in both authentication modes, plus Codex's inner sandbox failing closed. |
-| `evidence/docker-workspace.json` | `make docker-test` inside the Linux workspace image on this host: every group, 251 run, 251 passed, 0 skipped (the `run_tests.py` summary; the image and flags are described above). |
+| `evidence/docker-workspace.json` | Latest `make docker-test` summary from the Linux workspace image on this host. |
 | `evidence/distribution.json` | Wheel/sdist verification for this build, written by `make verify-dist` for exactly the verified artifacts (kept outside the sdist; `make check` compares it with `SHA256SUMS`), including `installed_image_build`: the installed wheel's `harness-docker --show build` labels the image with the wheel's own content digest. |
 | `evidence/sandbox-validation.json` | Previous build: Linux sandbox attempt blocked by private `/proc` mount restriction. |
 | `evidence/host-cli-validation.json`, `evidence/host-plugin-installation.json` | Previous build: Linux metadata and install checks (Claude 2.1.303, Codex 0.163.0). |

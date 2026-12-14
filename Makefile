@@ -14,12 +14,6 @@ endif
 # Local installs register this self-contained copy, so the plugin keeps loading after
 # the checkout moves (Claude Code stops loading a local marketplace whose source vanished).
 LOCAL_MARKETPLACE ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/harness/marketplace
-# The public plugin repository (devsolux/harness-plugin) and its release assets are
-# written beside the checkout; publishing them is the maintainer's manual step.
-PUBLIC_PLUGIN_DIR ?= $(abspath ../harness-plugin)
-PUBLIC_RELEASE_DIR ?= $(abspath ../harness-plugin-release)
-PUBLIC_GITHUB ?= devsolux/harness-plugin
-
 # Distribution identity: install with $(PLUGIN)@$(MARKETPLACE).
 PLUGIN := harness
 MARKETPLACE := devsolux-harness
@@ -32,8 +26,8 @@ GIT_REMOTE_SSH ?= git@github.com:$(GITHUB_FULL).git
 
 .PHONY: help setup doctor check lint test test-host test-all \
 	build verify-build package source skill dist verify-dist release-status \
-	release-ready probe-hosts stage-marketplace public-plugin public-plugin-create \
-	public-plugin-push public-release release clean \
+	release-ready probe-hosts stage-marketplace \
+	release clean \
 	repo-access install-claude install-codex update-claude update-codex install-claude-local install-codex-local validate-host \
 	docker-build docker-doctor docker-test docker-probe-hosts docker-shell
 
@@ -49,7 +43,7 @@ help:
 	  '  probe-hosts     Record host fidelity evidence in evidence/host-fidelity.json' \
 	  '  build           Refresh generated plugin fields; preserve unexpected local edits' \
 	  '  verify-build    Detect plugin drift without modifying generated files' \
-	  '  package         Build reproducible plugin ZIP and checksum in dist/' \
+	  '  package         Build portable, Antigravity and DeepSeek workspace ZIPs and checksums' \
 	  '  source / skill  Build source or standalone-skill ZIP and checksum' \
 	  '  dist            Clean-export wheel + sdist outside the checkout, copy to dist/, SHA256SUMS' \
 	  '  verify-dist     Install the dist/ wheel outside the checkout and rebuild from the sdist' \
@@ -58,20 +52,13 @@ help:
 	  '  release         check, test, build, verify, package, dist, verify-dist; NO publishing' \
 	  '  clean           Remove .build/ and dist/ only' \
 	  '' \
-	  'Install from the private GitHub repository (explicit host changes):' \
-	  '  repo-access     Check non-interactive git read access to the private repository' \
+	  'Install from the GitHub marketplace (explicit host changes):' \
+	  '  repo-access     Check non-interactive git read access to the marketplace repository' \
 	  '  install-claude / install-codex   Add the marketplace and install the plugin' \
 	  '  update-claude / update-codex     Refresh the marketplace and update the plugin' \
 	  '  stage-marketplace  Copy a self-contained marketplace to $$(LOCAL_MARKETPLACE)' \
 	  '  install-claude-local / install-codex-local  Install from the staged local marketplace' \
 	  '  validate-host   Run strict Claude CLI validation; absence is an error' \
-	  '  public-plugin   Write the public plugin repository to $$(PUBLIC_PLUGIN_DIR) and its' \
-	  '                  release assets to $$(PUBLIC_RELEASE_DIR); validate strictly; NO publishing' \
-	  '' \
-	  'Release to the public plugin repository $$(PUBLIC_GITHUB) (only for a release the user asked for):' \
-	  '  public-plugin-push  Commit the exported tree from the pushed source commit; push main, fast-forward only' \
-	  '  public-release      Tag and release v$$(VERSION) with the verified wheel and SHA256SUMS; never replaces one' \
-	  '  public-plugin-create  Create the public repository once; refuses when it exists' \
 	  '' \
 	  'Linux workspace image (Docker; for macOS and hosts without Bubblewrap):' \
 	  '  docker-build    Build harness:$(VERSION) and harness:$(VERSION)-dev locally from the dist/ wheel' \
@@ -80,12 +67,11 @@ help:
 	  '  docker-probe-hosts  Real Claude Code / Codex inside Bubblewrap through the gateway; writes evidence/host-fidelity-sandbox.json' \
 	  '  docker-shell    Interactive shell in the dev image with this checkout read-only at /src' \
 	  '' \
-	  'Private GitHub repository maintenance (explicit, never run by other targets):' \
+	  'GitHub repository maintenance (explicit, never run by other targets):' \
 	  '  github-auth       gh auth login + gh auth setup-git (credential helper for installs)' \
 	  '  github-bootstrap  git init, first commit, create the PRIVATE repo and push' \
 	  '  github-pull       Fast-forward main from origin when it is safe' \
 	  '  github-push       On main only: verify the generated plugin, commit everything and push main' \
-	  '  github-workflow   Start one hosted CI run of origin/main (gh workflow run; uses Actions minutes)' \
 	  '  github-verify     Show remotes and branches'
 
 setup:
@@ -121,6 +107,8 @@ verify-build:
 
 package: build
 	$(PYTHON) scripts/build_plugin.py --package plugin
+	$(PYTHON) scripts/build_plugin.py --package antigravity
+	$(PYTHON) scripts/build_plugin.py --package dsh-workspace
 
 source: build
 	$(PYTHON) scripts/build_plugin.py --package source
@@ -168,7 +156,7 @@ clean:
 repo-access:
 	@GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$(REPO_URL)" HEAD >/dev/null 2>&1 || { \
 		echo "error: cannot read $(REPO_URL) without prompting (repository missing, no access, or no stored credential)."; \
-		echo "Publish it (make github-bootstrap) or ask for access, then run: gh auth login && gh auth setup-git"; \
+		echo "Check the URL and repository visibility. For private access, run: gh auth login && gh auth setup-git"; \
 		exit 1; }
 	@echo "Repository access OK: $(REPO_URL)"
 
@@ -205,26 +193,6 @@ validate-host: verify-build
 	claude plugin validate --strict .
 	claude plugin validate --strict plugins/$(PLUGIN)
 
-# Run after make release: the release assets are the wheel that verify-dist recorded.
-public-plugin: verify-build
-	$(PYTHON) scripts/build_plugin.py --public-repo "$(PUBLIC_PLUGIN_DIR)"
-	$(PYTHON) scripts/build_plugin.py --release-assets "$(PUBLIC_RELEASE_DIR)"
-	claude plugin validate --strict "$(PUBLIC_PLUGIN_DIR)"
-	claude plugin validate --strict "$(PUBLIC_PLUGIN_DIR)/plugins/$(PLUGIN)"
-
-# The public repository changes only with a release (AGENTS.md): never on an ordinary
-# commit, and make github-push never touches it. PUBLIC_COMMIT_FILE adds a commit body.
-PUBLIC_MESSAGE = $(if $(PUBLIC_COMMIT_FILE),--message-file "$(PUBLIC_COMMIT_FILE)")
-
-public-plugin-create: public-plugin
-	$(PYTHON) scripts/public_plugin.py create "$(PUBLIC_PLUGIN_DIR)" --repository "$(PUBLIC_GITHUB)" $(PUBLIC_MESSAGE)
-
-public-plugin-push: public-plugin
-	$(PYTHON) scripts/public_plugin.py push "$(PUBLIC_PLUGIN_DIR)" --repository "$(PUBLIC_GITHUB)" $(PUBLIC_MESSAGE)
-
-public-release: public-plugin
-	$(PYTHON) scripts/public_plugin.py release "$(PUBLIC_PLUGIN_DIR)" --assets "$(PUBLIC_RELEASE_DIR)" --repository "$(PUBLIC_GITHUB)"
-
 # -----------------------------------------------------------------------------
 # Linux workspace image — the unchanged runtime on Ubuntu 24.04 for hosts without
 # Bubblewrap (macOS arm64/x86_64, Linux without bwrap). Built locally, never pushed.
@@ -246,7 +214,7 @@ DOCKER_RUN_FLAGS := --rm --init --pull never --cap-drop ALL \
 	--security-opt systempaths=unconfined --pids-limit 4096
 # Host-specific additions, e.g. an AppArmor profile that grants user namespaces on an
 # Ubuntu 23.10+ host: DOCKER_RUN_EXTRA='--security-opt apparmor=harness-docker'
-# (the hosted CI job does this). Never --privileged.
+# Never --privileged.
 DOCKER_RUN_EXTRA ?=
 DOCKER_BUILD_ARGS := $(if $(DOCKER_PLATFORM),--platform $(DOCKER_PLATFORM),) \
 	--build-arg HARNESS_VERSION=$(VERSION) \
@@ -295,7 +263,7 @@ docker-shell:
 # -----------------------------------------------------------------------------
 
 .PHONY: git-check github-check github-auth git-init git-main github-initial-commit \
-	github-repo-create github-remote-ssh github-verify github-pull github-push github-workflow \
+	github-repo-create github-remote-ssh github-verify github-pull github-push \
 	github-bootstrap
 
 git-check:
@@ -305,7 +273,7 @@ github-check: git-check
 	@command -v gh >/dev/null 2>&1 || { echo "error: GitHub CLI (gh) is required — https://cli.github.com"; exit 1; }
 
 # Interactive: authenticate gh and register it as git's credential helper, which
-# Claude Code and Codex rely on to clone the private marketplace (once per machine).
+# can authenticate GitHub repository operations (once per machine).
 github-auth: github-check
 	gh auth login
 	gh auth setup-git
@@ -460,25 +428,6 @@ github-push: github-check verify-build
 		fi; \
 	fi
 	git push -u origin main
-
-# Start one hosted CI run (workflow_dispatch) of origin's main. It uses the account's
-# Actions minutes: run it only on an explicit request; no other target calls it. The run
-# tests the pushed commit, so push first with github-push.
-github-workflow: github-check
-	@git remote get-url origin >/dev/null 2>&1 || { echo "error: no origin remote (run: make github-repo-create or github-remote-ssh)"; exit 1; }
-	@REMOTE=$$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1); \
-	if [ -z "$$REMOTE" ]; then \
-		echo "error: origin has no main branch or cannot be read (run: make github-push or make github-auth)"; \
-		exit 1; \
-	fi; \
-	LOCAL=$$(git rev-parse --verify --quiet refs/heads/main || true); \
-	if [ "$$LOCAL" != "$$REMOTE" ]; then \
-		echo "note: local main ($${LOCAL:-none}) differs from origin/main; CI tests origin/main $$REMOTE"; \
-	else \
-		echo "CI tests origin/main $$REMOTE"; \
-	fi
-	gh workflow run ci.yml --ref main
-	@echo "Started ci.yml on main. Follow it with: gh run list --workflow ci.yml --limit 1"
 
 # Full flow (sequential — safe with make -j): verify → init → main → commit → gh create → verify
 github-bootstrap:

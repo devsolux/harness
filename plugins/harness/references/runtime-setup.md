@@ -12,14 +12,14 @@ environment, not the user's application environment. Prepare an absolute path
 to a reviewed `harness-1.0.0-py3-none-any.whl` and verify its SHA-256 against the
 matching, trusted release checksum before asking for installation approval.
 
-The published wheel and its checksum file are assets of the `v1.0.0` release of
-the public plugin repository, https://github.com/devsolux/harness-plugin. With the
-user's approval for the download, fetch both into a new, empty directory and
-verify the wheel there (on macOS use `shasum -a 256 -c SHA256SUMS`):
+When release `v1.0.0` is available at https://github.com/devsolux/harness, its
+assets include the matching wheel and its checksum. With the user's approval
+for the download, fetch both into a new, empty directory. On macOS, use
+`shasum -a 256 -c SHA256SUMS` to verify the wheel.
 
 ```bash
-curl -fLO https://github.com/devsolux/harness-plugin/releases/download/v1.0.0/harness-1.0.0-py3-none-any.whl
-curl -fLO https://github.com/devsolux/harness-plugin/releases/download/v1.0.0/SHA256SUMS
+curl -fLO https://github.com/devsolux/harness/releases/download/v1.0.0/harness-1.0.0-py3-none-any.whl
+curl -fLO https://github.com/devsolux/harness/releases/download/v1.0.0/SHA256SUMS
 sha256sum -c SHA256SUMS
 ```
 
@@ -39,12 +39,9 @@ or replacing an existing runtime also needs the user's authorization if it
 was not already given. Do not install an unrelated package named `harness`
 from a public package index.
 
-Use the wheel's hash for release reproducibility. The planned release `v1.0.0`
-is not evidence of publication: a missing release or a download error means the
-runtime is unavailable. The source repository is private, so there is no Git
-installation alternative. Never replace a missing release with a branch, a
-package index lookup, or an unverified wheel. If version `1.0.0` is
-unavailable, report that prerequisite.
+If the release assets are unavailable, ask for a matching, verified wheel.
+If you cannot verify a wheel for version `1.0.0`, report that prerequisite and
+stop setup.
 
 ## Hosts without a Linux sandbox
 

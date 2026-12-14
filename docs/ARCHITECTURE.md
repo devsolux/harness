@@ -151,6 +151,18 @@ The plugin payload contains only metadata, the three shared Skills, their local
 reference, and the license. It can be copied to a host cache without a
 source checkout. The Python wheel is separately installed and version checked.
 
+`plugins/harness/plugin.json` supplies the portable identity and presentation.
+`pyproject.toml` supplies the runtime version. The Claude manifest and the two
+repository catalogs are checked against the portable identity and point to the
+same Skills. The Claude and Codex distribution contains exactly twelve files.
+
+`make package` also builds a standalone Antigravity ZIP with a native manifest,
+and a DeepSeek workspace ZIP with `.dsh/skills` and `.dsh/references`. Both
+use the canonical Skill and reference bytes. VS Code and Windsurf use workspace
+pointers into the source directory. Native refinement still selects Claude Code
+or Codex through the existing gateway and sandbox. See the [host contract
+record](PLUGIN-HOSTS.md) for scope and provenance.
+
 The wheel contains the product layer, the retained `harness/core` method and the
 deterministic demo. Nothing is downloaded or provisioned at run time. Runtime
 state uses explicit/XDG paths.

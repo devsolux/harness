@@ -10,10 +10,10 @@ kadar projenize hiçbir şey ulaşmaz.
 
 **Diller:** [English](README.md) · [Deutsch](README.DE.md) · **Türkçe**
 
-**Sürüm:** 1.0.0 (yayımlanmadı) · **Çalışma ortamı:** Linux üzerinde Python 3.12 veya Docker üzerinden macOS · **Lisans:** [Apache-2.0](LICENSE)
+**Sürüm:** `v1.0.0` · **Çalışma ortamı:** Linux üzerinde Python 3.12 veya Docker üzerinden macOS · **Lisans:** [Apache-2.0](LICENSE)
 
 > [!IMPORTANT]
-> **Durum: özellikleri tamamlandı ve kapsamlı biçimde test edildi; henüz yayımlanmadı.** Yerel iyileştirme Claude Code ve Codex için uygulanmıştır. 250 otomatik test macOS'ta geçer (Linux çalışma alanı imajında 251), ubuntu-24.04 üzerindeki barındırılan CI gerçek Bubblewrap sandbox'ını çalıştırır ve wheel ile sdist her iki platformda bayt düzeyinde aynı oluşturulur. Gerçek sağlayıcıya karşı Claude Code ile yapılan canlı bir iyileştirme (bir Claude.ai aboneliği) bir test projesinin talimatlarını iyileştirdi ve macOS'ta `harness-docker` üzerinden benimsenip geri alındı (bir konteyner sürüm kanıtı değildir). Bir sürümden önce açık kalanlar: kaynak hakları incelemesi, desteklenen root olmayan bir Linux ana makinesinde kabul, Codex ile ve API anahtarı modunda gerçek bir sağlayıcıya karşı canlı çalıştırmalar, temiz ana makinelerde eklenti kurulumu ve herkese açık yayın. [Sürüm kapılarına](docs/RELEASE.md) ve [doğrulama kaydına](docs/VERIFICATION.md) bakın.
+> Yerel iyileştirme Claude Code ve Codex için uygulanmıştır. [Sürüm kontrol listesi](docs/RELEASE.md), kaynak haklarını, desteklenen root olmayan bir Linux ana makinesindeki kabulü, gerçek sağlayıcılarla yapılan testleri, temiz ana makinelerde marketplace kurulumlarını ve `devsolux/harness` üzerinden yayını takip eder. [Doğrulama kaydı](docs/VERIFICATION.md) her ana makinenin sonuçlarını belgeler.
 
 ## Neden Harness
 
@@ -204,6 +204,117 @@ isteği sağlayıcıya iletirken gerçek kimlik bilgisini yerine koyar.
 
 ## Kurulum
 
+Bir ana makine seçin. Üç paylaşılan Skill aynı yerel Harness çalışma zamanını
+kullanır. Uyumlu wheel dosyasını [Çalışma zamanı kurulumu](#çalışma-zamanı-kurulumu)
+bölümündeki adımlarla ayrı olarak kurun.
+
+[Claude Code](#claude-code) · [Codex CLI](#codex-cli) · [Antigravity CLI](#antigravity-cli) · [DeepSeek Harness Desktop](#deepseek-harness-desktop) · [Diğer ana makineler](#diğer-ana-makineler)
+
+### Claude Code
+
+Claude Code 2.1.282 daha önce hazırlanmış yerel marketplace kopyasından üç
+Skill'i de yükledi. GitHub üzerinden kurmak için `devsolux/harness` marketplace'ini
+kaydedin.
+
+```bash
+claude plugin marketplace add https://github.com/devsolux/harness
+claude plugin install harness@devsolux-harness
+claude plugin list
+```
+
+Yerel geliştirme için checkout'ta `make setup`, ardından
+`make install-claude-local` çalıştırın. Yeni oturumda `/harness:setup` komutunu
+arayın. `make update-claude` ile güncelleyin veya
+`claude plugin uninstall harness@devsolux-harness` ile kaldırın.
+
+### Codex CLI
+
+Codex CLI 0.163.0, Skill'leri daha önce hazırlanmış yerel marketplace
+kopyasından yükledi. GitHub kataloğu `devsolux/harness` deposundadır.
+
+```bash
+codex plugin marketplace add devsolux/harness
+codex plugin add harness@devsolux-harness
+codex plugin list
+```
+
+Yerel geliştirme için `make setup`, ardından `make install-codex-local`
+çalıştırın. Yeni bir oturumda kurulum, iyileştirme ve inceleme Skill'lerinin
+sunulduğunu kontrol edin. `make update-codex` ile güncelleyin veya
+`codex plugin remove harness@devsolux-harness` ile kaldırın. Codex 0.177.4,
+mevcut doğrulama testlerinde aynı Skill yükleme hatalarını gösterdi.
+
+### Antigravity CLI
+
+`agy plugin validate` ve `agy plugin install` komutlarını sunan Antigravity
+CLI kullanın. Harness checkout'undan bağımsız eklentiyi oluşturup arşivi açın ve
+yerel dizinden kurun.
+
+```bash
+make setup
+make package
+agy_package=$(mktemp -d)
+unzip dist/harness-antigravity-1.0.0.zip -d "$agy_package"
+agy plugin validate --strict --json "$agy_package/harness-antigravity" &&
+  agy plugin install "$agy_package/harness-antigravity"
+agy plugin list --json
+```
+
+JSON listesinde `harness` ve üç Skill adını arayın. Güncellemek için kurulu
+sürümü `agy plugin uninstall harness` ile kaldırın ve incelenmiş yeni dizini
+kurun. Paket çevrimdışı şema denetiminden geçer. Herhangi bir Antigravity CLI
+sürümüyle yükleme ve Google Marketplace üzerinden kurulum henüz doğrulanmadı.
+
+### DeepSeek Harness Desktop
+
+**Yalnızca çalışma alanı keşfi.** [DeepSeek Harness Desktop](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1)
+kurun. `0.3.0-rc.1` dosya sistemi sağlayıcısı, çalışma alanındaki `.dsh/skills`
+dizinini okur. Harness checkout'undan çalışma alanı kopyasını derleyin ve bir
+Git checkout'unun dışında arşivden çıkarın. Aşağıdaki komutlar Linux veya macOS
+kabukları içindir.
+
+```bash
+make setup
+make package
+dsh_workspace=$(mktemp -d)
+unzip dist/harness-dsh-workspace-1.0.0.zip -d "$dsh_workspace"
+printf '%s
+' "$dsh_workspace/harness-dsh-workspace"
+```
+
+Yazdırılan `harness-dsh-workspace` klasörünü Desktop'ta yerel çalışma alanı
+olarak açın ve dosya sistemi Skill sağlayıcısının etkin olduğunu kontrol edin.
+Sohbet alanına `/` yazıp `setup`, `refine` ve `review` adlarını arayın. Güncellemek
+için yeni bir kopya çıkarın. Kullanımı sonlandırmak için çalışma alanını kapatın.
+Üç Skill ve referansları çevrimdışı denetlenir. Desktop'ta yükleme ve yerel
+eklenti kurulumu henüz doğrulanmadı.
+
+### Diğer ana makineler
+
+- **GitHub Copilot CLI.** Belgelenen Agent Plugins 1.0 yükleyicisi kanonik
+  taşınabilir eklentiyi kabul eder. Aşağıdaki komutları checkout'ta çalıştırın.
+  Checkout'u güncelledikten sonra yeniden kurun veya `copilot plugin uninstall harness`
+  ile kaldırın.
+
+```bash
+copilot plugin install ./plugins/harness
+copilot plugin list
+```
+
+- **VS Code.** Depo kökünü yerel bir sohbet oturumunda açın. Çalışma alanı,
+  `chat.agentSkillsLocations` uyumluluk ayarıyla `plugins/harness/skills` dizinini
+  kaydeder. Agent Customizations düzenleyicisinde üç Skill'i arayın. Bu ayar
+  kullanımdan kaldırılıyor ancak yerel oturumlar için hâlâ belgeleniyor.
+- **Windsurf.** Depo kökünü açın. Cascade kullanan Windsurf sürümlerinde `setup`, `refine` ve `review` iş
+  akışları Skill'lere yönlendirir. Kural ve iş akışları çalışma alanıyla sınırlıdır.
+- **ChatGPT Desktop.** Taşınabilir manifest, masaüstü dizin kaydını ve yerel
+  yürütme gereksinimini taşır. Dizinde yayımlama bakımı yapan kişiye aittir.
+  Bkz. [RELEASE.md](docs/RELEASE.md#marketplace-publication).
+
+Bu revizyonun Copilot CLI, VS Code, Windsurf veya ChatGPT Desktop'ta yüklenmesi henüz doğrulanmadı.
+
+## Çalışma zamanı kurulumu
+
 ### Linux
 
 Wheel'i **güvenilir bir sürüm sağlama toplamına** karşı doğrulayın, ardından kendi
@@ -380,36 +491,6 @@ tutarlı biçimde yeniden kullanın.
 
 Tam [güvenlik modelini](docs/SECURITY.md) ve [mimariyi](docs/ARCHITECTURE.md) okuyun.
 
-## Claude Code ve Codex için eklenti
-
-Eklenti, ana makineye özgü manifestlerle tek bir paylaşılan `setup` / `refine` /
-`review` Skill yükü taşır. Kaynak deposu özeldir: eklenti, `v1.0.0` sürümü çalışma
-zamanı wheel dosyasını ve `SHA256SUMS` dosyasını taşıyan ayrı ve herkese açık
-[devsolux/harness-plugin](https://github.com/devsolux/harness-plugin) deposundan
-yayımlanır. **Bunlar amaçlanan herkese açık kurulum komutlarıdır; herkese açık bir sürüm
-yayımlanmadı veya doğrulanmadı:**
-
-```bash
-# Claude Code (doğrulanmış herkese açık bir sürümden sonra)
-claude plugin marketplace add https://github.com/devsolux/harness-plugin
-claude plugin install harness@devsolux-harness
-
-# Codex CLI (doğrulanmış herkese açık bir sürümden sonra)
-codex plugin marketplace add devsolux/harness-plugin
-codex plugin add harness@devsolux-harness
-```
-
-`make public-plugin`, bu deponun içeriğini ve sürüm dosyalarını checkout dışına yazar
-ve doğrular. Herkese açık depo yalnızca bir sürümle değişir: her sürüm içeriği
-`make public-plugin-push` ile gönderir ve wheel dosyasını `make public-release` ile
-yayımlar. Eklentinin Claude ile OpenAI eklenti dizinlerine gönderilmesi elle yapılan bir
-adımdır; bkz. [RELEASE.md](docs/RELEASE.md#marketplace-publication).
-
-Bir checkout'tan, `make install-claude-local` ve `make install-codex-local` önce
-checkout dışında kendi kendine yeten bir marketplace hazırlar
-(`make stage-marketplace`). Her iki ana makinenin de üç paylaşılan Skill'in tümünü
-yüklediği gözlemlendi; bkz. [INSTALL.md](docs/INSTALL.md#test-the-plugin-from-this-checkout).
-
 ## Geliştirme
 
 ```bash
@@ -434,10 +515,10 @@ için kurallar [AGENTS.md](AGENTS.md) içindedir.
 
 | Denetim | Son kaydedilen sonuç |
 | --- | --- |
-| `make check` | 14/14 denetim geçti |
-| `make test-all` (macOS arm64) | 250 çalıştı, 241 geçti, 9 Linux'a özgü atlandı |
-| `make test-host` | 6/6 gerçek CLI sadakat yoklaması, iki ana makine ve iki kimlik doğrulama modu |
-| `make docker-test` (Linux çalışma alanı imajı) | 251 çalıştı, 251 geçti, 0 atlandı |
+| `make check` | 15/15 denetim geçti |
+| `make test-all` (macOS arm64) | 265 çalıştı, 250 geçti, 15 atlandı (9 Linux testi, 6 ana makine kurulum denetimi) |
+| `make test-host` | Önceki çalıştırmada gerçek CLI denetimlerinin 6'sı da geçti |
+| `make docker-test` (Linux çalışma alanı imajı) | Önceki çalıştırmada 260 testin tümü geçti |
 | `harness-docker build` (kurulu wheel, macOS arm64) | İmaj oluşturuldu; etiket `make docker-build` ile aynı |
 | Canlı Claude refine (Claude.ai aboneliği, `harness-docker`, macOS arm64) | `improved` ve uygun; yazılan özetle benimseme ve geri alma |
 | Barındırılan CI (ubuntu-24.04) | Çalıştırma 39450442130: üç işin tümü geçti |

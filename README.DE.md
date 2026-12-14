@@ -10,10 +10,10 @@ den exakten Diff freigeben.
 
 **Sprachen:** [English](README.md) · **Deutsch** · [Türkçe](README.TR.md)
 
-**Version:** 1.0.0 (unveröffentlicht) · **Laufzeit:** Python 3.12 unter Linux oder macOS über Docker · **Lizenz:** [Apache-2.0](LICENSE)
+**Version:** `v1.0.0` · **Laufzeit:** Python 3.12 unter Linux oder macOS über Docker · **Lizenz:** [Apache-2.0](LICENSE)
 
 > [!IMPORTANT]
-> **Status: funktional vollständig und umfassend getestet; noch nicht veröffentlicht.** Die native Optimierung ist für Claude Code und Codex implementiert. 250 automatisierte Tests bestehen auf macOS (251 im Linux-Workspace-Image), die Hosted CI auf ubuntu-24.04 führt die echte Bubblewrap-Sandbox aus, und Wheel und sdist werden auf beiden Plattformen byte-gleich gebaut. Eine Live-Optimierung mit Claude Code gegen den echten Provider (ein Claude.ai-Abo) hat die Anweisungen eines Testprojekts verbessert und wurde über `harness-docker` auf macOS übernommen und zurückgerollt (ein Container ist kein Release-Nachweis). Vor einem Release offen: die Prüfung der Quellrechte, die Abnahme auf einem unterstützten Nicht-Root-Linux-Host, Live-Läufe mit Codex und im API-Key-Modus gegen einen echten Provider, die Plugin-Installation auf frischen Hosts und die öffentliche Veröffentlichung. Siehe [Release-Gates](docs/RELEASE.md) und [Verifikationsnachweis](docs/VERIFICATION.md).
+> Native Optimierung ist für Claude Code und Codex implementiert. Die [Release-Checkliste](docs/RELEASE.md) erfasst Quellrechte, die Abnahme auf einem unterstützten Linux-Host ohne Root-Rechte, Tests mit echten Providern, Marketplace-Installationen auf frischen Hosts und die Veröffentlichung über `devsolux/harness`. Der [Verifikationsnachweis](docs/VERIFICATION.md) dokumentiert die Ergebnisse für jeden Host.
 
 ## Warum Harness
 
@@ -209,6 +209,119 @@ einen Request an den Provider weiterleitet.
 
 ## Installation
 
+Wählen Sie einen Host. Die drei gemeinsamen Skills nutzen dieselbe lokale
+Harness-Runtime. Installieren Sie das passende Wheel separat unter
+[Runtime installieren](#runtime-installieren).
+
+[Claude Code](#claude-code) · [Codex CLI](#codex-cli) · [Antigravity CLI](#antigravity-cli) · [DeepSeek Harness Desktop](#deepseek-harness-desktop) · [Weitere Hosts](#weitere-hosts)
+
+### Claude Code
+
+Claude Code 2.1.282 hat zuvor alle drei Skills aus einer bereitgestellten
+Marketplace-Kopie geladen. Registrieren Sie den Marketplace von
+`devsolux/harness` für die Installation über GitHub.
+
+```bash
+claude plugin marketplace add https://github.com/devsolux/harness
+claude plugin install harness@devsolux-harness
+claude plugin list
+```
+
+Für die lokale Entwicklung führen Sie im Checkout `make setup` und dann
+`make install-claude-local` aus. Suchen Sie in einer neuen Sitzung nach
+`/harness:setup`. Aktualisieren Sie mit `make update-claude` oder deinstallieren
+Sie mit `claude plugin uninstall harness@devsolux-harness`.
+
+### Codex CLI
+
+Codex CLI 0.163.0 hat die Skills zuvor aus einer bereitgestellten
+Marketplace-Kopie geladen. Das Repository `devsolux/harness` enthält den GitHub-Katalog.
+
+```bash
+codex plugin marketplace add devsolux/harness
+codex plugin add harness@devsolux-harness
+codex plugin list
+```
+
+Für die lokale Entwicklung führen Sie `make setup` und dann
+`make install-codex-local` aus. Prüfen Sie in einer neuen Sitzung, ob die Skills
+für Setup, Refinement und Review angeboten werden. Aktualisieren Sie mit
+`make update-codex` oder deinstallieren Sie mit `codex plugin remove harness@devsolux-harness`.
+Codex 0.177.4 zeigte in den bestehenden Fidelity-Tests dieselben Ladefehler.
+
+### Antigravity CLI
+
+Verwenden Sie eine Antigravity CLI mit `agy plugin validate` und
+`agy plugin install`. Erstellen und entpacken Sie das eigenständige Plugin aus
+dem Harness-Checkout und installieren Sie es aus dem lokalen Verzeichnis.
+
+```bash
+make setup
+make package
+agy_package=$(mktemp -d)
+unzip dist/harness-antigravity-1.0.0.zip -d "$agy_package"
+agy plugin validate --strict --json "$agy_package/harness-antigravity" &&
+  agy plugin install "$agy_package/harness-antigravity"
+agy plugin list --json
+```
+
+Suchen Sie in der JSON-Liste nach `harness` und den drei Skill-Namen.
+Entfernen Sie für ein Update die installierte Version mit `agy plugin uninstall harness`
+und installieren Sie ein geprüftes Ersatzverzeichnis. Das Paket wird offline
+gegen das Schema geprüft. Eine Antigravity-CLI-Version und eine Installation
+über den Google Marketplace sind noch ungeprüft.
+
+### DeepSeek Harness Desktop
+
+**Nur Workspace-Erkennung.** Installieren Sie [DeepSeek Harness Desktop](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1).
+Der Dateisystem-Provider von `0.3.0-rc.1` liest `.dsh/skills` im Workspace.
+Erstellen Sie die Kopie aus dem Harness-Checkout und entpacken Sie sie außerhalb
+eines Git-Checkouts. Die Befehle verwenden eine Linux- oder macOS-Shell.
+
+```bash
+make setup
+make package
+dsh_workspace=$(mktemp -d)
+unzip dist/harness-dsh-workspace-1.0.0.zip -d "$dsh_workspace"
+printf '%s
+' "$dsh_workspace/harness-dsh-workspace"
+```
+
+Öffnen Sie das ausgegebene Verzeichnis `harness-dsh-workspace` in Desktop
+als lokalen Workspace mit aktiviertem Dateisystem-Skill-Provider. Geben Sie im
+Eingabefeld `/` ein und suchen Sie nach `setup`, `refine` und `review`. Entpacken Sie zum
+Aktualisieren eine frische Workspace-Kopie. Schließen Sie den Workspace, um die
+Nutzung zu beenden. Die drei Skills und ihre Referenzen werden offline geprüft.
+Das Laden in Desktop und die native Plugin-Installation sind noch ungeprüft.
+
+### Weitere Hosts
+
+- **GitHub Copilot CLI.** Der dokumentierte Agent-Plugins-1.0-Loader akzeptiert
+  das kanonische portable Plugin. Führen Sie die folgenden Befehle im Checkout aus.
+  Installieren Sie nach einem Update des Checkouts erneut oder entfernen Sie das
+  Plugin mit `copilot plugin uninstall harness`.
+
+```bash
+copilot plugin install ./plugins/harness
+copilot plugin list
+```
+
+- **VS Code.** Öffnen Sie das Repository-Hauptverzeichnis in einer lokalen
+  Chat-Sitzung. Der Workspace registriert `plugins/harness/skills` über die
+  Kompatibilitätseinstellung `chat.agentSkillsLocations`. Prüfen Sie die drei
+  Skills im Agent Customizations Editor. Die Einstellung ist veraltet, aber für
+  lokale Sitzungen weiterhin dokumentiert.
+- **Windsurf.** Öffnen Sie das Repository-Hauptverzeichnis. In einer Windsurf-Version mit Cascade verweisen die Workflows
+  `setup`, `refine` und `review` auf die Skills. Regel und Workflows
+  gelten für den Workspace.
+- **ChatGPT Desktop.** Das portable Manifest enthält den Desktop-Eintrag samt
+  Anforderung zur lokalen Ausführung. Die Veröffentlichung im Verzeichnis liegt
+  beim Maintainer. Siehe [RELEASE.md](docs/RELEASE.md#marketplace-publication).
+
+Das Laden dieser Revision wurde in Copilot CLI, VS Code, Windsurf und ChatGPT Desktop noch nicht geprüft.
+
+## Runtime installieren
+
 ### Linux
 
 Prüfen Sie das Wheel gegen eine **vertrauenswürdige Release-Prüfsumme** und
@@ -390,38 +503,6 @@ durchgehend.
 Lesen Sie das vollständige [Sicherheitsmodell](docs/SECURITY.md) und die
 [Architektur](docs/ARCHITECTURE.md).
 
-## Plugin für Claude Code und Codex
-
-Das Plugin enthält eine gemeinsame Skill-Payload `setup` / `refine` / `review` mit
-Host-spezifischen Manifesten. Das Quell-Repository ist privat: Das Plugin wird aus dem
-separaten öffentlichen Repository
-[devsolux/harness-plugin](https://github.com/devsolux/harness-plugin) veröffentlicht,
-dessen Release `v1.0.0` das Runtime-Wheel und seine `SHA256SUMS` enthält. **Dies sind
-die vorgesehenen öffentlichen Installationsbefehle; eine öffentliche Version wurde weder
-veröffentlicht noch geprüft:**
-
-```bash
-# Claude Code (nach einer geprüften öffentlichen Version)
-claude plugin marketplace add https://github.com/devsolux/harness-plugin
-claude plugin install harness@devsolux-harness
-
-# Codex CLI (nach einer geprüften öffentlichen Version)
-codex plugin marketplace add devsolux/harness-plugin
-codex plugin add harness@devsolux-harness
-```
-
-`make public-plugin` schreibt den Inhalt dieses Repositorys und seine Release-Dateien
-außerhalb des Checkouts und validiert sie. Das öffentliche Repository ändert sich nur mit
-einem Release: Jedes Release pusht den Inhalt mit `make public-plugin-push` und
-veröffentlicht das Wheel mit `make public-release`. Die Einreichung des Plugins in den
-Plugin-Verzeichnissen von Claude und OpenAI ist ein manueller Schritt; siehe
-[RELEASE.md](docs/RELEASE.md#marketplace-publication).
-
-Aus einem Checkout richten `make install-claude-local` und `make install-codex-local`
-zuerst einen eigenständigen Marketplace außerhalb des Checkouts ein
-(`make stage-marketplace`). Beide Hosts haben nachweislich alle drei gemeinsamen Skills
-geladen; siehe [INSTALL.md](docs/INSTALL.md#test-the-plugin-from-this-checkout).
-
 ## Entwicklung
 
 ```bash
@@ -446,10 +527,10 @@ Mitwirkende und Agents stehen in [AGENTS.md](AGENTS.md).
 
 | Prüfung | Zuletzt aufgezeichnetes Ergebnis |
 | --- | --- |
-| `make check` | 14/14 Prüfungen bestanden |
-| `make test-all` (macOS arm64) | 250 ausgeführt, 241 bestanden, 9 Linux-spezifisch übersprungen |
-| `make test-host` | 6/6 Treue-Proben mit echten CLIs, beide Hosts und beide Anmeldemodi |
-| `make docker-test` (Linux-Workspace-Image) | 251 ausgeführt, 251 bestanden, 0 übersprungen |
+| `make check` | 15/15 Prüfungen bestanden |
+| `make test-all` (macOS arm64) | 265 ausgeführt, 250 bestanden, 15 übersprungen (9 Linux-Tests, 6 Host-Installationsprüfungen) |
+| `make test-host` | Ein früherer Lauf bestand alle 6 Prüfungen mit echten CLIs |
+| `make docker-test` (Linux-Workspace-Image) | Ein früherer Lauf bestand alle 260 Tests |
 | `harness-docker build` (installiertes Wheel, macOS arm64) | Image gebaut; Label identisch mit `make docker-build` |
 | Live-Claude-Refine (Claude.ai-Abo, `harness-docker`, macOS arm64) | `improved` und eligible; Übernahme und Rollback mit getipptem Digest |
 | Hosted CI (ubuntu-24.04) | Lauf 39450442130: alle drei Jobs bestanden |

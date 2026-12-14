@@ -35,15 +35,13 @@ missing provenance; public distribution remains gated on that review.
 
 Use the provided wheel or a wheel from a trusted, published release. Verify
 its checksum against that exact release's `SHA256SUMS` before installing.
-Inspect the checksum file and ensure it names the expected wheel. The published
-wheel and its `SHA256SUMS` are the assets of the `v1.0.0` release of the public
-plugin repository
-[devsolux/harness-plugin](https://github.com/devsolux/harness-plugin/releases/tag/v1.0.0);
-download both into an empty directory first:
+Inspect the checksum file and ensure it names the expected wheel. When
+[v1.0.0](https://github.com/devsolux/harness/releases/tag/v1.0.0) is available on
+GitHub, use the commands below to download both assets into an empty directory.
 
 ```bash
-curl -fLO https://github.com/devsolux/harness-plugin/releases/download/v1.0.0/harness-1.0.0-py3-none-any.whl
-curl -fLO https://github.com/devsolux/harness-plugin/releases/download/v1.0.0/SHA256SUMS
+curl -fLO https://github.com/devsolux/harness/releases/download/v1.0.0/harness-1.0.0-py3-none-any.whl
+curl -fLO https://github.com/devsolux/harness/releases/download/v1.0.0/SHA256SUMS
 ```
 
 Then verify and install (on macOS use `shasum -a 256 -c SHA256SUMS`):
@@ -70,10 +68,6 @@ Do not run `pip install harness` or `uv tool install harness` against an
 unspecified package index. The name alone does not identify the reviewed
 artifact. For a development build, use the repository's documented build
 checks and install the resulting wheel after verification.
-
-The source repository is private, so there is no Git installation alternative.
-A missing release must not silently become an installation from a branch or a
-package index.
 
 ## Run on macOS or without Bubblewrap: the Linux workspace image
 
@@ -242,11 +236,10 @@ summary is written to `evidence/docker-workspace.json`.
 - On an Ubuntu 23.10+ Linux *host*, AppArmor restricts unprivileged user namespaces for
   containers too: the `docker-default` profile denies the mounts Bubblewrap needs, and
   `apparmor=unconfined` is denied user namespaces. Load a named profile that is
-  otherwise unconfined but grants `userns` (the hosted CI job `linux-workspace-image`
-  in `.github/workflows/ci.yml` shows the exact profile) and pass it with
+  otherwise unconfined but grants `userns`. Pass it with
   `HARNESS_DOCKER_RUN_ARGS='--security-opt apparmor=PROFILE'` for the wrapper or
   `DOCKER_RUN_EXTRA='--security-opt apparmor=PROFILE'` for the `make docker-*`
-  targets. This is the profile the hosted CI job loads:
+  targets.
 
   ```bash
   printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' '' \
@@ -303,28 +296,29 @@ probes above, run with `make test-host` or `make probe-hosts`, are the Skill-loa
 evidence. In Claude Code invoke `/harness:setup`; in Codex select the packaged
 setup workflow. Record the actual CLI versions in release evidence.
 
-## Public marketplace commands
+## GitHub marketplace commands
 
-The source repository `devsolux/harness` stays private. The public plugin repository
-`devsolux/harness-plugin` and its release `v1.0.0` were published on 2026-10-20 (see
-[RELEASE.md](RELEASE.md#marketplace-publication)). With these commands both CLIs
-installed the plugin from the public Git marketplace into disposable host homes on the
-development Mac ([VERIFICATION.md](VERIFICATION.md)); installation on a clean host is
-still unverified:
+Both host CLIs can use the marketplace catalogs in
+[devsolux/harness](https://github.com/devsolux/harness). Install the matching runtime separately
+using the [verified wheel instructions](#install-the-runtime-from-a-verified-artifact).
 
 ```bash
 # Claude Code
-claude plugin marketplace add https://github.com/devsolux/harness-plugin
+claude plugin marketplace add https://github.com/devsolux/harness
 claude plugin install harness@devsolux-harness
 
 # Codex CLI
-codex plugin marketplace add devsolux/harness-plugin
+codex plugin marketplace add devsolux/harness
 codex plugin add harness@devsolux-harness
 ```
 
 The catalogs declare marketplace `devsolux-harness` and plugin `harness`.
-Publication and installation success are independent checks. Do not advertise
-these commands as verified on clean hosts until that check passes.
+Clean-host installation from this repository is still unverified.
+
+For Antigravity CLI, DeepSeek Harness Desktop workspace discovery, and the
+editor integrations, use the [host installation instructions](../README.md#installation).
+All of them use the same separately installed Python runtime. Native refinement
+uses the configured Claude Code or Codex CLI.
 
 ## Configure and preview a project
 
@@ -423,14 +417,12 @@ Native refinement needs, on a **non-root Linux** account:
    sudo apparmor_parser -r /etc/apparmor.d/harness-bwrap
    ```
 
-   The CI workflow applies the same profile on its Ubuntu 24.04 runner.
 2. A **root-owned system install** of the host CLI below `/usr` or `/opt`, in a
    location the sandbox mounts: `/usr/bin`, `/usr/lib`, `/usr/lib64` (and
    `/bin`, `/lib`, `/lib64`), or, for an executable below `/opt`, its own
    directory. `/usr/local` is not mounted, so a CLI installed there is refused
    as `unsupported_environment` by `harness doctor --config`, the dry run and
-   `refine`; the hosted CI job installs its stand-in CLI in a root-owned
-   `/usr/lib/harness-ci`. Harness
+   `refine`. Harness
    refuses user-writable installs such as `~/.local/bin`, because the CLI's own
    bytes run with the sandbox's rights. The CLI's directory and every parent
    directory must also be root-owned without group or world write; otherwise

@@ -80,8 +80,7 @@ class PluginContractTests(unittest.TestCase):
             self.assertEqual(manifest["name"], project["name"])
             self.assertEqual(manifest["version"], project["version"])
             self.assertEqual(manifest["license"], project["license"])
-            # The source repository is private; users reach the public plugin repository.
-            self.assertEqual(manifest["repository"], "https://github.com/devsolux/harness-plugin")
+            self.assertEqual(manifest["repository"], "https://github.com/devsolux/harness")
             self.assertTrue(manifest["description"])
             self.assertTrue(manifest["author"]["name"])
         self.assertEqual(claude["displayName"], "Harness")

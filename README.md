@@ -9,10 +9,10 @@ nothing reaches your project until you approve the exact diff.
 
 **Languages:** **English** · [Deutsch](README.DE.md) · [Türkçe](README.TR.md)
 
-**Version:** 1.0.0 (unreleased) · **Runtime:** Python 3.12 on Linux, or macOS through Docker · **License:** [Apache-2.0](LICENSE)
+**Version:** `v1.0.0` · **Runtime:** Python 3.12 on Linux, or macOS through Docker · **License:** [Apache-2.0](LICENSE)
 
 > [!IMPORTANT]
-> **Status: feature-complete and extensively tested; not yet released.** Native refinement is implemented for Claude Code and Codex. 250 automated tests pass on macOS (251 in the Linux workspace image), hosted CI on ubuntu-24.04 runs the real Bubblewrap sandbox, and wheel and sdist build byte-identically on both platforms. A live refinement with Claude Code against the real provider (a Claude.ai subscription) improved a test project's instructions and was adopted and rolled back through `harness-docker` on macOS (a container is not release evidence). Open before a release: the source-rights review, acceptance on a supported non-root Linux host, live runs with Codex and in API-key mode against a real provider, plugin installation on clean hosts, and public publication. See the [release gates](docs/RELEASE.md) and the [verification record](docs/VERIFICATION.md).
+> Native refinement is implemented for Claude Code and Codex. The [release checklist](docs/RELEASE.md) tracks source rights, acceptance on a supported non-root Linux host, real-provider coverage, marketplace installs on clean hosts, and publication from `devsolux/harness`. The [verification record](docs/VERIFICATION.md) lists the evidence for each host.
 
 ## Why Harness
 
@@ -196,6 +196,111 @@ request to the provider.
 
 ## Installation
 
+Choose one host. The three shared Skills use the same local Harness runtime.
+Install the matching wheel separately under [Runtime installation](#runtime-installation).
+
+[Claude Code](#claude-code) · [Codex CLI](#codex-cli) · [Antigravity CLI](#antigravity-cli) · [DeepSeek Harness Desktop](#deepseek-harness-desktop) · [Other hosts](#other-hosts)
+
+### Claude Code
+
+Claude Code 2.1.282 previously loaded all three Skills from a staged
+marketplace. Register the `devsolux/harness` marketplace to install from GitHub.
+
+```bash
+claude plugin marketplace add https://github.com/devsolux/harness
+claude plugin install harness@devsolux-harness
+claude plugin list
+```
+
+For local development, run `make setup` then `make install-claude-local` from the
+checkout. In a new Claude Code session, check for `/harness:setup`. Update with
+`make update-claude` or remove with `claude plugin uninstall harness@devsolux-harness`.
+
+### Codex CLI
+
+Codex CLI 0.163.0 previously loaded the Skills from a staged marketplace.
+The `devsolux/harness` repository provides the GitHub catalog.
+
+```bash
+codex plugin marketplace add devsolux/harness
+codex plugin add harness@devsolux-harness
+codex plugin list
+```
+
+For local development, run `make setup` then `make install-codex-local`.
+Check that a new session offers the setup, refine, and review Skills. Update with
+`make update-codex` or remove with `codex plugin remove harness@devsolux-harness`.
+Codex 0.177.4 reproduced Skill-loading failures in the existing fidelity probes.
+
+### Antigravity CLI
+
+Use an Antigravity CLI that provides `agy plugin validate` and
+`agy plugin install`. From the Harness checkout, build and extract the standalone
+plugin, then install from its local directory.
+
+```bash
+make setup
+make package
+agy_package=$(mktemp -d)
+unzip dist/harness-antigravity-1.0.0.zip -d "$agy_package"
+agy plugin validate --strict --json "$agy_package/harness-antigravity" &&
+  agy plugin install "$agy_package/harness-antigravity"
+agy plugin list --json
+```
+
+Look for `harness` and the three Skill names in the JSON list. To update,
+remove the installed version with `agy plugin uninstall harness` and install a
+reviewed replacement directory. The package is schema-validated offline. No
+Antigravity CLI version or Google marketplace installation has been verified.
+
+### DeepSeek Harness Desktop
+
+**Workspace discovery only.** Install [DeepSeek Harness Desktop](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1).
+The `0.3.0-rc.1` filesystem provider reads `.dsh/skills` from the workspace. From
+the Harness checkout, build a workspace copy and extract it outside any Git
+checkout. The commands below use a Linux or macOS shell.
+
+```bash
+make setup
+make package
+dsh_workspace=$(mktemp -d)
+unzip dist/harness-dsh-workspace-1.0.0.zip -d "$dsh_workspace"
+printf '%s
+' "$dsh_workspace/harness-dsh-workspace"
+```
+
+Open the printed `harness-dsh-workspace` directory in Desktop with a local
+workspace and the filesystem Skill provider enabled. Type `/` in the composer and check for
+`setup`, `refine`, and `review`. For an update, extract a fresh workspace copy.
+To stop using it, close that workspace. The three Skills and their references are
+checked offline. Desktop loading and native plugin installation remain unverified.
+
+### Other hosts
+
+- **GitHub Copilot CLI.** Its documented Agent Plugins 1.0 loader accepts the
+  canonical portable plugin. From the checkout, use the commands below. Reinstall
+  after refreshing the checkout, or remove with `copilot plugin uninstall harness`.
+
+```bash
+copilot plugin install ./plugins/harness
+copilot plugin list
+```
+
+- **VS Code.** Open the repository root in a local chat session. The workspace
+  registers `plugins/harness/skills` through the compatibility setting
+  `chat.agentSkillsLocations`. Check the Agent Customizations editor for the three
+  Skills. The setting is deprecated but still documented for local sessions.
+- **Windsurf.** Open the repository root. In a Windsurf release that still uses Cascade, the `setup`, `refine`, and
+  `review` workflows point at the Skills. The rule and workflows stay in the
+  workspace.
+- **ChatGPT desktop.** The portable manifest carries the desktop-only listing
+  and local execution requirement. Directory publication is a maintainer step.
+  See [RELEASE.md](docs/RELEASE.md#marketplace-publication).
+
+Copilot CLI, VS Code, Windsurf, and the ChatGPT desktop app have not loaded this revision.
+
+## Runtime installation
+
 ### Linux
 
 Verify the wheel against a **trusted release checksum**, then install it into its own
@@ -366,36 +471,6 @@ files block rollback; unrelated project files are preserved. State defaults to
 Read the complete [security model](docs/SECURITY.md) and
 [architecture](docs/ARCHITECTURE.md).
 
-## Plugin for Claude Code and Codex
-
-The plugin carries one shared `setup` / `refine` / `review` Skill payload with
-host-specific manifests. The source repository is private: the plugin is published
-from the separate public repository
-[devsolux/harness-plugin](https://github.com/devsolux/harness-plugin), whose `v1.0.0`
-release carries the runtime wheel and its `SHA256SUMS`. **These are the intended public
-install commands; no public release has been published or verified:**
-
-```bash
-# Claude Code (after a verified public release)
-claude plugin marketplace add https://github.com/devsolux/harness-plugin
-claude plugin install harness@devsolux-harness
-
-# Codex CLI (after a verified public release)
-codex plugin marketplace add devsolux/harness-plugin
-codex plugin add harness@devsolux-harness
-```
-
-`make public-plugin` writes that repository's tree and its release assets outside the
-checkout and validates them. The public repository changes only with a release: each
-release pushes the tree with `make public-plugin-push` and publishes the wheel with
-`make public-release`. Submitting the plugin to the Claude and OpenAI plugin directories
-is a manual step; see [RELEASE.md](docs/RELEASE.md#marketplace-publication).
-
-From a checkout, `make install-claude-local` and `make install-codex-local` stage a
-self-contained marketplace outside the checkout first (`make stage-marketplace`). Both
-hosts were observed loading all three shared Skills; see
-[INSTALL.md](docs/INSTALL.md#test-the-plugin-from-this-checkout).
-
 ## Development
 
 ```bash
@@ -420,10 +495,10 @@ Linux workspace image, including the Linux-only sandbox tests. `dist` and
 
 | Check | Latest recorded result |
 | --- | --- |
-| `make check` | 14/14 checks passed |
-| `make test-all` (macOS arm64) | 250 run, 241 passed, 9 Linux-only skips |
-| `make test-host` | 6/6 real-CLI fidelity probes, both hosts and both authentication modes |
-| `make docker-test` (Linux workspace image) | 251 run, 251 passed, 0 skipped |
+| `make check` | 15/15 checks passed |
+| `make test-all` (macOS arm64) | 265 run, 250 passed, 15 skipped (9 Linux-only checks, 6 host install probes) |
+| `make test-host` | Earlier run passed all 6 real-CLI fidelity probes |
+| `make docker-test` (Linux workspace image) | Earlier run passed all 260 tests |
 | `harness-docker build` (installed wheel, macOS arm64) | Image built; label identical to `make docker-build` |
 | Live Claude refine (Claude.ai subscription, `harness-docker`, macOS arm64) | `improved` and eligible; adopt and rollback with a typed digest |
 | Hosted CI (ubuntu-24.04) | Run 39450442130: all three jobs passed |

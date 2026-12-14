@@ -15,7 +15,7 @@
         "rollout_loads_skill_metadata": true,
         "rollout_session_complete": true
       },
-      "executable": "~/.local/share/claude/versions/2.1.282",
+      "executable": "$CLAUDE_CLI",
       "host": "claude",
       "passed": true,
       "plugin": {
@@ -167,7 +167,7 @@
         "terminal_event": "result:success"
       },
       "rollout_argv": [
-        "~/.local/share/claude/versions/2.1.282",
+        "$CLAUDE_CLI",
         "--print",
         "--model",
         "claude-sonnet-5-5",
@@ -204,7 +204,7 @@
           "rollout_loads_skill_metadata": true,
           "rollout_session_complete": true
         },
-        "executable": "~/.local/share/claude/versions/2.1.282",
+        "executable": "$CLAUDE_CLI",
         "host": "claude",
         "passed": true,
         "proposer": {
@@ -318,7 +318,7 @@
           "terminal_event": "result:success"
         },
         "rollout_argv": [
-          "~/.local/share/claude/versions/2.1.282",
+          "$CLAUDE_CLI",
           "--print",
           "--model",
           "claude-sonnet-5-5",
@@ -387,7 +387,7 @@
         "rollout_loads_skill_metadata": true,
         "rollout_session_complete": true
       },
-      "executable": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+      "executable": "$CODEX_CLI",
       "host": "codex",
       "passed": true,
       "plugin": {
@@ -451,7 +451,7 @@
         "terminal_event": "turn.completed"
       },
       "rollout_argv": [
-        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+        "$CODEX_CLI",
         "exec",
         "--model",
         "gpt-5.5-codex",
@@ -466,7 +466,7 @@
         "-c",
         "model_provider=\"harness_gateway\"",
         "-c",
-        "model_providers.harness_gateway={name=\"Harness gateway\",base_url=\"http://127.0.0.1:64789/v1\",wire_api=\"responses\",env_key=\"HARNESS_GATEWAY_TOKEN\",request_max_retries=1,stream_max_retries=1}",
+        "model_providers.harness_gateway={name=\"Harness gateway\",base_url=\"http://127.0.0.1:57591/v1\",wire_api=\"responses\",env_key=\"HARNESS_GATEWAY_TOKEN\",request_max_retries=1,stream_max_retries=1}",
         "-c",
         "history.persistence=\"none\"",
         "--ignore-user-config",
@@ -477,7 +477,7 @@
         "never",
         "--skip-git-repo-check",
         "--cd",
-        "$TMPDIR/hf-kd26ce1x/workspace",
+        "$TMPDIR/hf-huunaodv/workspace",
         "-"
       ],
       "scope": "Real CLI binary, production argv/env, loopback fake provider, no Bubblewrap, no credential, no billable request. Not a model-quality or sandbox result.",
@@ -495,7 +495,7 @@
           "rollout_loads_skill_metadata": true,
           "rollout_session_complete": true
         },
-        "executable": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+        "executable": "$CODEX_CLI",
         "host": "codex",
         "passed": true,
         "proposer": {
@@ -531,7 +531,7 @@
           "terminal_event": "turn.completed"
         },
         "rollout_argv": [
-          "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+          "$CODEX_CLI",
           "exec",
           "--model",
           "gpt-5.5-codex",
@@ -546,7 +546,7 @@
           "-c",
           "model_provider=\"harness_gateway\"",
           "-c",
-          "model_providers.harness_gateway={name=\"Harness gateway\",base_url=\"http://127.0.0.1:64808/v1\",wire_api=\"responses\",env_key=\"HARNESS_GATEWAY_TOKEN\",request_max_retries=1,stream_max_retries=1}",
+          "model_providers.harness_gateway={name=\"Harness gateway\",base_url=\"http://127.0.0.1:57608/v1\",wire_api=\"responses\",env_key=\"HARNESS_GATEWAY_TOKEN\",request_max_retries=1,stream_max_retries=1}",
           "-c",
           "history.persistence=\"none\"",
           "--ignore-user-config",
@@ -557,7 +557,7 @@
           "never",
           "--skip-git-repo-check",
           "--cd",
-          "$TMPDIR/hf-1uz1g8az/workspace",
+          "$TMPDIR/hf-ywglo6t_/workspace",
           "-"
         ],
         "scope": "Real CLI binary, production argv/env, loopback fake provider, no Bubblewrap, no credential, no billable request. Not a model-quality or sandbox result.",
@@ -575,7 +575,7 @@
           "upstream_received_real_credential": true,
           "upstream_requests": 1
         },
-        "version": "codex-cli 0.163.0-alpha.10.2"
+        "version": "codex-cli 0.163.0"
       },
       "transport": {
         "account_id_forwarded": true,
@@ -591,12 +591,12 @@
         "upstream_received_real_credential": true,
         "upstream_requests": 1
       },
-      "version": "codex-cli 0.163.0-alpha.10.2"
+      "version": "codex-cli 0.163.0"
     }
   },
   "passed": true,
-  "platform": "macOS-27.0.1-arm64-arm-64bit",
-  "python": "3.12.15",
-  "recorded_at": "2026-10-19T22:33:10.237920+00:00",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "recorded_at": "2026-12-13T23:33:10.997387+00:00",
   "scope": "Real host CLIs with production argv/env and the real gateway/forwarder against a loopback fake provider, in both authentication modes (API key, and the subscription profiles with placeholder sign-ins). No Bubblewrap, real credential, provider or billable request. Not sandbox acceptance, not authenticated native refinement, not model quality."
 }

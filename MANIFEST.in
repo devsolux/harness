@@ -1,15 +1,16 @@
-include README.md LICENSE CHANGELOG.md
+include README.md README.DE.md README.TR.md LICENSE CHANGELOG.md
 include .gitignore .gitattributes .dockerignore
 include requirements-dev.txt release-status.json Makefile
 recursive-include docs *.md
 recursive-include scripts *.py *.sh
 include harness/project/Dockerfile
-recursive-include plugins *.json *.md LICENSE
+recursive-include plugins *.json *.md *.svg LICENSE
 include .claude-plugin/marketplace.json .agents/plugins/marketplace.json
+include .vscode/settings.json
+recursive-include .windsurf *.md
 recursive-include tests *.py *.json *.md
 recursive-include examples *.json *.md *.py
 recursive-include evidence *.json *.txt
 # The distribution record names this sdist's own checksum, so it stays outside it.
 exclude evidence/distribution.json
-include .github/workflows/ci.yml
 global-exclude __pycache__ *.py[cod] *.log .DS_Store

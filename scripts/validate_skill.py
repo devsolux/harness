@@ -50,9 +50,9 @@ DOCUMENTS = (
     "README.TR.md",
     "CHANGELOG.md",
     "docs",
+    ".windsurf",
     "examples/instruction-policy/README.md",
     "plugins/harness",
-    "plugins/public-repository-README.md",
 )
 
 
@@ -93,6 +93,7 @@ def check_json_documents() -> str:
         ROOT / "release-status.json",
         ROOT / ".claude-plugin/marketplace.json",
         ROOT / ".agents/plugins/marketplace.json",
+        ROOT / ".vscode/settings.json",
         *_files(PLUGIN, ".json"),
         *_files(ROOT / "tests/fixtures", ".json"),
         *_files(ROOT / "evidence", ".json"),
@@ -106,41 +107,85 @@ def check_json_documents() -> str:
     return f"{len(paths)} JSON documents parse with unique keys"
 
 
-def check_plugin_manifests() -> str:
+def check_manifest_schema(manifest: dict, fixture: str) -> None:
     try:
         from jsonschema import Draft202012Validator
     except ImportError as exc:
         raise CheckFailure("jsonschema is required (run: make setup)") from exc
-    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
-    schema_path = ROOT / "tests/fixtures/agent-plugin-1.0.0.schema.json"
-    source = _json(ROOT / "tests/fixtures/agent-plugin-1.0.0.schema.source.json")
-    if hashlib.sha256(schema_path.read_bytes()).hexdigest() != source["sha256"]:
-        raise CheckFailure("Pinned plugin schema fixture does not match its recorded hash")
+    schema_path = ROOT / "tests/fixtures" / f"{fixture}.schema.json"
+    source = _json(schema_path.with_suffix(".source.json"))
+    content = schema_path.read_bytes()
+    if hashlib.sha256(content).hexdigest() != source["sha256"] or len(content) != source["bytes"]:
+        raise CheckFailure(f"{fixture} schema fixture does not match its provenance record")
     schema = _json(schema_path)
-    manifest = _json(PLUGIN / "plugin.json")
+    if manifest.get("$schema") != schema["$id"] or manifest["$schema"] != source["resolved_url"]:
+        raise CheckFailure(f"{fixture} manifest declares the wrong schema")
     Draft202012Validator.check_schema(schema)
     errors = sorted(error.message for error in Draft202012Validator(schema).iter_errors(manifest))
     if errors:
-        raise CheckFailure("plugin.json: " + "; ".join(errors))
+        raise CheckFailure(f"{fixture} manifest: " + "; ".join(errors))
+
+
+def check_plugin_manifests() -> str:
+    from build_plugin import IDENTITY_FIELDS, antigravity_manifest
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    manifest = _json(PLUGIN / "plugin.json")
+    check_manifest_schema(manifest, "agent-plugin-1.0.0")
     claude = _json(PLUGIN / ".claude-plugin/plugin.json")
-    for name, data in (("plugin.json", manifest), (".claude-plugin/plugin.json", claude)):
-        if data.get("name") != "harness" or data.get("version") != version:
-            raise CheckFailure(f"{name} must be harness {version}")
-    onboarding = manifest["extensions"]["com.openai"]["onboardingSkill"]
-    if not (PLUGIN / onboarding).resolve().is_relative_to(PLUGIN):
-        raise CheckFailure("Codex onboarding Skill escapes the plugin payload")
-    _check_openai_listing(manifest["extensions"]["com.openai"])
+    for field in ("name", "version", "license"):
+        if manifest.get(field) != project[field]:
+            raise CheckFailure(f"Portable plugin {field} differs from pyproject.toml")
+    if claude.keys() - {*IDENTITY_FIELDS, "displayName"}:
+        raise CheckFailure("Claude manifest contains unapproved fields")
+    for field in IDENTITY_FIELDS:
+        if claude.get(field) != manifest.get(field):
+            raise CheckFailure(f"Claude manifest {field} differs from the portable manifest")
+    extensions = manifest["extensions"]
+    if extensions.keys() != {"com.openai"}:
+        raise CheckFailure("Portable manifest contains unapproved namespaces")
+    openai = extensions["com.openai"]
+    if openai.keys() != {"onboardingSkill", "requires_local_executor", "interface", "publication"}:
+        raise CheckFailure("OpenAI extension contains unexpected fields")
+    interface = openai["interface"]
+    if claude["displayName"] != interface["displayName"]:
+        raise CheckFailure("Claude displayName differs from the portable listing")
+    if openai["onboardingSkill"] != "./skills/setup/SKILL.md":
+        raise CheckFailure("Codex onboarding must point to the shared setup Skill")
+    if not (PLUGIN / openai["onboardingSkill"]).is_file():
+        raise CheckFailure("Codex onboarding Skill is missing")
+    _check_openai_listing(openai)
+    check_manifest_schema(antigravity_manifest(manifest), "antigravity-plugin-v1")
     claude_catalog = _json(ROOT / ".claude-plugin/marketplace.json")
     codex_catalog = _json(ROOT / ".agents/plugins/marketplace.json")
-    if claude_catalog["name"] != codex_catalog["name"]:
-        raise CheckFailure("Claude and Codex catalogs must share one marketplace name")
-    claude_source = (ROOT / claude_catalog["plugins"][0]["source"]).resolve()
-    codex_source = (ROOT / codex_catalog["plugins"][0]["source"]["path"]).resolve()
-    if claude_source != PLUGIN or codex_source != PLUGIN:
-        raise CheckFailure("Both catalogs must resolve to the one shared plugin payload")
+    marketplace = f'{manifest["author"]["name"]}-{manifest["name"]}'
+    for catalog in (claude_catalog, codex_catalog):
+        if catalog["name"] != marketplace:
+            raise CheckFailure(f"Both catalogs must use the marketplace name {marketplace}")
+        if len(catalog["plugins"]) != 1 or catalog["plugins"][0]["name"] != manifest["name"]:
+            raise CheckFailure("Each catalog must contain exactly one entry for the portable plugin")
+    claude_entry, = claude_catalog["plugins"]
+    codex_entry, = codex_catalog["plugins"]
+    if claude_catalog.keys() != {"name", "description", "owner", "plugins"}:
+        raise CheckFailure("Claude catalog contains unexpected fields")
+    if codex_catalog.keys() != {"name", "interface", "plugins"}:
+        raise CheckFailure("Codex catalog contains unexpected fields")
+    if claude_entry.keys() != {"name", "source", "description"}:
+        raise CheckFailure("Claude marketplace entry contains unexpected fields")
+    if codex_entry.keys() != {"name", "source", "policy", "category"}:
+        raise CheckFailure("Codex marketplace entry contains unexpected fields")
+    source = "./" + PLUGIN.relative_to(ROOT).as_posix()
+    if claude_entry["source"] != source or codex_entry["source"] != {"source": "local", "path": source}:
+        raise CheckFailure("Both catalogs must point to the one shared plugin payload")
+    if claude_catalog["owner"] != manifest["author"] or claude_entry["description"] != manifest["description"]:
+        raise CheckFailure("Claude catalog publisher or description differs from the portable identity")
+    if codex_catalog["interface"]["displayName"] != interface["displayName"] or codex_entry["category"] != interface["category"]:
+        raise CheckFailure("Codex catalog presentation differs from the portable listing")
+    if codex_entry["policy"] != {"installation": "AVAILABLE", "authentication": "ON_INSTALL"}:
+        raise CheckFailure("Codex catalog policy differs from the approved installation policy")
     return (
-        f"schema-valid manifests and catalogs for harness {version}; desktop-only OpenAI "
-        "listing within the directory limits"
+        f"schema-valid portable and Antigravity manifests for harness {manifest['version']}; "
+        "Claude and Codex catalogs match the canonical identity"
     )
 
 
@@ -232,6 +277,50 @@ def check_skills() -> str:
     if names != ["refine", "review", "setup"]:
         raise CheckFailure(f"Unexpected shared Skill set: {names}")
     return "setup, refine and review Skills have matching names and descriptions"
+
+
+def check_workspace_adapters() -> str:
+    skills_dir = PLUGIN.relative_to(ROOT).as_posix() + "/skills"
+    settings = _json(ROOT / ".vscode/settings.json")
+    if settings != {"chat.agentSkillsLocations": {skills_dir: True}}:
+        raise CheckFailure("VS Code settings must only register the canonical Skill location")
+    paths = {path.relative_to(ROOT).as_posix() for path in (PLUGIN / "skills").glob("*/SKILL.md")}
+    rule = (ROOT / ".windsurf/rules/harness.md").read_text()
+    rule_fields = _frontmatter(rule)
+    if (len(rule.splitlines()) > 20 or rule_fields.get("trigger") != "model_decision"
+            or rule_fields.keys() != {"trigger", "description"}
+            or set(re.findall(r"`([^`]+/SKILL\.md)`", rule)) != paths):
+        raise CheckFailure("Windsurf rule must route to the canonical Skills within its line limit")
+    workflows = {file.stem: file.read_text() for file in (ROOT / ".windsurf/workflows").glob("*.md")}
+    if workflows.keys() != {Path(path).parent.name for path in paths}:
+        raise CheckFailure("Windsurf requires one workflow per canonical Skill")
+    for skill, content in workflows.items():
+        target = f"{skills_dir}/{skill}/SKILL.md"
+        if (len(content.splitlines()) > 15 or _frontmatter(content).keys() != {"description"}
+                or content.split("---", 2)[2].strip() != f"Read `{target}` and follow it."):
+            raise CheckFailure(f"Windsurf workflow {skill} must forward to {target}")
+    return "VS Code and Windsurf discover the three canonical Skills without copying them"
+
+
+def check_installation_order() -> str:
+    titles = (
+        ("README.md", "Installation", "Other hosts"),
+        ("README.DE.md", "Installation", "Weitere Hosts"),
+        ("README.TR.md", "Kurulum", "Diğer ana makineler"),
+    )
+    canonical_commands = None
+    for file, section, other in titles:
+        text = (ROOT / file).read_text()
+        match = re.search(rf"^## {section}\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+        headings = re.findall(r"^### (.+)$", match[1], re.M) if match else []
+        if headings != ["Claude Code", "Codex CLI", "Antigravity CLI", "DeepSeek Harness Desktop", other]:
+            raise CheckFailure(f"{file} installation host sections are missing or out of order")
+        commands = re.findall(r"^```bash\n(.*?)^```$", match[1], re.M | re.S)
+        if canonical_commands is None:
+            canonical_commands = commands
+        elif commands != canonical_commands:
+            raise CheckFailure(f"{file} installation commands differ from README.md")
+    return "all three READMEs share the required installation order and commands"
 
 
 # A fence opens and closes at the start of a line; pairing them in order keeps a ```text
@@ -460,37 +549,20 @@ def check_shell() -> str:
     return f"{len(scripts)} shell scripts parse"
 
 
-def check_workflow() -> str:
-    text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    if "permissions:\n  contents: read" not in text:
-        raise CheckFailure("CI must grant only contents: read")
-    # Hosted runs are started by hand only: no push, pull_request, schedule or other event.
-    block = re.search(r"^on:[ \t]*\n((?:[ \t]+.*\n|[ \t]*\n)*)", text, re.M)
-    triggers = re.findall(r"^  ([A-Za-z_]+)\s*:", block.group(1), re.M) if block else []
-    if triggers != ["workflow_dispatch"]:
-        raise CheckFailure(f"CI must run only on workflow_dispatch, found: {triggers or 'none'}")
-    uses = re.findall(r"uses:\s*([^\s]+)", text)
-    unpinned = [use for use in uses if not re.search(r"@[0-9a-f]{40}$", use)]
-    if unpinned:
-        raise CheckFailure(f"CI actions must be pinned to commit SHAs: {unpinned}")
-    if re.search(r"\b(secrets\.|npm publish|twine upload|gh release)", text):
-        raise CheckFailure("CI must not publish or read repository secrets")
-    return f"{len(uses)} pinned actions, workflow_dispatch only, read-only permissions, no publishing"
-
-
 CHECKS: dict[str, tuple[Callable[[], str], bool]] = {
     "python_syntax": (check_python_syntax, False),
     "json_documents": (check_json_documents, False),
     "plugin_manifests": (check_plugin_manifests, False),
     "plugin_payload": (check_plugin_payload, False),
     "skills": (check_skills, False),
+    "workspace_adapters": (check_workspace_adapters, False),
+    "installation_order": (check_installation_order, False),
     "routes": (check_routes, False),
     "links": (check_links, False),
     "release_identity": (check_release_identity, False),
     "scenarios": (check_scenarios, False),
     "evidence_paths": (check_evidence_paths, False),
     "shell": (check_shell, False),
-    "workflow": (check_workflow, False),
     "ruff": (check_ruff, True),
     "pyright": (check_pyright, True),
 }

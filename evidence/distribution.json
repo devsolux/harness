@@ -1,7 +1,7 @@
 {
   "artifacts": {
-    "dist/harness-1.0.0-py3-none-any.whl": "b6a64b96f5584040d617500ca6e752a8d1749478c2133befe9d813e5e91707de",
-    "dist/harness-1.0.0.tar.gz": "debe9990821f7a2d31d8312b95680950b7ce0f846a64ee8fc57a1f6e487199b0"
+    "dist/harness-1.0.0-py3-none-any.whl": "9452490f491f7b6345af81c97cabcafe5f8421dfc07a1a2cab6334454bb45e21",
+    "dist/harness-1.0.0.tar.gz": "09a92120d3c079c449c271b65de111f9d1aba43f9ef88ae1978693c7fe69a650"
   },
   "demo_parallel": {
     "command": "demo",
@@ -74,7 +74,7 @@
       "native_execution_implemented": true,
       "offline_demo_available": true,
       "platform": "darwin",
-      "python": "3.12.15",
+      "python": "3.12.16",
       "release_ready": false,
       "runtime_supported": false,
       "sandbox": {
@@ -92,7 +92,7 @@
   },
   "installed_image_build": {
     "command": "DOCKER_BUILDKIT=1 docker build --target runtime",
-    "content_digest": "sha256:ca0fc0fc518d7a59737b393fbf9b286948194373c51cf3562a6396af4ca72486",
+    "content_digest": "sha256:c69f5f756e370c8a4e25b450239d12f5f40d9716eb83f22bb9ecbd2ee72d6321",
     "matches_wheel": true
   },
   "installed_resources": {

@@ -1,38 +1,46 @@
 {
-  "command": "python scripts/validate_skill.py --json",
+  "command": ".venv/bin/python scripts/validate_skill.py --json",
   "result": {
     "checks": {
       "python_syntax": {
         "status": "passed",
-        "detail": "58 Python files compile"
+        "detail": "64 Python files compile"
       },
       "json_documents": {
         "status": "passed",
-        "detail": "19 JSON documents parse with unique keys"
+        "detail": "22 JSON documents parse with unique keys"
       },
       "plugin_manifests": {
         "status": "passed",
-        "detail": "schema-valid manifests and catalogs for harness 1.0.0"
+        "detail": "schema-valid portable and Antigravity manifests for harness 1.0.0; Claude and Codex catalogs match the canonical identity"
       },
       "plugin_payload": {
         "status": "passed",
-        "detail": "exact 8-file payload without links or executable files"
+        "detail": "exact 12-file payload without links or executable files"
       },
       "skills": {
         "status": "passed",
         "detail": "setup, refine and review Skills have matching names and descriptions"
       },
+      "workspace_adapters": {
+        "status": "passed",
+        "detail": "VS Code and Windsurf discover the three canonical Skills without copying them"
+      },
+      "installation_order": {
+        "status": "passed",
+        "detail": "all three READMEs share the required installation order and commands"
+      },
       "routes": {
         "status": "passed",
-        "detail": "29 documented harness commands use real subcommands and flags"
+        "detail": "75 documented harness and 26 harness-docker commands use real subcommands and flags"
       },
       "links": {
         "status": "passed",
-        "detail": "75 relative documentation links resolve"
+        "detail": "103 relative documentation links resolve"
       },
       "release_identity": {
         "status": "passed",
-        "detail": "versions agree; release_ready=False; outstanding=['real_linux_confinement', 'native_provider_transport', 'native_codex_refinement', 'native_claude_refinement', 'clean_host_plugins', 'source_rights', 'public_release']"
+        "detail": "versions agree; release_ready=False; outstanding=['real_linux_confinement', 'native_provider_transport', 'native_codex_refinement', 'native_claude_refinement', 'clean_host_plugins', 'source_rights', 'public_release']; SHA256SUMS matches evidence/distribution.json"
       },
       "scenarios": {
         "status": "passed",
@@ -45,10 +53,6 @@
       "shell": {
         "status": "passed",
         "detail": "0 shell scripts parse"
-      },
-      "workflow": {
-        "status": "passed",
-        "detail": "10 pinned actions, workflow_dispatch only, read-only permissions, no publishing"
       },
       "ruff": {
         "status": "passed",

@@ -15,53 +15,19 @@ instructions and a document disagree, fix the document in the same change.
 
 ## Commit, push and release
 
-- **No automatic releases.** A release is the maintainer's decision for one version,
-  stated in the current conversation; nothing releases on a commit, a push or a CI run.
-  Agents never upload packages (PyPI, `twine`, `uv publish`), never submit to the
-  Claude or OpenAI plugin directories, never upload `dist/` artifacts other than
-  through `make public-release`, and never edit the gates or `release_ready` in
+- **No automatic releases.** A release is the maintainer's decision for one version.
+  Agents never publish packages, upload `dist/` artifacts, create release tags,
+  submit to plugin directories, or edit the gates or `release_ready` in
   `release-status.json`.
-- `make dist`, `make package` / `source` / `skill` and `make release` only build
-  and verify locally and publish nothing. Run them for verification; their output
-  is not a release.
-- **Public plugin repository.** The source repository stays private. Users get the
-  plugin from the public repository `devsolux/harness-plugin` (checkout in
-  `PUBLIC_PLUGIN_DIR`, default `../harness-plugin`): the Claude directory follows its
-  `main`, and its releases carry the wheel. It changes **only with a release or a
-  documentation update the user asked for, never with an ordinary commit**;
-  `make github-push` never touches it. Every release must
-  update it, in this order, and only for a release the user asked for in the current
-  conversation (one approval covers one release):
-  1. For a new version, raise it in `pyproject.toml` and run `make build`: a version
-     whose tag `v<version>` exists is never changed. After a release, a change to the
-     plugin or to a wheel input (the `harness` package, `README.md`, `pyproject.toml`)
-     belongs to the next version: at the released version the local wheel would no
-     longer match the published one. The one exception is documentation: the
-     plugin's `README.md`, `README.DE.md` and `README.TR.md` and the public root
-     README may go out under the released version (below). Run `make release`, then commit
-     and push this repository with `make github-push`.
-  2. `make public-plugin-push` exports the tree from that clean, pushed commit,
-     commits it as "Harness plugin <version>" naming the source commit, and pushes
-     `main` fast-forward only. Under a released version it refuses any changed file
-     except those READMEs; a README-only change is committed as "Harness plugin
-     <version>: documentation (v<version> unchanged)", and the tag and release stay
-     where they are. Such a documentation update needs no release, only the user's
-     request for it in the current conversation (one approval covers one push), after
-     the source is pushed with `make github-push`.
-  3. `make public-release` creates tag and GitHub Release `v<version>` at the pushed
-     public commit with exactly the verified wheel and its `SHA256SUMS`, then downloads
-     both and compares them. It refuses an existing tag; a release is never replaced,
-     moved or deleted.
-  `make public-plugin` only writes and validates the tree and the release assets
-  locally. `make public-plugin-create` creates the repository once (public, issues
-  on, wiki off, commits under the account's GitHub noreply address) and refuses when
-  it exists; never create another. Updating the directory listings stays the maintainer's step
-  (docs/RELEASE.md).
-- The only outward-facing actions an agent may take are `make github-push` when the
-  user asks for it in the current conversation (one approval covers one push),
-  `make public-plugin-push` and `make public-release` for a release the user asked
-  for, and `make public-plugin-push` alone for a documentation update the user asked
-  for.
+- `make dist`, `make package` / `source` / `skill` and `make release` build and
+  verify artifacts locally.
+- **Repository and marketplace.** `devsolux/harness` hosts the source and both
+  plugin catalogs. The maintainer publishes approved runtime wheels and their
+  checksums in GitHub Releases and updates the plugin directory listings. Use
+  `v1.0.0` for the initial release in this repository. Increment the version for
+  subsequent releases and preserve existing tags and assets.
+- Run `make github-push` only when the user asks for it in the current conversation
+  (one approval covers one push).
 - Do not run `git commit`, `git push`, `git tag`, `gh release` or `gh repo create`
   directly; the make targets carry the guards.
   `make github-push` runs `verify-build`, refuses a branch other than `main` and a
@@ -81,12 +47,6 @@ instructions and a document disagree, fix the document in the same change.
   reproducible sdist an unchanged tree leaves `SHA256SUMS` and
   `evidence/distribution.json` unchanged; when they change, they belong in the same
   commit.
-- CI (`.github/workflows/ci.yml`) runs on `workflow_dispatch` only, never on push
-  or pull requests (`make check` enforces it). Start a run with
-  `make github-workflow` (`gh workflow run ci.yml --ref main`) only when the user
-  asks: it uses the account's Actions minutes and tests the pushed `origin/main`,
-  so push first. Keep every action pinned to a full commit SHA of its
-  latest release, with the version in a trailing comment.
 - If the checkout is not a git repository or has no `origin`, stop and ask.
   `make github-bootstrap` creates a GitHub repository and runs only on the user's
   explicit request.
@@ -118,7 +78,7 @@ instructions and a document disagree, fix the document in the same change.
 
 | Command | Use |
 | --- | --- |
-| `make check` | Syntax, JSON, plugin schema/payload, Skills, documented routes, links, release identity, scenarios, evidence paths, shell, workflow, ruff, pyright. Must pass. |
+| `make check` | Syntax, JSON, plugin schema/payload, Skills, documented routes, links, release identity, scenarios, evidence paths, shell, ruff, pyright. Must pass. |
 | `make test` | Core tests in an isolated clean source copy. |
 | `make test-all` | Every group (real-CLI fidelity runs when a host CLI is installed). |
 | `make test-host` / `make probe-hosts` | Zero-cost real Claude Code / Codex fidelity (loopback provider). |
@@ -128,9 +88,6 @@ instructions and a document disagree, fix the document in the same change.
 | `make dist` / `make verify-dist` | Clean wheel + sdist outside the checkout; installed-wheel verification. |
 | `make release-status` | Outstanding release gates. Never edit gates to make this pass. |
 | `make github-pull` / `make github-push` | Fast-forward `main` / commit everything and push `main`; push only when the user asks. |
-| `make public-plugin` | Write the public plugin repository and its release assets outside the checkout and validate them; publishes nothing. |
-| `make public-plugin-push` / `make public-release` | Release only: push the exported tree to `devsolux/harness-plugin`, then tag and release `v<version>` with the verified wheel. |
-| `make github-workflow` | Start one hosted CI run of `origin/main`; only when the user asks (uses Actions minutes). |
 
 ## Safety rules (non-negotiable)
 
@@ -163,11 +120,12 @@ instructions and a document disagree, fix the document in the same change.
   the root `LICENSE` or `pyproject.toml`, then run `make build`. The plugin payload
   is exactly twelve files; its `README.md` is the Claude directory listing and must name
   everything the plugin runs, sends and fetches. Keep the plugin's `README.md`,
-  `README.DE.md` and `README.TR.md` factually identical (`tests/test_public_plugin.py`
+  `README.DE.md` and `README.TR.md` factually identical (`tests/test_plugin_listing.py`
   compares their headings, code, tables, lists and URLs), and the root `plugin.json` carries the
   desktop-only OpenAI listing (`requires_local_executor`, the `interface` fields within
-  the directory's limits, the two `assets/` icons), which `make check` enforces. `plugins/public-repository-README.md`
-  becomes the public repository's root README. The project ships no `NOTICE` file.
+  the directory's limits, the two `assets/` icons), which `make check` enforces. The project ships no `NOTICE` file.
+- `make package` also derives standalone Antigravity and DeepSeek workspace archives
+  from that payload. Add or edit Skill implementations only in `plugins/harness/skills`.
 - Versions must agree everywhere (runtime, `pyproject.toml`, both plugin manifests,
   `release-status.json`); `make check` enforces it.
 - Keep `README.md`, `README.DE.md` and `README.TR.md` factually identical; update
@@ -178,8 +136,8 @@ instructions and a document disagree, fix the document in the same change.
 When changing a version, CLI flag, Makefile target, configuration key or file path,
 the change is not done until **every reference in the project** is updated and
 verified: code, tests, docs (all three READMEs), Skills, evidence and
-`CHANGELOG.md` together. `grep -rn` for the old name; nothing may remain except
-dated history in `CHANGELOG.md`. Then `make check`, `make test-all`,
+`CHANGELOG.md` together. Search for old names. Preserve dated history in
+`CHANGELOG.md` and verification records. Then `make check`, `make test-all`,
 `make dist verify-dist`, which rewrite `SHA256SUMS` and `evidence/distribution.json`
 together (both builds are reproducible, so an unchanged tree leaves them unchanged and
 `make check` refuses the two disagreeing), and refresh the other `evidence/` files when

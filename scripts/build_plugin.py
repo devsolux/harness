@@ -12,16 +12,12 @@ reported instead of overwritten.
   build_plugin.py --package plugin     reproducible plugin ZIP + .sha256 in dist/
   build_plugin.py --package source     reproducible clean-source ZIP + .sha256 in dist/
   build_plugin.py --package skill      standalone shared-Skills ZIP + .sha256 in dist/
+  build_plugin.py --package antigravity  standalone Antigravity plugin ZIP in dist/
+  build_plugin.py --package dsh-workspace  DeepSeek workspace ZIP in dist/
   build_plugin.py --stage-marketplace DIR
                                        self-contained local marketplace outside the
                                        checkout, so a local install does not depend on
                                        the checkout staying in place
-  build_plugin.py --public-repo DIR    the tree of the public plugin repository
-                                       (devsolux/harness-plugin): both catalogs, the
-                                       payload, a README and the LICENSE; updates a Git
-                                       checkout of it in place
-  build_plugin.py --release-assets DIR the verified dist/ wheel and a SHA256SUMS that
-                                       names it, for that repository's release
 
 Nothing here installs, publishes or changes host configuration.
 """
@@ -49,12 +45,8 @@ MANIFESTS = ("plugins/harness/plugin.json", "plugins/harness/.claude-plugin/plug
 COPIES = {"plugins/harness/LICENSE": "LICENSE"}
 CATALOGS = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
 MARKER = ".harness-marketplace"
-PUBLIC_README = ROOT / "plugins" / "public-repository-README.md"
-SUMS = ROOT / "SHA256SUMS"
-DISTRIBUTION = ROOT / "evidence" / "distribution.json"
-# Finder litter a Git checkout of the public repository may hold; its .gitignore
-# keeps it out of commits, and the Claude directory blocks it in the plugin folder.
-IGNORED = ".DS_Store"
+ANTIGRAVITY_SCHEMA = "https://antigravity.google/schemas/v1/plugin.json"
+IDENTITY_FIELDS = ("name", "version", "description", "author", "repository", "license", "homepage")
 
 
 def version() -> str:
@@ -90,7 +82,11 @@ def _payload_problems() -> list[str]:
     import validate_skill
 
     problems = []
-    for check in (validate_skill.check_plugin_payload, validate_skill.check_skills):
+    for check in (
+        validate_skill.check_plugin_manifests,
+        validate_skill.check_plugin_payload,
+        validate_skill.check_skills,
+    ):
         try:
             check()
         except validate_skill.CheckFailure as exc:
@@ -188,6 +184,32 @@ def _payload() -> dict[str, bytes]:
     return {relative: (PLUGIN / relative).read_bytes() for relative in validate_skill.PAYLOAD}
 
 
+def antigravity_manifest(portable: dict) -> dict:
+    interface = portable["extensions"]["com.openai"]["interface"]
+    return {
+        "$schema": ANTIGRAVITY_SCHEMA,
+        **{field: portable[field] for field in IDENTITY_FIELDS if field in portable},
+        "displayName": interface["displayName"],
+        "logo": interface["logo"],
+    }
+
+
+def antigravity_payload(payload: dict[str, bytes]) -> dict[str, bytes]:
+    manifest = antigravity_manifest(json.loads(payload["plugin.json"]))
+    return {
+        **{path: content for path, content in payload.items() if path != ".claude-plugin/plugin.json"},
+        "plugin.json": (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode(),
+    }
+
+
+def dsh_workspace_payload(payload: dict[str, bytes]) -> dict[str, bytes]:
+    return {
+        "LICENSE": payload["LICENSE"],
+        **{f".dsh/{path}": content for path, content in payload.items()
+           if path.startswith(("skills/", "references/"))},
+    }
+
+
 def package(kind: str) -> int:
     name = version()
     if kind == "plugin":
@@ -200,6 +222,14 @@ def package(kind: str) -> int:
             if path.startswith(("skills/", "references/")) or path == "LICENSE"
         }
         _zip(entries, DIST / f"harness-skills-{name}.zip")
+    elif kind == "antigravity":
+        entries = antigravity_payload(_payload())
+        _zip({f"harness-antigravity/{path}": content for path, content in entries.items()},
+             DIST / f"harness-antigravity-{name}.zip")
+    elif kind == "dsh-workspace":
+        entries = dsh_workspace_payload(_payload())
+        _zip({f"harness-dsh-workspace/{path}": content for path, content in entries.items()},
+             DIST / f"harness-dsh-workspace-{name}.zip")
     else:
         import build_release
 
@@ -252,122 +282,14 @@ def stage_marketplace(destination: Path) -> int:
     return 0
 
 
-def _outside_checkout(destination: Path, what: str) -> Path:
-    destination = Path(os.path.abspath(destination.expanduser()))
-    if destination == ROOT or destination.is_relative_to(ROOT):
-        raise SystemExit(f"error: write the {what} outside the source checkout")
-    if any(path.is_symlink() for path in (destination, *destination.parents)):
-        raise SystemExit(f"error: the {what} destination must not traverse symlinks")
-    if destination.exists() and not destination.is_dir():
-        raise SystemExit(f"error: {destination} is not a directory")
-    return destination
-
-
-def _write_tree(destination: Path, files: dict[str, bytes], keep: frozenset[str]) -> list[str]:
-    """Write exactly these files into destination, in place; return the changed names.
-
-    Top-level entries named in ``keep`` (a Git checkout's ``.git``) and Finder litter
-    stay untouched. Anything else that Harness would not write is refused before a
-    single file changes, so a stale or foreign file never reaches a published tree.
-    """
-    folders = {
-        parent.as_posix()
-        for name in files
-        for parent in Path(name).parents
-        if parent != Path(".")
-    }
-    unexpected = []
-    if destination.exists():
-        for current, directories, names in os.walk(destination):
-            base = Path(current).relative_to(destination)
-            if base == Path("."):
-                directories[:] = [name for name in directories if name not in keep]
-            for name in directories:
-                relative = (base / name).as_posix()
-                if (Path(current) / name).is_symlink() or relative not in folders:
-                    unexpected.append(relative + "/")
-            directories[:] = [name for name in directories if (base / name).as_posix() in folders]
-            for name in names:
-                relative = (base / name).as_posix()
-                if name == IGNORED:
-                    continue
-                if (Path(current) / name).is_symlink() or relative not in files:
-                    unexpected.append(relative)
-    if unexpected:
-        raise SystemExit(
-            f"error: {destination} holds entries Harness does not write: "
-            f"{sorted(unexpected)[:10]}; remove them or choose an empty path"
-        )
-    changed = []
-    for name, content in sorted(files.items()):
-        target = destination / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if target.is_file() and target.read_bytes() == content:
-            continue
-        temporary = target.with_name(target.name + ".tmp")
-        temporary.write_bytes(content)
-        os.chmod(temporary, 0o644)
-        os.replace(temporary, target)
-        changed.append(name)
-    return changed
-
-
-def export_public_repository(destination: Path) -> int:
-    """The public plugin repository's tree: both catalogs, the payload, README, LICENSE."""
-    destination = _outside_checkout(destination, "public plugin repository")
-    files = {f"plugins/harness/{relative}": content for relative, content in _payload().items()}
-    for relative in CATALOGS:
-        files[relative] = (ROOT / relative).read_bytes()
-    files["README.md"] = PUBLIC_README.read_bytes()
-    files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
-    files[".gitignore"] = f"{IGNORED}\n".encode()
-    changed = _write_tree(destination, files, keep=frozenset({".git"}))
-    for name in changed:
-        print(f"wrote {name}")
-    print(
-        f"public plugin repository {destination} (harness {version()}, {len(files)} files, "
-        f"{len(changed)} changed)"
-    )
-    return 0
-
-
-def release_assets(destination: Path) -> int:
-    """The wheel that make dist and verify-dist recorded, with a SHA256SUMS naming it."""
-    destination = _outside_checkout(destination, "release assets")
-    wheel = f"harness-{version()}-py3-none-any.whl"
-    source = DIST / wheel
-    if not source.is_file():
-        raise SystemExit(f"error: dist/{wheel} is missing; run make release first")
-    content = source.read_bytes()
-    digest = _sha(content)
-    sums = {}
-    for line in SUMS.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            recorded, name = line.split()
-            sums[name] = recorded
-    verified = json.loads(DISTRIBUTION.read_text(encoding="utf-8"))["artifacts"]
-    key = f"dist/{wheel}"
-    if sums.get(key) != digest or verified.get(key) != digest:
-        raise SystemExit(
-            f"error: dist/{wheel} is not the wheel SHA256SUMS and evidence/distribution.json "
-            "record; run make release"
-        )
-    files = {wheel: content, "SHA256SUMS": f"{digest}  {wheel}\n".encode()}
-    _write_tree(destination, files, keep=frozenset())
-    print(f"release assets {destination}: {wheel} sha256={digest}")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--check", action="store_true")
-    action.add_argument("--package", choices=("plugin", "source", "skill"))
+    action.add_argument("--package", choices=("plugin", "source", "skill", "antigravity", "dsh-workspace"))
     action.add_argument("--stage-marketplace", type=Path, metavar="DIR")
-    action.add_argument("--public-repo", type=Path, metavar="DIR")
-    action.add_argument("--release-assets", type=Path, metavar="DIR")
     args = parser.parse_args(argv)
     if args.check:
         return check()
@@ -375,10 +297,6 @@ def main(argv: list[str] | None = None) -> int:
         return package(args.package)
     if args.stage_marketplace:
         return stage_marketplace(args.stage_marketplace)
-    if args.public_repo:
-        return export_public_repository(args.public_repo)
-    if args.release_assets:
-        return release_assets(args.release_assets)
     return build()
 
 

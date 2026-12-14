@@ -1,4 +1,4 @@
-# Claude Code ve Codex için Harness eklentisi
+# Harness eklentisi
 
 ![Harness](assets/logo.svg)
 
@@ -120,10 +120,10 @@ harness init --project PROJECT_PATH --json
 ```
 
 - Eklentinin kendisi kod içermez, veri göndermez ve hiçbir hizmetle iletişim kurmaz.
-- Çalışma zamanının kurulumu, `harness-1.0.0-py3-none-any.whl` ve `SHA256SUMS`
-  dosyalarını https://github.com/devsolux/harness-plugin deposunun `v1.0.0` sürümünden
-  indirir. Setup Skill'i sağlama toplamını doğrular ve herhangi bir şey kurmadan önce
-  sorar.
+- Sürüm mevcutsa Setup Skill'i `harness-1.0.0-py3-none-any.whl` ve `SHA256SUMS`
+  dosyalarını https://github.com/devsolux/harness deposunun `v1.0.0` sürümünden
+  indirebilir. Skill sağlama toplamını doğrular ve kurulumdan önce sorar. Sizin
+  sağladığınız, uyumlu ve doğrulanmış bir wheel dosyasını da kullanabilir.
 - `harness refine --allow-model-calls`, seçilen ana makine CLI'ını (Claude Code veya
   Codex) sandbox içinde onaylı proje dosyalarının bir kopyası üzerinde çalıştırır. Bu
   CLI görevi ve okuduklarını yerel bir Harness ağ geçidi üzerinden sağlayıcısına
@@ -139,6 +139,8 @@ harness init --project PROJECT_PATH --json
 - Çalıştırmalar, kanıtlar ve yedekler yerel bir durum dizininde kalır. Harness'in
   telemetrisi yoktur; tek ağ istemcisi, ana makine CLI'ının isteklerini ileten ağ
   geçididir.
+
+Ana makineye özgü kurulum ve uyumluluk ayrıntıları [Harness kurulum kılavuzunda](https://github.com/devsolux/harness#installation) yer alır.
 
 ## Gereksinimler
 

@@ -27,6 +27,8 @@ SOURCE_FILES = (
     "pyproject.toml",
     "MANIFEST.in",
     "README.md",
+    "README.DE.md",
+    "README.TR.md",
     "LICENSE",
     "CHANGELOG.md",
     "requirements-dev.txt",
@@ -35,6 +37,7 @@ SOURCE_FILES = (
     ".gitignore",
     ".gitattributes",
     ".dockerignore",
+    ".vscode/settings.json",
 )
 SOURCE_DIRECTORIES = (
     "harness",
@@ -45,7 +48,7 @@ SOURCE_DIRECTORIES = (
     "plugins",
     ".claude-plugin",
     ".agents",
-    ".github",
+    ".windsurf",
     "evidence",
 )
 NOISE = frozenset(
